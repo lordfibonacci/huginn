@@ -412,6 +412,7 @@
   --hg-snooze-item-gap: 16px;
   --hg-snooze-shadow: 0 30px 60px -20px rgba(0, 0, 0, 0.9);
   --hg-snooze-z: 5;
+  --hg-snooze-pair-gap: 8px; /* "Fresta spjaldi" and "Bíður utanaðkomandi" side by side */
   --hg-radius-snooze: 14px;
   --hg-radius-snooze-item: 9px;
 
@@ -1332,6 +1333,12 @@
   border-radius: var(--hg-radius-snooze); border: 1px solid var(--hg-line); background: var(--hg-surface); box-shadow: var(--hg-snooze-shadow);
 }
 .hg-snooze-up .hg-snooze-menu { top: auto; bottom: calc(100% + var(--hg-snooze-gap)); }
+/* The card's two snooze menus on the Staða tab stand in one row that wraps on a narrow
+   panel; any other line in that section takes a row of its own. The first menu opens
+   from its left edge so it stays inside the panel. */
+.hg-pn-sec:has(> .hg-snooze) { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--hg-snooze-pair-gap); }
+.hg-pn-sec:has(> .hg-snooze) > :not(.hg-snooze) { flex-basis: 100%; }
+.hg-pn-sec > .hg-snooze:first-of-type .hg-snooze-menu { right: auto; left: 0; }
 .hg-snooze-menu input[type="text"], .hg-snooze-menu input[type="date"] {
   width: 100%; min-height: var(--hg-snooze-item-h); padding: var(--hg-snooze-item-pad); border-radius: var(--hg-radius-snooze-item); border: 1px solid var(--hg-line);
   background: var(--hg-surface-2); color: var(--hg-ink); font: inherit; font-size: var(--hg-fs-field); color-scheme: dark;
