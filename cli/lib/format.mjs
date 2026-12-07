@@ -57,6 +57,12 @@ function snoozeText(until, reason, word) {
   return `${word} til ${oneLine(until)}${why ? ` (${why})` : ''}`
 }
 
+// "Bíður: Karen hjá Brynju, gá aftur 2026-12-21 (Tilboð sent)", the bracket only with a reason.
+function waitText({ waitsFor, until, reason }) {
+  const why = oneLine(reason)
+  return `Bíður: ${oneLine(waitsFor)}, gá aftur ${oneLine(until)}${why ? ` (${why})` : ''}`
+}
+
 // "[tone] titill, staða, hver, hvenær #id". Who is the participant a waiting item
 // waits on, otherwise the creator. When is updated_at. With a snooze ({ until,
 // reason }) the status reads "Frestað til ..." and the tone is stone. With asked
@@ -69,7 +75,9 @@ export function itemLine(item, participants, snooze = null, asked = false) {
       ? `bíður ${shortOf(item.waiting_on, participants)}`
       : `frá ${shortOf(item.created_by, participants)}`
   const status = snooze
-    ? snoozeText(snooze.until, snooze.reason, 'Frestað')
+    ? snooze.waitsFor
+      ? waitText(snooze)
+      : snoozeText(snooze.until, snooze.reason, 'Frestað')
     : STATUS_NAMES[item.status] ?? oneLine(item.status)
   const tone = toneOf(item, participants, snooze ? new Map([[item.id, snooze]]) : null, isAsked ? new Set([item.id]) : null)
   return `[${tone}] ${oneLine(item.title)}, ${status}, ${who}, ${oneLine(iso(item.updated_at))} #${shortId(item.id)}`
@@ -426,9 +434,11 @@ export function statusMarkdown(data, participants, { today, all = false } = {}) 
   for (const userId of waitingOrder(waitedOn, participants)) {
     add(waitingHeading(userId, participants), waiting.filter((i) => groupOf(i) === userId))
   }
+  const snoozedAll = open.filter((i) => day.snoozed.has(i.id))
+  add('Bíður utanaðkomandi', snoozedAll.filter((i) => day.snoozed.get(i.id)?.waitsFor))
   add('Tilbúið til byggingar', status('ready'))
   add('Í byggingu', status('building'))
-  const snoozed = open.filter((i) => day.snoozed.has(i.id))
+  const snoozed = snoozedAll.filter((i) => !day.snoozed.get(i.id)?.waitsFor)
   const parked = status('parked')
   if (all) {
     add('Frestað', snoozed)

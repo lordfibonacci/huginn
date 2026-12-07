@@ -371,7 +371,10 @@ export function renderItemMd(item, plans, actions, questions, rulings, participa
   const lines = [`# ${oneLine(item.title)}`, '']
   const meta = [`Auðkenni: ${oneLine(item.id)}`, `Staða: ${STATUS_NAMES[item.status] ?? oneLine(item.status)}`]
   if (item.status === 'waiting' && item.waiting_on) meta.push(`Bíður eftir: ${person(item.waiting_on, participants)}`)
-  if (isSnoozed(item.snoozed_until ?? null, today)) meta.push(`Frestað til: ${snoozeText(item.snoozed_until, item.snooze_reason)}`)
+  if (isSnoozed(item.snoozed_until ?? null, today)) {
+    const who = oneLine(item.waits_for)
+    meta.push(who ? `Bíður utanaðkomandi: ${who}, gá aftur ${snoozeText(item.snoozed_until, item.snooze_reason)}` : `Frestað til: ${snoozeText(item.snoozed_until, item.snooze_reason)}`)
+  }
   if (module) meta.push(`Módúll: ${oneLine(module.name)} (${oneLine(module.slug)})`)
   const tags = (item.tags ?? []).map(oneLine).filter(Boolean)
   if (tags.length) meta.push(`Merki: ${tags.join(', ')}`)

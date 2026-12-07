@@ -859,6 +859,32 @@ describe('kinds, answers and snooze in the mirror', () => {
     }
   })
 
+  it('item.md names the outside wait', () => {
+    const data = fullBoard()
+    Object.assign(data.items[0], { snoozed_until: '2026-12-21', snooze_reason: 'Tilboð sent 27. nóv.', waits_for: 'Karen hjá Brynju' })
+    const md = renderFull(data).md
+    expect(md).toContain('- Bíður utanaðkomandi: Karen hjá Brynju, gá aftur 2026-12-21, Tilboð sent 27. nóv.\n')
+    expect(md).not.toContain('- Frestað til:')
+    data.items[0].snooze_reason = null
+    expect(renderFull(data).md).toContain('- Bíður utanaðkomandi: Karen hjá Brynju, gá aftur 2026-12-21\n')
+  })
+
+  it('a plain snooze still reads Frestað til', () => {
+    const data = fullBoard()
+    Object.assign(data.items[0], { snoozed_until: '2026-12-21', snooze_reason: null, waits_for: null })
+    const md = renderFull(data).md
+    expect(md).toContain('- Frestað til: 2026-12-21\n')
+    expect(md).not.toContain('Bíður utanaðkomandi')
+  })
+
+  it('a wait whose day has come prints neither line', () => {
+    const data = fullBoard()
+    Object.assign(data.items[0], { snoozed_until: '2026-10-31', waits_for: 'Karen hjá Brynju' })
+    const md = renderFull(data).md
+    expect(md).not.toContain('Bíður utanaðkomandi')
+    expect(md).not.toContain('- Frestað til:')
+  })
+
   it('writes STATUS.md as pull --all does on the day of now', () => {
     const data = board([item('i1', { status: 'parked' }), item('i2', { snoozed_until: '2026-12-14' })])
     const status = mirrorTargets(data, NOW).find((t) => t.source === 'STATUS.md').content

@@ -209,10 +209,10 @@ export async function wakeAction(client, id) {
 }
 
 // Only an item still on someone's plate is snoozed: not parked, done or dropped.
-export async function snoozeItem(client, id, until, reason) {
+export async function snoozeItem(client, id, until, reason, waitsFor = null) {
   const { data, error } = await client
     .from('hg_items')
-    .update({ snoozed_until: until, snooze_reason: reason })
+    .update({ snoozed_until: until, snooze_reason: reason, waits_for: waitsFor })
     .eq('id', id)
     .in('status', ['new', 'waiting', 'ready', 'building'])
     .select('*')
@@ -224,7 +224,7 @@ export async function snoozeItem(client, id, until, reason) {
 export async function wakeItem(client, id) {
   const { data, error } = await client
     .from('hg_items')
-    .update({ snoozed_until: null, snooze_reason: null })
+    .update({ snoozed_until: null, snooze_reason: null, waits_for: null })
     .eq('id', id)
     .select('*')
   if (error) fail('Gat ekki tekið verkið upp', error)

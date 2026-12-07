@@ -49,6 +49,7 @@ import {
   mimeFor,
   normalizeNote,
   normalizeReason,
+  normalizeWaitsFor,
   normalizeRepoPath,
   normalizeTag,
   parseCommand,
@@ -301,17 +302,21 @@ const WRITE = {
     },
 
     snooze: {
-      usage: 'item snooze <id> --until YYYY-MM-DD [--reason ".."]',
+      usage: 'item snooze <id> --until YYYY-MM-DD [--reason ".."] [--waits-for ".."]',
       args: 1,
-      spec: { until: 'value', reason: 'value' },
+      spec: { until: 'value', reason: 'value', 'waits-for': 'value' },
       async run(flags, [id]) {
         const today = dayOf(Date.now())
         const until = parseDay(need(flags, 'until'), today)
         const reason = flags.reason !== undefined ? normalizeReason(flags.reason) : null
+        const waitsFor = flags['waits-for'] !== undefined ? normalizeWaitsFor(flags['waits-for']) : null
         const { client, project } = await context(flags)
         const item = await findById(client, 'item', project.id, id)
-        const snoozed = await snoozeItem(client, item.id, until, reason)
-        return { json: { ok: true, id: snoozed.id }, text: `Verk #${shortId(snoozed.id)} frestað til ${until}.` }
+        const snoozed = await snoozeItem(client, item.id, until, reason, waitsFor)
+        const text = waitsFor
+          ? `Verk #${shortId(snoozed.id)} bíður utanaðkomandi til ${until}: ${oneLine(waitsFor)}.`
+          : `Verk #${shortId(snoozed.id)} frestað til ${until}.`
+        return { json: { ok: true, id: snoozed.id }, text }
       },
     },
 

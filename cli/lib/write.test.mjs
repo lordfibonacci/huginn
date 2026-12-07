@@ -12,6 +12,7 @@ import {
   normalizeTag,
   replyTarget,
   normalizeReason,
+  normalizeWaitsFor,
   normalizeTitle,
   parseDay,
   parseKeywords,
@@ -617,6 +618,17 @@ describe('normalizeTitle and normalizeReason', () => {
     expect(normalizeReason('  ')).toBeNull()
     expect(normalizeReason(' Bíður RV ')).toBe('Bíður RV')
     expect(() => normalizeReason('a'.repeat(81))).toThrow('Ástæða frestunar má mest vera 80 stafir.')
+  })
+})
+describe('normalizeWaitsFor', () => {
+  it('trims and collapses inner whitespace', () => expect(normalizeWaitsFor('  Karen   hjá	Brynju ')).toBe('Karen hjá Brynju'))
+  it('refuses empty', () => {
+    expect(() => normalizeWaitsFor('   ')).toThrow('--waits-for vantar nafn.')
+    expect(() => normalizeWaitsFor('')).toThrow('--waits-for vantar nafn.')
+  })
+  it('accepts 80 and refuses 81', () => {
+    expect(normalizeWaitsFor('a'.repeat(80))).toBe('a'.repeat(80))
+    expect(() => normalizeWaitsFor('a'.repeat(81))).toThrow('Nafn þess sem beðið er eftir má mest vera 80 stafir.')
   })
 })
 describe('actionFields', () => {

@@ -1,5 +1,6 @@
 import { ACTION_TITLE_MAX } from './actions.mjs'
 import { isOnBoard } from './status.mjs'
+import { WAITS_FOR_MAX } from './snooze.mjs'
 
 // Pure helpers behind the write commands: flag parsing, id prefixes, who and
 // which module a short or slug means, the close guard, upload rules copied
@@ -257,6 +258,15 @@ export function normalizeReason(text) {
   if (reason === '') return null
   if (reason.length > REASON_MAX) throw new Error(`Ástæða frestunar má mest vera ${REASON_MAX} stafir.`)
   return reason
+}
+
+// The name of whoever a card waits on outside Huginn (--waits-for): inner
+// whitespace collapsed, never empty, at most WAITS_FOR_MAX characters.
+export function normalizeWaitsFor(text) {
+  const name = String(text ?? '').replace(/\s+/g, ' ').trim()
+  if (name === '') throw new Error('--waits-for vantar nafn.')
+  if (name.length > WAITS_FOR_MAX) throw new Error(`Nafn þess sem beðið er eftir má mest vera ${WAITS_FOR_MAX} stafir.`)
+  return name
 }
 
 // The action columns behind --title, --kind, --advice, --snooze and

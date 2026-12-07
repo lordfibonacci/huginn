@@ -848,3 +848,46 @@ describe('questions in pull', () => {
     )
   })
 })
+
+describe('outside wait', () => {
+  const WAIT = { until: '2026-12-21', reason: 'Tilboð sent 27. nóv.', waitsFor: 'Karen hjá Brynju' }
+  const LINE =
+    '[lilac] Verk i02, Bíður: Karen hjá Brynju, gá aftur 2026-12-21 (Tilboð sent 27. nóv.), bíður H, 2026-10-30T10:00:00.000Z #i02'
+  const waitItem = (extra = {}) =>
+    item('i02', 'waiting', {
+      waiting_on: 'u-h',
+      snoozed_until: '2026-12-21',
+      snooze_reason: 'Tilboð sent 27. nóv.',
+      waits_for: 'Karen hjá Brynju',
+      ...extra,
+    })
+  const plain = item('i03', 'waiting', { waiting_on: 'u-h', snoozed_until: '2026-12-21' })
+
+  it('itemLine reads who and when', () => {
+    expect(itemLine(waitItem(), participants, WAIT)).toBe(LINE)
+  })
+
+  it('an outside wait is listed in its own group', () => {
+    const md = statusMarkdown(board([waitItem(), plain]), participants, { today: TODAY })
+    expect(md).toContain(`## Bíður utanaðkomandi\n- ${LINE}\n`)
+    expect(md).toContain(`## Frestað (1)\n${SKIP}`)
+    expect(md).not.toContain('## Frestað (2)')
+  })
+
+  it('all mode lists both groups', () => {
+    const md = statusMarkdown(board([waitItem(), plain]), participants, { today: TODAY, all: true })
+    expect(md).toContain(`## Bíður utanaðkomandi\n- ${LINE}`)
+    expect(md).toMatch(/## Frestað\n- \[stone\] Verk i03, Frestað til 2026-12-21,/)
+  })
+
+  it('a name with a line break is one line', () => {
+    const md = statusMarkdown(board([waitItem({ waits_for: 'Karen\n# hjá Brynju' })]), participants, { today: TODAY })
+    expect(md).toContain('Bíður: Karen # hjá Brynju, gá aftur')
+    expect(md).not.toContain('\n# hjá')
+  })
+
+  it('the brief line does not count it', () => {
+    const counts = briefCounts(board([waitItem()]), participants, TODAY)
+    expect(counts.find((c) => c.short === 'H').count).toBe(0)
+  })
+})
