@@ -39,6 +39,10 @@ type Props = {
   onToggleDraw: () => void
   // Every increment (Ctrl+F or Cmd+F on the board) opens, focuses and selects the search field.
   searchRequest: number
+  // The list "Hjá þér núna": the number of lines that wait on the viewer, and whether it is open.
+  mineCount: number
+  mineOpen: boolean
+  onToggleMine: () => void
 }
 
 // Pill order: recently changed first (drawn on its own, it is no status), then
@@ -46,7 +50,7 @@ type Props = {
 const COUNT_ORDER: (keyof Counts)[] = ['unread', 'new', 'mine', 'others', 'build', 'parked']
 
 // The top bar above the board: brand, project switcher, the counters (which
-// are the status filter), search, the Kassi button, package and tag menus, the view menu, "Hreinsa" while a
+// are the status filter), search, the Hjá þér núna button, the Kassi button, package and tag menus, the view menu, "Hreinsa" while a
 // filter is on, the live dot, participants, the viewer menu and "+ Nýtt verk".
 // From 1024 px one row; below it two rows, the counters alone in the second
 // row scrolling sideways, search behind a magnifier button and the package,
@@ -74,6 +78,9 @@ export function TopBar({
   drawing,
   onToggleDraw,
   searchRequest,
+  mineCount,
+  mineOpen,
+  onToggleMine,
 }: Props) {
   const { t, i18n } = useTranslation()
   const navigate = useNavigate()
@@ -230,6 +237,19 @@ export function TopBar({
       )}
 
       <div className="hg-top-b">
+        <button
+          type="button"
+          className={`hg-icon-btn hg-mine-btn${mineOpen ? ' hg-on' : ''}`}
+          aria-label={t('vinnubord.mine.button', { count: mineCount })}
+          aria-pressed={mineOpen}
+          onClick={onToggleMine}
+        >
+          <svg viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M3 4.5h10M3 8h10M3 11.5h6" />
+            <path d="M11 11.5l1.5 1.5 2.5-3" />
+          </svg>
+          <span className="hg-mine-badge">{mineCount > 0 ? mineCount : ''}</span>
+        </button>
         <button
           type="button"
           className={`hg-icon-btn hg-zone-btn${drawing ? ' hg-on' : ''}`}

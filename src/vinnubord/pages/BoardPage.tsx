@@ -17,7 +17,7 @@ import type { Rect } from '../lib/geometry'
 import { writeLastProject } from '../lib/lastProject'
 import { boardOrder } from '../lib/layout'
 import { listRows } from '../lib/list'
-import { boardToday, NO_TODAY } from '../lib/mine'
+import { boardToday, mineNow, NO_TODAY } from '../lib/mine'
 import { summarizeUnread } from '../lib/reads'
 import { lastChangeByItem } from '../lib/recent'
 import { searchIndex } from '../lib/search'
@@ -30,6 +30,7 @@ import { Board, type BoardHandle } from '../components/Board'
 import { FilterSheet } from '../components/FilterSheet'
 import { ListDrawer } from '../components/ListDrawer'
 import { ItemPanel } from '../components/ItemPanel'
+import { MinePanel, type MineOpen } from '../components/MinePanel'
 import { ModulePanel } from '../components/ModulePanel'
 import { NewItemSheet } from '../components/NewItemSheet'
 import { PanelShell } from '../components/PanelShell'
@@ -76,6 +77,10 @@ export function BoardPage() {
   // The action open in the action reader, by id, looked up live the same way.
   const [readerActionId, setReaderActionId] = useState<string | null>(null)
   const [searchRequest, setSearchRequest] = useState(0)
+  // The list "Hjá þér núna" in the panel, and the action or question open from it.
+  // It never shares the panel with an item, a module or a box.
+  const [mineOpen, setMineOpen] = useState(false)
+  const [mineReading, setMineReading] = useState<MineOpen>(null)
   // Any change of the selected item ends the reader: select, closePanel, openModule,
   // a deleted item, a list pick. One effect instead of a call in each.
   useEffect(() => {
@@ -84,6 +89,7 @@ export function BoardPage() {
   }, [selectedId])
   const closeReader = useCallback(() => setReaderFileId(null), [])
   const closeActionReader = useCallback(() => setReaderActionId(null), [])
+  const closeMineReader = useCallback(() => setMineReading(null), [])
   const [newOpen, setNewOpen] = useState(false)
   const [filtersOpen, setFiltersOpen] = useState(false)
   // The filter sheet belongs to the two row bar: past 1024 px (a tablet
@@ -99,19 +105,23 @@ export function BoardPage() {
   // The box just drawn: its panel focuses the name field with the text selected.
   // Any other panel choice ends it, so reopening that box later does not focus.
   const [justCreatedZone, setJustCreatedZone] = useState<string | null>(null)
-  // An item, a module and a box never share the panel: choosing one clears the
-  // others, null (empty board, Esc, sheet dragged shut) clears all three.
+  // An item, a module, a box and the mine list never share the panel: choosing one
+  // clears the others, null (empty board, Esc, sheet dragged shut) clears them all.
   const select = useCallback((id: string | null) => {
     setSelectedId(id)
     setOpenModuleId(null)
     setOpenZoneId(null)
     setJustCreatedZone(null)
+    setMineOpen(false)
+    setMineReading(null)
   }, [])
   const openModule = useCallback((id: string) => {
     setOpenModuleId(id)
     setSelectedId(null)
     setOpenZoneId(null)
     setJustCreatedZone(null)
+    setMineOpen(false)
+    setMineReading(null)
   }, [])
   // onDrawn sets justCreatedZone right after this, in the same batch.
   const openZone = useCallback((id: string) => {
@@ -119,7 +129,19 @@ export function BoardPage() {
     setSelectedId(null)
     setOpenModuleId(null)
     setJustCreatedZone(null)
+    setMineOpen(false)
+    setMineReading(null)
   }, [])
+  // Opening the list closes whatever the panel held; closing it closes its reader too.
+  const toggleMine = useCallback(() => {
+    if (mineOpen) {
+      setMineOpen(false)
+      setMineReading(null)
+      return
+    }
+    select(null)
+    setMineOpen(true)
+  }, [mineOpen, select])
   // Draw mode (the Kassi button): the next press and drag on the board draws
   // a box. Any end of the draw ends the mode, a new box opens in its panel.
   const [drawing, setDrawing] = useState(false)
@@ -151,6 +173,7 @@ export function BoardPage() {
     },
     [project, openZone, reload, t],
   )
+  // select(null) also closes the mine list and its reader.
   const closePanel = useCallback(() => {
     select(null)
     setJustCreatedZone(null)
@@ -209,6 +232,8 @@ export function BoardPage() {
   // The number on the "nýlega breytt" pill: every drawn card moved inside the window, filtered or not.
   const recentCount = useMemo(() => cards.filter((c) => c.recent).length, [cards])
   const mineByItem = day.mineCount
+  // The number on the Hjá þér núna button: the same lines the list shows.
+  const mineCount = useMemo(() => (loaded ? mineNow(data, viewerId, day.today).length : 0), [loaded, data, viewerId, day])
   const list = useMemo(
     () => (loaded ? listRows(cards, data.packages, data.modules, listPrefs.sort) : { rows: [], count: 0 }),
     [loaded, cards, data, listPrefs.sort],
@@ -330,7 +355,7 @@ export function BoardPage() {
     else if (seenZone.current === openZoneId) setOpenZoneId(null)
   }, [zoneList, openZoneId])
   // From the ids, not selectedItem: this and the Escape effect sit above the early returns.
-  const panelOpen = selectedId !== null || openModuleId !== null || openZoneId !== null
+  const panelOpen = selectedId !== null || openModuleId !== null || openZoneId !== null || mineOpen
   // Esc closes the list only when nothing above it takes Esc first: a field,
   // the side panel, the new item sheet, the filter sheet or an open dropdown.
   const listIsOpen = listPrefs.open
@@ -346,7 +371,7 @@ export function BoardPage() {
     return () => window.removeEventListener('keydown', onKey)
   }, [listIsOpen, panelOpen, newOpen, filtersOpen, closeList])
   // From the id, not readerOpen, which is defined below the early returns.
-  const readerIsOpen = readerFileId !== null || readerActionId !== null
+  const readerIsOpen = readerFileId !== null || readerActionId !== null || mineReading !== null
   // Ctrl+F or Cmd+F goes to the board search unless a field has focus or the
   // reader is open, where the browser's own find is the right one (spec 4.1).
   useEffect(() => {
@@ -402,8 +427,8 @@ export function BoardPage() {
     selectedItem && readerActionId
       ? (data.actions.find((a) => a.id === readerActionId && a.item_id === selectedItem.id) ?? null)
       : null
-  // Either reader widens the panel.
-  const wideReader = readerOpen || readerAction !== null
+  // Any reader widens the panel, also one opened from the mine list.
+  const wideReader = readerOpen || readerAction !== null || mineReading !== null
   // The wide reader panel and the list do not fit side by side, so the list is
   // hidden while a reader is open, without touching the stored list pref.
   const listShown = listPrefs.open && !wideReader
@@ -413,6 +438,7 @@ export function BoardPage() {
     if (wideReader) {
       closeReader()
       closeActionReader()
+      setMineReading(null)
       if (!listPrefs.open) toggleList()
       return
     }
@@ -462,6 +488,9 @@ export function BoardPage() {
         drawing={drawing}
         onToggleDraw={toggleDraw}
         searchRequest={searchRequest}
+        mineCount={mineCount}
+        mineOpen={mineOpen}
+        onToggleMine={toggleMine}
       />
       <Board
         key={project.id}
@@ -510,19 +539,40 @@ export function BoardPage() {
         />
       </Board>
       <PanelShell
-        open={selectedItem !== null || openModuleRow !== null || openZoneRow !== null}
+        open={mineOpen || selectedItem !== null || openModuleRow !== null || openZoneRow !== null}
         onClose={closePanel}
         wide={wideReader}
-        onEscape={readerAction ? closeActionReader : readerOpen ? closeReader : closePanel}
+        onEscape={
+          mineReading !== null
+            ? closeMineReader
+            : readerAction
+              ? closeActionReader
+              : readerOpen
+                ? closeReader
+                : closePanel
+        }
         label={
-          openZoneRow
-            ? t('vinnubord.zone.panelLabel')
-            : openModuleRow
-              ? t('vinnubord.panel.moduleLabel')
-              : t('vinnubord.panel.label')
+          mineOpen
+            ? t('vinnubord.mine.label')
+            : openZoneRow
+              ? t('vinnubord.zone.panelLabel')
+              : openModuleRow
+                ? t('vinnubord.panel.moduleLabel')
+                : t('vinnubord.panel.label')
         }
       >
-        {selectedItem ? (
+        {mineOpen ? (
+          <MinePanel
+            key="mine"
+            data={data}
+            viewerId={user.id}
+            day={day}
+            now={now}
+            reading={mineReading}
+            onRead={setMineReading}
+            onOpenItem={pick}
+          />
+        ) : selectedItem ? (
           <ItemPanel
             key={`item:${selectedItem.id}`}
             data={data}

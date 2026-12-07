@@ -201,6 +201,21 @@
       "title": "Listi"
     },
     "loading": "Hleður",
+    "mine": {
+      "button": "Hjá þér núna ({{count}})",
+      "count_one": "{{count}} handtak",
+      "count_other": "{{count}} handtök",
+      "done": "Afgreitt síðustu 7 daga ({{count}})",
+      "empty": "Ekkert bíður þín núna.",
+      "itemLine": "{{title}} bíður þín",
+      "itemLineMeta": "Ekkert er skrifað á þig á þessu spjaldi. Opnaðu það til að sjá hvað það þarf.",
+      "label": "Hjá þér núna",
+      "lead": "Það sem þú einn getur svarað eða gert. Frestað og afgreitt er brotið saman neðst.",
+      "nextLine": "Næsta",
+      "question": "Spurning frá {{name}}",
+      "set": "sett {{when}}",
+      "snoozed": "Frestað ({{count}})"
+    },
     "newItem": {
       "body": "Texti",
       "bodyHint": "Markdown virkar",

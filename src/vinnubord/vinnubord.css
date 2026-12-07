@@ -411,6 +411,24 @@
   --hg-radius-snooze: 14px;
   --hg-radius-snooze-item: 9px;
 
+  /* ---------- Mine list ---------- */
+  --hg-mine-head-pad: 20px 22px 14px;
+  --hg-mine-eyebrow-size: 12px;
+  --hg-mine-eyebrow-track: 0.06em;
+  --hg-mine-count-size: 22px;
+  --hg-mine-lead-size: 13px;
+  --hg-mine-body-pad: 16px 22px 24px;
+  --hg-mine-badge-min: 20px;
+  --hg-mine-badge-size: 11px;
+  --hg-mine-badge-pad: 0 6px;
+  --hg-mine-btn-gap: 6px;
+  --hg-mine-count-margin: 2px 0 0;
+  --hg-mine-lead-margin: 4px 0 0;
+  --hg-mine-body-pad-bottom: 24px;
+  --hg-mine-empty-pad: 28px 0;
+  --hg-mine-btn-pad: 0 10px;
+  --hg-radius-mine-badge: 999px;
+
   /* Module panel item rows and the comment box */
   --hg-mod-item-pad: 8px 12px;
   --hg-mod-item-dot: 8px;
@@ -1453,6 +1471,15 @@
 .hg-markdown hr { border: none; border-top: 1px solid var(--hg-line); margin: var(--hg-md-hr-gap) 0; }
 .hg-markdown img { max-width: 100%; }
 
+/* ---------- Mine list: what waits on the viewer, across cards ---------- */
+.hg-mine { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+.hg-mine-head { flex: none; padding: var(--hg-mine-head-pad); border-bottom: 1px solid var(--hg-line); }
+.hg-mine-eyebrow { font-size: var(--hg-mine-eyebrow-size); font-weight: 800; letter-spacing: var(--hg-mine-eyebrow-track); text-transform: uppercase; color: var(--hg-coral); }
+.hg-mine-count { margin: var(--hg-mine-count-margin); font-size: var(--hg-mine-count-size); font-weight: 800; }
+.hg-mine-lead { margin: var(--hg-mine-lead-margin); font-size: var(--hg-mine-lead-size); color: var(--hg-ink-3); }
+.hg-mine-body { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: var(--hg-mine-body-pad); padding-bottom: calc(var(--hg-mine-body-pad-bottom) + var(--hg-safe-bottom)); }
+.hg-mine-empty { padding: var(--hg-mine-empty-pad); color: var(--hg-ink-3); text-align: center; }
+
 /* ---------- Reader: replaces the panel content while an md or txt file is open ---------- */
 .hg-reader { display: flex; flex-direction: column; flex: 1; min-height: 0; }
 .hg-reader-bar {
@@ -1674,6 +1701,13 @@
 .hg-list-btn circle { fill: currentColor; stroke: none; }
 .hg-zone-btn rect { stroke-dasharray: 2.5 2; }
 .hg-zone-btn.hg-on { background: var(--hg-pill-on-bg); }
+/* The mine list button: the icon and the number of lines; it shows at every width. */
+.hg-mine-btn { width: auto; display: inline-flex; align-items: center; gap: var(--hg-mine-btn-gap); padding: var(--hg-mine-btn-pad); }
+.hg-mine-badge {
+  min-width: var(--hg-mine-badge-min); height: var(--hg-mine-badge-min); display: inline-grid; place-items: center; padding: var(--hg-mine-badge-pad);
+  border-radius: var(--hg-radius-mine-badge); background: var(--hg-coral); color: var(--hg-board); font-size: var(--hg-mine-badge-size); font-weight: 800;
+}
+.hg-mine-badge:empty { display: none; }
 
 /* Package and tag menus, the viewer menu */
 .hg-dd { position: relative; flex: none; }

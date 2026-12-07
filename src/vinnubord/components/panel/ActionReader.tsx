@@ -22,8 +22,9 @@ type Props = {
   backLabel?: string // defaults to act.back; plan C passes act.toList
 }
 
-// Paragraphs with their links; line breaks inside a paragraph are kept.
-function Text({ text }: { text: string }) {
+// Paragraphs with their links; line breaks inside a paragraph are kept. The question
+// reader uses it too.
+export function Text({ text }: { text: string }) {
   return (
     <>
       {paragraphs(text).map((p, i) => (
