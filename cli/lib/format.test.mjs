@@ -75,6 +75,8 @@ const items = [
   // Same group as i02: one newer, one with the same stamp as i02 to test the id tie break.
   item('i12', 'waiting', { waiting_on: 'u-c', updated_at: '2026-10-31T11:00:00+00:00' }),
   item('i00', 'waiting', { waiting_on: 'u-c', updated_at: '2026-10-31T09:00:00.000Z' }),
+  // The one building card, so the default view pins the Í byggingu group.
+  item('i14', 'building'),
 ]
 
 function action(id, extra = {}) {
@@ -213,6 +215,9 @@ describe('statusMarkdown', () => {
         '## Tilbúið til byggingar',
         '- [teal] Verk i06, Tilbúið til byggingar, frá H, 2026-10-30T10:00:00.000Z #i06',
         '',
+        '## Í byggingu',
+        '- [teal] Verk i14, Í byggingu, frá H, 2026-10-30T10:00:00.000Z #i14',
+        '',
         '## Frestað (1)',
         SKIP,
         '',
@@ -289,6 +294,9 @@ describe('statusMarkdown', () => {
         '## Tilbúið til byggingar',
         '- [teal] Verk i06, Tilbúið til byggingar, frá H, 2026-10-30T10:00:00.000Z #i06',
         '',
+        '## Í byggingu',
+        '- [teal] Verk i14, Í byggingu, frá H, 2026-10-30T10:00:00.000Z #i14',
+        '',
         '## Frestað',
         '- [stone] Verk i07, Frestað til 2026-12-14 (Bíður RV), bíður H, 2026-10-30T10:00:00.000Z #i07',
         '',
@@ -350,6 +358,25 @@ describe('unhandledAnswers', () => {
     const md = statusMarkdown(board(items, { actions: [text], questions }), participants, { today: TODAY })
     expect(md).toContain('- H, 2026-12-07T10:00:00.000Z: Svar: lína 1 lína 2[31m. Hvað? (Verk i02 #i02) #a9\n')
   })
+
+  it('the answer line drops one end mark of the answer before its own full stop', () => {
+    const done = { done_at: '2026-12-07T10:00:00+00:00', done_by: 'u-h' }
+    const marked = [
+      action('a9', { kind: 'yesno', title: 'Má þetta standa?', answer: 'no', answer_text: 'Nei takk.', ...done }),
+      action('b1', { kind: 'text', title: 'Hvaða litur?', answer_text: 'Blár!', ...done, done_at: '2026-12-07T11:00:00+00:00' }),
+      action('b2', { kind: 'text', title: 'Hvenær?', answer_text: 'Veit ekki...', ...done, done_at: '2026-12-07T12:00:00+00:00' }),
+    ]
+    const md = statusMarkdown(board(items, { actions: marked, questions }), participants, { today: TODAY })
+    expect(md).toContain(
+      [
+        '## Svarað síðan síðast',
+        '- H, 2026-12-07T10:00:00.000Z: Nei, Nei takk. Má þetta standa? (Verk i02 #i02) #a9',
+        '- H, 2026-12-07T11:00:00.000Z: Svar: Blár. Hvaða litur? (Verk i02 #i02) #b1',
+        '- H, 2026-12-07T12:00:00.000Z: Svar: Veit ekki... Hvenær? (Verk i02 #i02) #b2',
+        '',
+      ].join('\n'),
+    )
+  })
 })
 
 describe('mineText', () => {
@@ -408,6 +435,12 @@ describe('mineText', () => {
   it('mineText throws for an unknown participant', () => {
     expect(() => participantByShort([H, A, C], 'X')).toThrow('Enginn þátttakandi með skammstöfunina X.')
     expect(participantByShort([H, A, C], 'Á')).toBe(A)
+  })
+
+  it('participantByShort ignores case and space around the short', () => {
+    expect(participantByShort([H, A, C], 'h')).toBe(H)
+    expect(participantByShort([H, A, C], ' á ')).toBe(A)
+    expect(() => participantByShort([H, A, C], 'x')).toThrow('Enginn þátttakandi með skammstöfunina x.')
   })
 })
 

@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import { KIND_LABEL, answerText } from './actions.mjs'
 import { GENITIVE, isUnhandled, oneLine, partsOf, shortId, statusMarkdown } from './format.mjs'
-import { dayOf, itemSnooze } from './snooze.mjs'
+import { dayOf, isSnoozed, itemSnooze } from './snooze.mjs'
 import { PLAN_NAMES, STATUS_NAMES, isOpen } from './status.mjs'
 
 // Pure side of huginn sync: which items and files go into docs/huginn, under
@@ -316,13 +316,14 @@ function planBlock(plan, rulings) {
 }
 
 // An action with its text: an open one in item.md with its payload, a closed
-// one in saga.md with the length of the payload instead of the payload.
-function actionBlock(a, participants, withPayload) {
+// one in saga.md with the length of the payload instead of the payload. The
+// snooze line only while the snooze runs on today (0018 never clears the day).
+function actionBlock(a, participants, withPayload, today) {
   const lines = [`### Handtak #${shortId(a.id)}, ${actionState(a)}`, '']
   lines.push(`- Eigandi: ${person(a.owner, participants)}`)
   if (a.kind && a.kind !== 'check') lines.push(`- Gerð: ${KIND_LABEL[a.kind] ?? oneLine(a.kind)}`)
   if (oneLine(a.title)) lines.push(`- Fyrirsögn: ${oneLine(a.title)}`)
-  if (!a.done_at && a.snoozed_until) lines.push(`- Frestað til: ${snoozeText(a.snoozed_until, a.snooze_reason)}`)
+  if (!a.done_at && isSnoozed(a.snoozed_until ?? null, today)) lines.push(`- Frestað til: ${snoozeText(a.snoozed_until, a.snooze_reason)}`)
   if (a.created_at) lines.push(`- Stofnað: ${iso(a.created_at)}`)
   if (a.updated_at) lines.push(`- Breytt: ${iso(a.updated_at)}, af ${person(a.updated_by, participants)}`)
   if (a.cancelled) {
@@ -343,14 +344,15 @@ function actionBlock(a, participants, withPayload) {
 
 // item.md: what is open on the item. A done plan and a closed action are one
 // line each, their full text is in saga.md. Rows may be the whole board's
-// arrays; they are filtered to this item. extra carries the module row and
-// the file targets from fileTargets.
+// arrays; they are filtered to this item. extra carries the module row, the
+// file targets from fileTargets and today ('YYYY-MM-DD'): a snooze is printed
+// only while it runs on that day, without today never.
 export function renderItemMd(item, plans, actions, questions, rulings, participants, extra = {}) {
-  const { module = null, files = [] } = extra
+  const { module = null, files = [], today = null } = extra
   const lines = [`# ${oneLine(item.title)}`, '']
   const meta = [`Auðkenni: ${oneLine(item.id)}`, `Staða: ${STATUS_NAMES[item.status] ?? oneLine(item.status)}`]
   if (item.status === 'waiting' && item.waiting_on) meta.push(`Bíður eftir: ${person(item.waiting_on, participants)}`)
-  if (item.snoozed_until) meta.push(`Frestað til: ${snoozeText(item.snoozed_until, item.snooze_reason)}`)
+  if (isSnoozed(item.snoozed_until ?? null, today)) meta.push(`Frestað til: ${snoozeText(item.snoozed_until, item.snooze_reason)}`)
   if (module) meta.push(`Módúll: ${oneLine(module.name)} (${oneLine(module.slug)})`)
   const tags = (item.tags ?? []).map(oneLine).filter(Boolean)
   if (tags.length) meta.push(`Merki: ${tags.join(', ')}`)
@@ -391,7 +393,7 @@ export function renderItemMd(item, plans, actions, questions, rulings, participa
   const closedActions = closedActionsOf(item, actions)
   if (openActions.length || closedActions.length) {
     lines.push('## Handtök', '')
-    for (const a of openActions) lines.push(...actionBlock(a, participants, true))
+    for (const a of openActions) lines.push(...actionBlock(a, participants, true, today))
     if (closedActions.length) {
       lines.push(`Lokin handtök, fullur texti er í ${HISTORY_FILE}:`, '')
       for (const a of closedActions) lines.push(closedLine(a, participants))
@@ -496,13 +498,14 @@ function folderFor(item, folders, claimed) {
   return want
 }
 
-function itemTargets(item, data, slug, withFiles) {
+function itemTargets(item, data, slug, withFiles, today) {
   const files = fileTargets(item, data.files ?? [], data.project?.id)
   const module = (data.modules ?? []).find((m) => m.id === item.module_id) ?? null
   const content = renderItemMd(item, data.plans ?? [], data.actions ?? [], data.questions ?? [], data.rulings ?? [], data.participants ?? [], {
     module,
     files,
     comments: data.comments ?? [],
+    today,
   })
   const targets = [{ path: `${slug}/${ITEM_FILE}`, kind: 'md', source: ITEM_FILE, content, files }]
   const saga = renderSagaMd(item, data.plans ?? [], data.actions ?? [], data.rulings ?? [], data.participants ?? [])
@@ -531,18 +534,19 @@ export function mirrorTargets(data, now, folders = []) {
   const claimed = new Set()
   const mirrored = itemsToMirror(data, now).sort(byCreated)
   const ids = new Set(mirrored.map((i) => i.id))
+  const today = dayOf(now)
   for (const item of mirrored) {
     const slug = folderFor(item, folders, claimed)
     claimed.add(slug)
-    targets.push(...itemTargets(item, data, slug, true))
+    targets.push(...itemTargets(item, data, slug, true, today))
   }
   for (const item of (data.items ?? []).filter((i) => !ids.has(i.id)).sort(byCreated)) {
     const slug = folderFor(item, folders, claimed)
     if (!folders.includes(slug)) continue
     claimed.add(slug)
-    targets.push(...itemTargets(item, data, slug, false))
+    targets.push(...itemTargets(item, data, slug, false, today))
   }
-  const status = statusMarkdown(data, data.participants ?? [], { today: dayOf(now), all: true })
+  const status = statusMarkdown(data, data.participants ?? [], { today, all: true })
   targets.push({ path: STATUS_FILE, kind: 'md', source: STATUS_FILE, content: status })
   return targets
 }

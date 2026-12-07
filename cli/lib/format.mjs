@@ -139,16 +139,20 @@ export function unhandledAnswers(data) {
 }
 
 // "- H, 2026-12-07T10:00:00.000Z: Nei, af því. Má þetta standa? (Verk i02 #i02) #a9"
+// One end mark of the answer is dropped, so "Nei takk." does not read "Nei takk..".
 function answerLine(action, data, participants) {
   const item = (data.items ?? []).find((i) => i.id === action.item_id)
   const card = item ? `${oneLine(item.title)} #${shortId(item.id)}` : `? #${shortId(action.item_id)}`
   const title = oneLine(partsOf(action).title)
-  return `- ${shortOf(action.done_by, participants)}, ${oneLine(iso(action.done_at))}: ${answerText(action, oneLine)}. ${title} (${card}) #${shortId(action.id)}`
+  const answer = answerText(action, oneLine).replace(/[.!?]$/, '')
+  return `- ${shortOf(action.done_by, participants)}, ${oneLine(iso(action.done_at))}: ${answer}. ${title} (${card}) #${shortId(action.id)}`
 }
 
-// pull --for: the participant with this short, or an error.
+// pull --for: the participant with this short, case insensitive and trimmed
+// like resolveShort in write.mjs, or an error.
 export function participantByShort(participants, short) {
-  const p = participants.find((x) => x.short === short)
+  const want = String(short ?? '').trim().toLocaleLowerCase('is')
+  const p = participants.find((x) => String(x.short).toLocaleLowerCase('is') === want)
   if (!p) throw new Error(`Enginn þátttakandi með skammstöfunina ${oneLine(short)}.`)
   return p
 }

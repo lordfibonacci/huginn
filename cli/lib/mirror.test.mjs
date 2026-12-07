@@ -491,6 +491,7 @@ describe('renderItemMd', () => {
       module: data.modules[0],
       files: mirrorTargets(data, NOW).find((t) => t.source === 'item.md').files,
       comments: data.comments,
+      today: '2026-10-31',
     })
     expect(direct).toBe(renderFull(data).md)
   })
@@ -757,6 +758,19 @@ describe('kinds, answers and snooze in the mirror', () => {
     const md = mirrorTargets(alone, NOW).find((t) => t.source === 'item.md').content
     expect(md).toContain('- Staða: Nýtt\n- Frestað til: 2026-12-14\n- Stofnað:')
     expect(renderFull(fullBoard()).md).not.toContain('Frestað til')
+  })
+
+  it('prints Frestað til only while the snooze runs: not for a past day or today, yes for a later day', () => {
+    // NOW is 2026-10-31. Migration 0018 never clears snoozed_until when the day comes.
+    for (const [until, shown] of [['2026-10-20', false], ['2026-10-31', false], ['2026-11-01', true]]) {
+      const data = fullBoard()
+      data.items[0].snoozed_until = until
+      data.actions = [action('a1', { snoozed_until: until })]
+      const md = renderFull(data).md
+      expect(md.includes(`- Bíður eftir: Heimir (H)\n- Frestað til: ${until}\n- Módúll:`)).toBe(shown)
+      expect(md.includes(`- Eigandi: Heimir (H)\n- Frestað til: ${until}\n- Stofnað:`)).toBe(shown)
+      expect(md.split('Frestað til').length - 1).toBe(shown ? 2 : 0)
+    }
   })
 
   it('writes STATUS.md as pull --all does on the day of now', () => {
