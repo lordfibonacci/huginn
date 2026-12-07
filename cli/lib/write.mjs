@@ -169,7 +169,15 @@ export function pickOne(rows, input, kind) {
 // first, thread is every message of it. A session must say which question it
 // read, so a question that arrived meanwhile is not answered by accident.
 export function replyTarget(pending, thread, to) {
-  if (to !== undefined) return pickOne(thread, to, 'comment').id
+  if (to !== undefined) {
+    const id = pickOne(thread, to, 'comment').id
+    if (pending.length === 0) throw new Error('Engin spurning bíður svars í þessu handtaki, slepptu --to.')
+    if (!pending.some((q) => q.id === id)) {
+      const ids = pending.map((q) => `#${String(q.id).slice(0, 8)}`).join(', ')
+      throw new Error(`Auðkennið ${to} er ekki ósvöruð spurning í þræðinum. Ósvaraðar: ${ids}.`)
+    }
+    return id
+  }
   if (pending.length > 0) {
     const ids = pending.map((q) => `#${String(q.id).slice(0, 8)}`).join(', ')
     throw new Error(`Handtakið bíður svars. Gefðu --to með auðkenni yngstu spurningarinnar sem þú last: ${ids}.`)

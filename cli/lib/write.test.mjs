@@ -667,6 +667,17 @@ describe('replyTarget', () => {
     expect(replyTarget([thread[0]], thread, 'aaaaaaaa')).toBe('aaaaaaaa-0000-4000-8000-000000000001')
   })
 
+  // Added after plan E1 (its open item 2): a reply that names a note, a Claude
+  // message or an answered question answers nothing.
+  it('--to that names a message that is not a pending question is refused', () => {
+    expect(() => replyTarget([thread[0]], thread, 'bbbbbbbb')).toThrow(
+      'Auðkennið bbbbbbbb er ekki ósvöruð spurning í þræðinum. Ósvaraðar: #aaaaaaaa.',
+    )
+    expect(() => replyTarget([], thread, 'aaaaaaaa')).toThrow(
+      'Engin spurning bíður svars í þessu handtaki, slepptu --to.',
+    )
+  })
+
   it('--to that is not in the thread is refused', () => {
     expect(() => replyTarget([thread[0]], thread, 'cccccccc')).toThrow(
       'Auðkennið cccccccc passar ekki við nein skilaboð í þræðinum í verkefninu.',
