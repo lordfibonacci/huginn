@@ -60,6 +60,16 @@ export function QuestionReader({ question, item, participants, hasNext, onNext, 
             <Text text={parts.body} />
           </div>
         )}
+        {/* A paragraph that starts with "Ráðlegging:" is split off as advice; it
+            shows under its own label, as in ActionReader. */}
+        {parts.advice && (
+          <>
+            <div className="hg-ar-label">{act('advice')}</div>
+            <div className="hg-ar-text hg-ar-advice">
+              <Text text={parts.advice} />
+            </div>
+          </>
+        )}
       </div>
       <div className="hg-ar-answer">
         {error && (

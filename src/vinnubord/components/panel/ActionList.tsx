@@ -66,11 +66,34 @@ type RowProps = {
   onRead: (actionId: string) => void
 }
 
+// The done state of a check action, saved with markActionDone: shared by the rows of
+// a card and the lines of the mine list.
+export function useActionDone(action: Action) {
+  return useOptimisticToggle(action.done_at !== null, (next) => markActionDone(action.id, next))
+}
+
+type CheckProps = { title: string; done: boolean; busy: boolean; onToggle: () => void }
+
+// The check box at the front of a check action's row. The label gives the 22 px box
+// a 44 px target, so a near miss on a phone does not open the reader instead.
+export function ActionCheck({ title, done, busy, onToggle }: CheckProps) {
+  const { t } = useTranslation()
+  return (
+    <label className="hg-act-check">
+      <input
+        type="checkbox"
+        checked={done}
+        disabled={busy}
+        onChange={onToggle}
+        aria-label={t('vinnubord.panel.actionDone', { body: title })}
+      />
+    </label>
+  )
+}
+
 function ActionRow({ action, group, today, owner, closer, isNew, onRead }: RowProps) {
   const { t } = useTranslation()
-  const { checked: done, busy, error, toggle } = useOptimisticToggle(action.done_at !== null, (next) =>
-    markActionDone(action.id, next),
-  )
+  const { checked: done, busy, error, toggle } = useActionDone(action)
   const parts = actionParts(action)
   const cancelled = action.cancelled
   const quiet = group !== 'active'
@@ -78,17 +101,7 @@ function ActionRow({ action, group, today, owner, closer, isNew, onRead }: RowPr
     <li className={`hg-act${quiet ? ' hg-act-quiet' : ''}${cancelled ? ' hg-act-cancelled' : ''}${isNew ? ' hg-fresh' : ''}`}>
       <div className="hg-act-row">
         {action.kind === 'check' && !cancelled && (
-          // The label gives the 22 px box a 44 px target, so a near miss on a phone
-          // does not open the reader instead.
-          <label className="hg-act-check">
-            <input
-              type="checkbox"
-              checked={done}
-              disabled={busy}
-              onChange={() => void toggle()}
-              aria-label={t('vinnubord.panel.actionDone', { body: parts.title })}
-            />
-          </label>
+          <ActionCheck title={parts.title} done={done} busy={busy} onToggle={() => void toggle()} />
         )}
         <button
           type="button"

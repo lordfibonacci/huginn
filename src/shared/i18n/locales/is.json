@@ -211,7 +211,6 @@
       "itemLineMeta": "Ekkert er skrifað á þig á þessu spjaldi. Opnaðu það til að sjá hvað það þarf.",
       "label": "Hjá þér núna",
       "lead": "Það sem þú einn getur svarað eða gert. Frestað og afgreitt er brotið saman neðst.",
-      "nextLine": "Næsta",
       "question": "Spurning frá {{name}}",
       "set": "sett {{when}}",
       "snoozed": "Frestað ({{count}})"

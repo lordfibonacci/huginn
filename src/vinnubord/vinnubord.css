@@ -384,6 +384,8 @@
   --hg-ar-title-size: 24px;
   --hg-ar-title-line: 1.25;
   --hg-ar-meta-margin: 8px 0 22px;
+  /* The card link in the meta row: its line, padded out to --hg-touch and pulled back by the same margin. */
+  --hg-ar-meta-link-line: 18px;
   --hg-ar-text-size: 15.5px;
   --hg-ar-text-line: 1.62;
   --hg-ar-text-gap: 14px;
@@ -1287,7 +1289,10 @@
 .hg-ar-body { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: var(--hg-ar-pad); }
 .hg-ar-title { margin: 0; font-size: var(--hg-ar-title-size); line-height: var(--hg-ar-title-line); font-weight: 800; overflow-wrap: anywhere; }
 .hg-ar-meta { margin: var(--hg-ar-meta-margin); display: flex; flex-wrap: wrap; align-items: center; gap: var(--hg-pn-meta-gap); font-size: var(--hg-pn-small-size); color: var(--hg-ink-3); }
-.hg-ar-meta button { padding: 0; border: none; background: none; color: var(--hg-link); font: inherit; cursor: pointer; }
+.hg-ar-meta button {
+  padding: calc((var(--hg-touch) - var(--hg-ar-meta-link-line)) / 2) 0; margin: calc((var(--hg-ar-meta-link-line) - var(--hg-touch)) / 2) 0;
+  border: none; background: none; color: var(--hg-link); font: inherit; line-height: var(--hg-ar-meta-link-line); cursor: pointer;
+}
 .hg-ar-text p { white-space: pre-line; margin: 0 0 var(--hg-ar-text-gap); max-width: var(--hg-ar-measure); color: var(--hg-ink-2); font-size: var(--hg-ar-text-size); line-height: var(--hg-ar-text-line); overflow-wrap: anywhere; }
 .hg-ar-text a { color: var(--hg-link); }
 .hg-ar-label { margin: var(--hg-ar-label-margin); font-size: var(--hg-ar-label-size); font-weight: 800; letter-spacing: var(--hg-ar-label-track); text-transform: uppercase; color: var(--hg-ink-3); }

@@ -5,6 +5,7 @@ import { actionParts, answerView, answerWords } from '../lib/actions'
 import { mineDone, mineNow, mineSnoozed, type BoardToday, type MineLine } from '../lib/mine'
 import { snoozeDay } from '../lib/snooze'
 import type { Action, BoardData, Item } from '../lib/types'
+import { ActionCheck, useActionDone } from './panel/ActionList'
 import { ActionReader } from './panel/ActionReader'
 import { QuestionReader } from './panel/QuestionReader'
 
@@ -34,8 +35,10 @@ function nextOf(lines: MineLine[], id: string): MineOpen {
 
 // "Hjá þér núna": every line that waits on the viewer, across all cards, with the
 // snoozed and the recently done folded below. A line opens its reader in the panel's
-// place; the action and the question are looked up live, so an answer shows here on
-// the next refetch and a line whose row or card is gone goes back to the list.
+// place; the list stays mounted under it (hidden), so scroll and the open folds
+// survive Til baka. The action and the question are looked up live, so an answer
+// shows here on the next refetch and a line whose row or card is gone goes back to
+// the list.
 export function MinePanel({ data, viewerId, day, now, reading, onRead, onOpenItem }: Props) {
   const { t } = useTranslation()
   const lines = mineNow(data, viewerId, day.today)
@@ -50,38 +53,6 @@ export function MinePanel({ data, viewerId, day, now, reading, onRead, onOpenIte
   useEffect(() => {
     if (gone) onRead(null)
   }, [gone, onRead])
-
-  if (openAction && openItem) {
-    return (
-      <ActionReader
-        key={openAction.id}
-        action={openAction}
-        item={openItem}
-        participants={data.participants}
-        today={day.today}
-        sequence={lines.flatMap((l) => (l.kind === 'action' ? [l.action.id] : []))}
-        onGo={(id) => onRead({ kind: 'action', id })}
-        onBack={() => onRead(null)}
-        onOpenItem={() => onOpenItem(openItem.id)}
-        backLabel={t('vinnubord.panel.act.toList')}
-      />
-    )
-  }
-  if (openQuestion && openItem) {
-    const id = openQuestion.id
-    return (
-      <QuestionReader
-        key={id}
-        question={openQuestion}
-        item={openItem}
-        participants={data.participants}
-        hasNext={nextOf(lines, id) !== null}
-        onNext={() => onRead(nextOf(lines, id))}
-        onBack={() => onRead(null)}
-        onOpenItem={() => onOpenItem(openItem.id)}
-      />
-    )
-  }
 
   const viewer = data.participants.find((p) => p.user_id === viewerId) ?? null
   const short = viewer?.short ?? '?'
@@ -109,23 +80,25 @@ export function MinePanel({ data, viewerId, day, now, reading, onRead, onOpenIte
       ? actionParts(l.action).title
       : actionParts({ title: null, body: l.question.body, advice: null }).title
     const kind = isAction ? l.action.kind : 'text'
-    return (
-      <Row
-        key={`${l.kind}:${id}`}
-        short={short}
-        name={name}
-        title={title}
-        meta={
-          <>
-            {l.item.title}
-            {l.at && ` · ${t('vinnubord.mine.set', { when: formatStampShort(l.at) })}`}
-          </>
-        }
-        kind={kind}
-        kindLabel={kindWord(kind)}
-        onClick={() => onRead({ kind: l.kind, id })}
-      />
-    )
+    const props: RowProps = {
+      short,
+      name,
+      title,
+      meta: (
+        <>
+          {l.item.title}
+          {l.at && ` · ${t('vinnubord.mine.set', { when: formatStampShort(l.at) })}`}
+        </>
+      ),
+      kind,
+      kindLabel: kindWord(kind),
+      onClick: () => onRead({ kind: l.kind, id }),
+    }
+    // A check line keeps its check box at the front, so one click marks it done.
+    if (isAction && l.action.kind === 'check' && !l.action.cancelled) {
+      return <CheckRow key={`${l.kind}:${id}`} action={l.action} {...props} />
+    }
+    return <Row key={`${l.kind}:${id}`} {...props} />
   }
 
   const snoozedRow = (s: { action: Action; item: Item; until: string; reason: string | null }) => {
@@ -176,29 +149,59 @@ export function MinePanel({ data, viewerId, day, now, reading, onRead, onOpenIte
     )
   }
 
+  const reader =
+    openAction && openItem ? (
+      <ActionReader
+        key={openAction.id}
+        action={openAction}
+        item={openItem}
+        participants={data.participants}
+        today={day.today}
+        sequence={lines.flatMap((l) => (l.kind === 'action' ? [l.action.id] : []))}
+        onGo={(id) => onRead({ kind: 'action', id })}
+        onBack={() => onRead(null)}
+        onOpenItem={() => onOpenItem(openItem.id)}
+        backLabel={t('vinnubord.panel.act.toList')}
+      />
+    ) : openQuestion && openItem ? (
+      <QuestionReader
+        key={openQuestion.id}
+        question={openQuestion}
+        item={openItem}
+        participants={data.participants}
+        hasNext={nextOf(lines, openQuestion.id) !== null}
+        onNext={() => onRead(nextOf(lines, openQuestion.id))}
+        onBack={() => onRead(null)}
+        onOpenItem={() => onOpenItem(openItem.id)}
+      />
+    ) : null
+
   return (
-    <div className="hg-mine">
-      <header className="hg-mine-head hg-pn-head">
-        <div className="hg-mine-eyebrow">{t('vinnubord.mine.label')}</div>
-        <h2 className="hg-mine-count">{t('vinnubord.mine.count', { count: lines.length })}</h2>
-        <p className="hg-mine-lead">{t('vinnubord.mine.lead')}</p>
-      </header>
-      <div className="hg-mine-body hg-pn-body">
-        {lines.length > 0 ? <ul className="hg-pn-list">{lines.map(row)}</ul> : <p className="hg-mine-empty">{t('vinnubord.mine.empty')}</p>}
-        {later.length > 0 && (
-          <details className="hg-details">
-            <summary>{t('vinnubord.mine.snoozed', { count: later.length })}</summary>
-            <ul className="hg-pn-list">{later.map(snoozedRow)}</ul>
-          </details>
-        )}
-        {done.length > 0 && (
-          <details className="hg-details">
-            <summary>{t('vinnubord.mine.done', { count: done.length })}</summary>
-            <ul className="hg-pn-list">{done.map(doneRow)}</ul>
-          </details>
-        )}
+    <>
+      <div className="hg-mine" hidden={reader !== null}>
+        <header className="hg-mine-head hg-pn-head">
+          <div className="hg-mine-eyebrow">{t('vinnubord.mine.label')}</div>
+          <h2 className="hg-mine-count">{t('vinnubord.mine.count', { count: lines.length })}</h2>
+          <p className="hg-mine-lead">{t('vinnubord.mine.lead')}</p>
+        </header>
+        <div className="hg-mine-body hg-pn-body">
+          {lines.length > 0 ? <ul className="hg-pn-list">{lines.map(row)}</ul> : <p className="hg-mine-empty">{t('vinnubord.mine.empty')}</p>}
+          {later.length > 0 && (
+            <details className="hg-details">
+              <summary>{t('vinnubord.mine.snoozed', { count: later.length })}</summary>
+              <ul className="hg-pn-list">{later.map(snoozedRow)}</ul>
+            </details>
+          )}
+          {done.length > 0 && (
+            <details className="hg-details">
+              <summary>{t('vinnubord.mine.done', { count: done.length })}</summary>
+              <ul className="hg-pn-list">{done.map(doneRow)}</ul>
+            </details>
+          )}
+        </div>
       </div>
-    </div>
+      {reader}
+    </>
   )
 }
 
@@ -212,14 +215,18 @@ type RowProps = {
   kindLabel?: string
   quiet?: boolean
   onClick: () => void
+  // The check box of a check line, and the error of its save.
+  check?: ReactNode
+  error?: string | null
 }
 
-// One line: the action row of a card without its check box.
-function Row({ short, name, title, meta, kind, kindLabel, quiet = false, onClick }: RowProps) {
+// One line: the action row of a card. Only an open check line has the check box.
+function Row({ short, name, title, meta, kind, kindLabel, quiet = false, onClick, check, error }: RowProps) {
   const { t } = useTranslation()
   return (
     <li className={`hg-act${quiet ? ' hg-act-quiet' : ''}`}>
       <div className="hg-act-row">
+        {check}
         <button type="button" className="hg-act-open" onClick={onClick} aria-label={t('vinnubord.panel.act.open', { title })}>
           <span className="hg-av" title={name}>
             {short}
@@ -231,6 +238,25 @@ function Row({ short, name, title, meta, kind, kindLabel, quiet = false, onClick
           {!quiet && kind && <span className={`hg-kind hg-kind-${kind}`}>{kindLabel}</span>}
         </button>
       </div>
+      {error && (
+        <p className="hg-pn-error" role="alert">
+          {error}
+        </p>
+      )}
     </li>
+  )
+}
+
+// A check line: the row with the check box of a card's action row. A click on the box
+// marks the action done and the line leaves the list on the next refetch; a click
+// anywhere else opens the reader.
+function CheckRow({ action, ...props }: RowProps & { action: Action }) {
+  const { checked, busy, error, toggle } = useActionDone(action)
+  return (
+    <Row
+      {...props}
+      check={<ActionCheck title={props.title} done={checked} busy={busy} onToggle={() => void toggle()} />}
+      error={error}
+    />
   )
 }
