@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { boardToday, mineNow, NO_TODAY, type MineBoard } from './mine'
+import { boardToday, mineDone, mineNow, mineSnoozed, NO_TODAY, type MineBoard } from './mine'
 import type { Action, Item, Question } from './types'
 
 const ME = 'u-me'
@@ -165,5 +165,90 @@ describe('boardToday', () => {
     expect(NO_TODAY.mine.size).toBe(0)
     expect(NO_TODAY.mineCount.size).toBe(0)
     expect(NO_TODAY.snoozed.size).toBe(0)
+  })
+})
+
+describe('mineSnoozed', () => {
+  it('lists a snoozed action of mine with its day and reason', () => {
+    const b = board([item()], [action({ snoozed_until: '2026-12-14', snooze_reason: 'bíð' })])
+    const r = mineSnoozed(b, ME, T)
+    expect(r).toHaveLength(1)
+    expect(r[0].until).toBe('2026-12-14')
+    expect(r[0].reason).toBe('bíð')
+    expect(r[0].action.id).toBe('a1')
+    expect(r[0].item.id).toBe('i1')
+  })
+  it('lists an unsnoozed action on a card snoozed by its own day, with the card reason', () => {
+    const b = board([item({ snoozed_until: '2026-12-20', snooze_reason: 'frí' })], [action()])
+    const r = mineSnoozed(b, ME, T)
+    expect(r).toHaveLength(1)
+    expect(r[0].until).toBe('2026-12-20')
+    expect(r[0].reason).toBe('frí')
+  })
+  it('the later day wins when both are snoozed, with its reason', () => {
+    const a = board(
+      [item({ snoozed_until: '2026-12-20', snooze_reason: 'card' })],
+      [action({ snoozed_until: '2026-12-14', snooze_reason: 'act' })],
+    )
+    expect(mineSnoozed(a, ME, T)[0]).toMatchObject({ until: '2026-12-20', reason: 'card' })
+    const b = board(
+      [item({ snoozed_until: '2026-12-10', snooze_reason: 'card' })],
+      [action({ snoozed_until: '2026-12-14', snooze_reason: 'act' })],
+    )
+    expect(mineSnoozed(b, ME, T)[0]).toMatchObject({ until: '2026-12-14', reason: 'act' })
+  })
+  it('excludes parked, done and dropped cards', () => {
+    for (const status of ['parked', 'done', 'dropped'] as const) {
+      expect(mineSnoozed(board([item({ status })], [action({ snoozed_until: '2026-12-14' })]), ME, T)).toEqual([])
+    }
+  })
+  it('excludes other owners, done actions and actions that are not snoozed', () => {
+    expect(mineSnoozed(board([item()], [action({ owner: OTHER, snoozed_until: '2026-12-14' })]), ME, T)).toEqual([])
+    expect(mineSnoozed(board([item()], [action({ done_at: '2026-12-05', snoozed_until: '2026-12-14' })]), ME, T)).toEqual([])
+    expect(mineSnoozed(board([item()], [action()]), ME, T)).toEqual([])
+  })
+  it('sorts by until, then by action id', () => {
+    const b = board(
+      [item()],
+      [
+        action({ id: 'a3', snoozed_until: '2026-12-14' }),
+        action({ id: 'a1', snoozed_until: '2026-12-20' }),
+        action({ id: 'a2', snoozed_until: '2026-12-14' }),
+      ],
+    )
+    expect(mineSnoozed(b, ME, T).map((r) => r.action.id)).toEqual(['a2', 'a3', 'a1'])
+  })
+})
+
+describe('mineDone', () => {
+  const now = Date.parse('2026-12-07T12:00:00Z')
+  it('lists actions of mine closed within the window', () => {
+    const r = mineDone(board([item()], [action({ done_at: '2026-12-05' })]), ME, now)
+    expect(r.map((x) => x.action.id)).toEqual(['a1'])
+    expect(r[0].item.id).toBe('i1')
+  })
+  it('excludes older, cancelled, open, other owner and orphan actions', () => {
+    const b = board(
+      [item()],
+      [
+        action({ id: 'old', done_at: '2026-11-29' }),
+        action({ id: 'canc', done_at: '2026-12-05', cancelled: true }),
+        action({ id: 'open' }),
+        action({ id: 'other', owner: OTHER, done_at: '2026-12-05' }),
+        action({ id: 'orphan', item_id: 'nope', done_at: '2026-12-05' }),
+      ],
+    )
+    expect(mineDone(b, ME, now)).toEqual([])
+  })
+  it('sorts newest done_at first', () => {
+    const b = board(
+      [item()],
+      [
+        action({ id: 'a1', done_at: '2026-12-03' }),
+        action({ id: 'a2', done_at: '2026-12-06T10:00:00Z' }),
+        action({ id: 'a3', done_at: '2026-12-05' }),
+      ],
+    )
+    expect(mineDone(b, ME, now).map((x) => x.action.id)).toEqual(['a2', 'a3', 'a1'])
   })
 })
