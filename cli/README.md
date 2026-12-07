@@ -38,7 +38,9 @@ Með `npm link` í rót repoins verður til skipunin `huginn`. Annars `node "D:/
 | `huginn pull` | Sækir borðið og prentar stöðuna sem markdown |
 | `huginn pull --json` | Allt borðið sem JSON (sama lögun og `BoardData` í vefnum, kassar borðsins eru í `zones`) |
 | `huginn pull --since <ISO>` | Aðeins verk sem breyttust frá þeim tíma, með því sem þeim fylgir |
-| `huginn pull --brief` | Ein lína, t.d. `Huginn: 2 bíða Claude, 1 bíða Árna, 0 bíða Heimis`. Telur eftir sömu reglu og vefurinn (`mineNow`: eitt fyrir hvert opið handtak og hverja opna spurningu til hans, og eitt fyrir spjald sem bíður hans án handtaks eða spurningar frá honum; frestað er ekki talið). Með `--json` listi af `{ short, display_name, count }`. Fer ekki saman við `--since` |
+| `huginn pull --all` | Allt opið á borðinu, líka frestað, með fullan texta handtaka (það sem `STATUS.md` geymir) |
+| `huginn pull --for H` | "Hjá H núna (n)": það sem er hjá viðkomandi núna, eftir sömu reglu og vefurinn (`mineNow`), án þess sem er frestað. Skammstöfun þátttakanda, há- og lágstafir skipta ekki máli |
+| `huginn pull --brief` | Ein lína, t.d. `Huginn: 2 bíða Claude (óunnin svör: 1), 1 bíða Árna, 0 bíða Heimis`; svigi um óunnin svör kemur aðeins þegar svar bíður. Telur eftir sömu reglu og vefurinn (`mineNow`: eitt fyrir hvert opið handtak og hverja opna spurningu til hans, og eitt fyrir spjald sem bíður hans án handtaks eða spurningar frá honum; frestað er ekki talið). Með `--json` listi af `{ short, display_name, count }`. Fer ekki saman við `--since` |
 | `huginn sync` | Speglar verkin í `docs/huginn/` og skrifar `docs/huginn/STATUS.md` (sjá Spegill) |
 | `huginn sync --dry-run` | Sýnir hvað yrði skrifað, skrifar ekkert |
 | `huginn sync --out <mappa>` | Speglar í aðra möppu |
@@ -53,9 +55,14 @@ Með `npm link` í rót repoins verður til skipunin `huginn`. Annars `node "D:/
 | `item close <id>` | `huginn item close 1a2b3c4d` (staðan Lokið), `--dropped` fyrir Hætt við |
 | `question ask <item>` | `huginn question ask 1a2b3c4d --to Á --body "Hvaða litur?"` |
 | `question answer <qid>` | `huginn question answer 9f8e7d6c --body "Blár"` |
-| `action add <item>` | `huginn action add 1a2b3c4d --owner H --body "Keyra SQL" --payload-file 0007.sql` |
-| `action done <aid>` | `huginn action done 5e6f7a8b` |
-| `action set <aid>` | `huginn action set 5e6f7a8b --body "Nýr texti" --owner Á --payload-file 0012.sql` (aðeins opið handtak, stofndagur helst, breytingin er merkt) |
+| `action add <item>` | `huginn action add 1a2b3c4d --owner H --kind yesno --title "Má þetta standa?" --body "Tvær til fjórar setningar." --advice "Já, og þá gefur Claude þetta út."` (rofar: `--owner --body --payload-file --kind check\|yesno\|text --title --advice --snooze YYYY-MM-DD --snooze-reason`) |
+| `action done <aid>` | `huginn action done 5e6f7a8b --answer yes --text "með fyrirvara"` (`--answer yes\|no` fyrir `yesno`, `--text` fyrir `text`; `check` tekur hvorugt) |
+| `action set <aid>` | `huginn action set 5e6f7a8b --body "Nýr texti" --owner Á --payload-file 0012.sql` (aðeins opið handtak, stofndagur helst, breytingin er merkt; tekur líka `--title --kind --advice --snooze --snooze-reason`) |
+| `action snooze <aid>` | `huginn action snooze 5e6f7a8b --until 2026-12-20 --reason "Bíð eftir tilboði"` |
+| `action wake <aid>` | `huginn action wake 5e6f7a8b` (tekur frestunina af) |
+| `action ack <aid>` | `huginn action ack 5e6f7a8b` (merkir svar unnið, það hverfur úr "Svarað síðan síðast") |
+| `item snooze <id>` | `huginn item snooze 1a2b3c4d --until 2026-12-20 --reason "Bíð eftir tilboði"` |
+| `item wake <id>` | `huginn item wake 1a2b3c4d` |
 | `action cancel <aid>` | `huginn action cancel 5e6f7a8b --reason "Planið breyttist"` (lokar handtaki sem á ekki lengur við án þess að það teljist gert) |
 | `plan add <item>` | `huginn plan add 1a2b3c4d --name "Plan A" --path docs/plan.md --status todo` |
 | `plan set <pid>` | `huginn plan set 0c1d2e3f --status building` |
@@ -74,6 +81,9 @@ Með `--json` skilar hver skrifskipun `{ "ok": true, "id": "<uuid>" }`.
 - **Staða.** Önnur staða en `waiting` hreinsar `waiting_on`. `--waiting-on H` án `--status` setur verkið í bið eftir H. `--status waiting` án manns er leyft.
 - **Lokun.** `item close` og `item set --status done|dropped` neita ef verkið á ósvaraða spurningu eða opið handtak. `--force` lokar samt.
 - **Handtök.** Handtak sem varð rangt er lagað með `action set`, aldrei hakað sem gert. Handtak sem á ekki lengur við er fellt niður með `action cancel`; það telst lokað (stöðvar hvorki `item close` né plan sem fer í done) en ekki gert.
+- **Frestun.** `action snooze` og `item snooze` taka dag seinna en í dag. Frestað handtak og frestað spjald detta úr `pull`, úr upphafslínu lotunnar og úr "Hjá þér núna" og koma sjálf aftur þann dag. Spjald þar sem öll opin handtök eru frestuð telst sjálft frestað. Nýtt ófrestað handtak, ný spurning eða plan sem hreyfist vekur frestað spjald.
+- **Svör.** `yesno` handtaki er lokað með `--answer yes|no`, `text` handtaki með `--text`. Handtök sem manneskja lokaði birtast efst í `pull` undir "Svarað síðan síðast" þar til lota merkir þau unnin með `action ack`.
+- **Dagurinn.** Skipanirnar lesa daginn einu sinni (UTC, sem er íslenskur tími) og úttakið ræðst af gögnunum og deginum.
 - **Hreinsun.** `--module none` tekur verkið úr módúl, `--tags ""` tæmir merki, `--keywords ""` tæmir leitarorð, tómt gildi á textareit tæmir hann, nema `--title`, sem má ekki vera tómt.
 - **Tögg og leitarorð.** `--tags` tekur aðeins tögg af listanum (`tag list`); gagnagrunnurinn skrifar stafsetningu listans á verkið og hafnar öðru. `--keywords a,b` eru falin leitarorð (lágstafir, komma á milli), 10 til 15 á verk, íslensk og ensk; `item set --keywords` skiptir listanum út, `--keywords ""` tæmir. Þau standa í `item.md` sem `Leitarorð:`.
 - **Skrár.** Sömu reglur og vefurinn: hámark 50 MB, nafn að hámarki 180 stafir, geymt í `hg-files`. `--file` má endurtaka. Skrá með --repo-path er eitt skjal á hverja slóð á hverju verki: sama slóð aftur uppfærir röðina og eintakið, sömu bæti gera ekkert, og slóðin er stöðluð (bakstrik, ./, bil).
@@ -89,7 +99,7 @@ Villur eru ein lína á íslensku á stderr og exit kóði 1. Lykilorðið birti
 
 ## Staðan sem markdown
 
-`pull` raðar opnum verkum í hópa í fastri röð: Nýtt, Bíður ákvörðunar, Bíður Claude, Bíður <þátttakanda>, Tilbúið til byggingar, Í byggingu, Í bið. Tómir hópar sleppa. Innan hóps nýjast fyrst. Undir hverju verki koma opin handtök og ósvaraðar spurningar. Dagsetningar eru ISO, svo sama gögn gefa sama texta.
+`pull` sýnir aðeins það sem er virkt í dag. Efst kemur "Svarað síðan síðast" (handtök sem manneskja lokaði og lota hefur ekki merkt unnin). Svo koma opin verk í hópum í fastri röð: Nýtt, Bíður ákvörðunar, Bíður Claude, Bíður <þátttakanda>, Tilbúið til byggingar, Í byggingu. Tómir hópar sleppa. Innan hóps nýjast fyrst. Undir hverju verki koma ósvaraðar spurningar og opin handtök, hvert á einni stuttri línu; frestuð handtök spjalds eru ein talningarlína. "Frestað (n)" og "Í bið (n)" eru talningarhópar neðst, án verka. `pull --all` telur allt upp með fullum texta handtaka, og `pull --for <skammstöfun>` prentar "Hjá <X> núna (n)". Dagsetningar eru ISO, svo sama gögn gefa sama texta.
 
 ## Spegill
 
