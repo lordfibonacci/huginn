@@ -135,6 +135,31 @@ describe('boardToday', () => {
     const b = board([item({ status: 'done', snoozed_until: '2099-01-01' })])
     expect(boardToday(b, ME, T).snoozed.size).toBe(0)
   })
+  it('an id is never in both mine and snoozed', () => {
+    const b = board(
+      [
+        item({ id: 'own', snoozed_until: '2026-12-20' }),
+        item({ id: 'waits', status: 'waiting', waiting_on: ME }),
+        item({ id: 'shared', status: 'waiting', waiting_on: ME }),
+        item({ id: 'plain' }),
+      ],
+      [
+        action({ id: 'a-own', item_id: 'own' }),
+        action({ id: 'a-waits', item_id: 'waits', snoozed_until: '2026-12-10' }),
+        action({ id: 'a-shared-me', item_id: 'shared', snoozed_until: '2026-12-10' }),
+        action({ id: 'a-shared-other', item_id: 'shared', owner: OTHER }),
+        action({ id: 'a-plain', item_id: 'plain' }),
+      ],
+      [question({ id: 'q-plain', item_id: 'plain' })],
+    )
+    for (const viewer of [ME, OTHER]) {
+      const bt = boardToday(b, viewer, T)
+      const both = [...bt.mine].filter((id) => bt.snoozed.has(id))
+      expect(both, viewer).toEqual([])
+    }
+    expect(boardToday(b, ME, T).mine.has('plain')).toBe(true)
+    expect(boardToday(b, ME, T).snoozed.has('waits')).toBe(true)
+  })
   it('NO_TODAY is empty', () => {
     expect(NO_TODAY.today).toBe('')
     expect(NO_TODAY.mine.size).toBe(0)

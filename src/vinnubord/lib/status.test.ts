@@ -61,6 +61,8 @@ describe('itemTone', () => {
     const d = day({ mine: new Set(['i1']), snoozed: SNOOZED.snoozed })
     expect(itemTone(item({ status: 'waiting', waiting_on: ME }), ME, participants, d)).toBe('stone')
     expect(itemTone(item({ status: 'building' }), ME, participants, d)).toBe('stone')
+    expect(countBucket(item({ status: 'waiting', waiting_on: ME }), d)).toBe('parked')
+    expect(countBucket(item({ status: 'building' }), d)).toBe('parked')
   })
   it('a waiting item on the viewer that is not mine now is lilac', () => {
     expect(itemTone(item({ status: 'waiting', waiting_on: ME }), ME, participants, day())).toBe('lilac')
@@ -180,7 +182,9 @@ describe('countBucket', () => {
     for (const status of ['new', 'waiting', 'ready', 'building'] as const) {
       expect(countBucket(item({ status, waiting_on: OTHER }), d), status).toBe('mine')
     }
-    expect(countBucket(item({ status: 'parked' }), day())).toBe('parked')
+    const parkedAndMine = day({ mine: new Set(['i1']) })
+    expect(countBucket(item({ status: 'parked' }), parkedAndMine)).toBe('parked')
+    expect(itemTone(item({ status: 'parked' }), ME, participants, parkedAndMine)).toBe('stone')
   })
   it('a snoozed item is parked', () => {
     for (const status of ['new', 'waiting', 'ready', 'building'] as const) {

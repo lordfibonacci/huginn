@@ -34,12 +34,13 @@ function isServiceUser(userId: string | null, participants: Participant[]): bool
   return participants.some((p) => p.user_id === userId && p.is_service)
 }
 
-// An open snoozed item is stone. Any other open item is coral when the viewer
-// has a line on it now (day.mine), whatever its status or waiting_on, so the
-// card color agrees with the mine pill. The viewer is already in day, so
-// _viewerId is kept only for the shared call shape with itemStatusLabel.
+// An open parked or snoozed item is stone (spec 6: Í bið hides everything on
+// the card), same order as countBucket. Any other open item is coral when the
+// viewer has a line on it now (day.mine), whatever its status or waiting_on,
+// so the card color agrees with the mine pill. The viewer is already in day,
+// so _viewerId is kept only for the shared call shape with itemStatusLabel.
 export function itemTone(item: Item, _viewerId: string, participants: Participant[], day: BoardToday): Tone {
-  if (isOpen(item) && day.snoozed.has(item.id)) return 'stone'
+  if (isOpen(item) && (item.status === 'parked' || day.snoozed.has(item.id))) return 'stone'
   if (isOpen(item) && day.mine.has(item.id)) return 'coral'
   switch (item.status) {
     case 'new':
@@ -118,13 +119,13 @@ export function waitsFor(item: Item, actions: Action[], viewerId: string): boole
 export type Counts = { new: number; mine: number; others: number; build: number; parked: number; unread: number }
 
 // The counter bucket of one item, null when it is closed (a lingering closed
-// card counts in no pill). Buckets are exclusive. "mine" takes precedence:
-// anything open that is the viewer's now (day.mine, lib/mine.ts) counts only
-// there. A snoozed item counts as parked.
+// card counts in no pill). Buckets are exclusive. A parked or snoozed open
+// item counts as parked first (same order as itemTone); after that anything
+// open that is the viewer's now (day.mine, lib/mine.ts) counts only as mine.
 export function countBucket(item: Item, day: BoardToday): keyof Counts | null {
   if (!isOpen(item)) return null
+  if (item.status === 'parked' || day.snoozed.has(item.id)) return 'parked'
   if (day.mine.has(item.id)) return 'mine'
-  if (day.snoozed.has(item.id)) return 'parked'
   switch (item.status) {
     case 'new':
       return 'new'
