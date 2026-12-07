@@ -1,9 +1,11 @@
 import { describe, it, expect } from 'vitest'
-import { boardToday, mineDone, mineNow, mineSnoozed, NO_TODAY, type MineBoard } from './mine'
-import type { Action, Item, Question } from './types'
+import { boardToday, itemAsked, mineAsked, mineDone, mineNow, mineSnoozed, NO_TODAY, type MineBoard } from './mine'
+import { threadsByAction } from './thread'
+import type { Action, Comment, Item, Participant, Question } from './types'
 
 const ME = 'u-me'
 const OTHER = 'u-other'
+const C = 'u-c'
 const T = '2026-12-07'
 
 function item(over: Partial<Item> = {}): Item {
@@ -31,8 +33,25 @@ function question(over: Partial<Question> = {}): Question {
   }
 }
 
-function board(items: Item[], actions: Action[] = [], questions: Question[] = []): MineBoard {
-  return { items, actions, questions }
+const PEOPLE = [
+  { user_id: C, is_service: true },
+  { user_id: ME, is_service: false },
+  { user_id: OTHER, is_service: false },
+] as Participant[]
+
+function board(items: Item[], actions: Action[] = [], questions: Question[] = [], comments: Comment[] = []): MineBoard {
+  return { items, actions, questions, comments, participants: PEOPLE }
+}
+
+function ask(actionId: string, by: string, minute: string, extra: Partial<Comment> = {}): Comment {
+  return {
+    id: `c-${actionId}-${minute}`, created_at: `2026-12-07T10:${minute}:00+00:00`, project_id: 'pr', item_id: 'i1',
+    module_id: null, body: 'Er þetta rétt?', user_id: by, action_id: actionId, asks: true, reply_to: null, ...extra,
+  }
+}
+
+function reply(actionId: string, minute: string, extra: Partial<Comment> = {}): Comment {
+  return ask(actionId, C, minute, { asks: false, body: 'Já.', ...extra })
 }
 
 describe('mineNow', () => {
@@ -165,6 +184,7 @@ describe('boardToday', () => {
     expect(NO_TODAY.mine.size).toBe(0)
     expect(NO_TODAY.mineCount.size).toBe(0)
     expect(NO_TODAY.snoozed.size).toBe(0)
+    expect(NO_TODAY.asked.size).toBe(0)
   })
 })
 
@@ -250,5 +270,126 @@ describe('mineDone', () => {
       ],
     )
     expect(mineDone(b, ME, now).map((x) => x.action.id)).toEqual(['a2', 'a3', 'a1'])
+  })
+})
+
+describe('the thread in the mine list', () => {
+  const waitingMe = (over: Partial<Item> = {}) => item({ status: 'waiting', waiting_on: ME, ...over })
+  const asked = (over: Partial<Item> = {}, acts: Action[] = [action()]) =>
+    board([waitingMe(over)], acts, [], [ask('a1', ME, '01')])
+
+  it('an action that waits on Claude is not a line of its owner, and the card gets no card line', () => {
+    expect(mineNow(asked(), ME, T)).toEqual([])
+  })
+  it('it is an ask line for the service user', () => {
+    const lines = mineNow(asked(), C, T)
+    expect(lines).toHaveLength(1)
+    const l = lines[0]
+    expect(l.kind).toBe('ask')
+    if (l.kind !== 'ask') throw new Error('kind')
+    expect(l.action.id).toBe('a1')
+    expect(l.asks).toHaveLength(1)
+    expect(l.at).toBe('2026-12-07T10:01:00+00:00')
+  })
+  it('an ask line survives a card snooze and Í bið', () => {
+    for (const over of [{ snoozed_until: '2026-12-20' }, { status: 'parked' as const }]) {
+      const b = asked(over)
+      expect(mineNow(b, C, T).map((l) => l.kind)).toEqual(['ask'])
+      expect(mineNow(b, ME, T)).toEqual([])
+    }
+    expect(mineNow(asked({ status: 'done' }), C, T)).toEqual([])
+  })
+  it("an ask line survives the action's own snooze", () => {
+    const b = asked({}, [action({ snoozed_until: '2026-12-20' })])
+    expect(mineNow(b, C, T).map((l) => l.kind)).toEqual(['ask'])
+  })
+  it("the service user's own asked action is one ask line, not two lines", () => {
+    const b = board([waitingMe({ waiting_on: C })], [action({ owner: C })], [], [ask('a1', ME, '01')])
+    const lines = mineNow(b, C, T)
+    expect(lines).toHaveLength(1)
+    expect(lines[0].kind).toBe('ask')
+  })
+  it('a card that waits on Claude with nothing of his and an ask on it has no card line besides the ask line', () => {
+    const b = board([waitingMe({ waiting_on: C })], [action()], [], [ask('a1', ME, '01')])
+    const lines = mineNow(b, C, T)
+    expect(lines).toHaveLength(1)
+    expect(lines[0].kind).toBe('ask')
+  })
+  it('another open action of the owner stays a line', () => {
+    const b = board([waitingMe()], [action({ id: 'a1' }), action({ id: 'a2' })], [], [ask('a1', ME, '01')])
+    const lines = mineNow(b, ME, T)
+    expect(lines).toHaveLength(1)
+    expect(lines[0].kind).toBe('action')
+    expect(lines[0].kind === 'action' && lines[0].action.id).toBe('a2')
+  })
+  it('an answered action is back, first, and carries the reply', () => {
+    const r = reply('a2', '05')
+    const b = board(
+      [item()],
+      [action({ id: 'a1', created_at: '2026-12-01' }), action({ id: 'a2', created_at: '2026-12-02' })],
+      [],
+      [ask('a2', ME, '01'), r],
+    )
+    const lines = mineNow(b, ME, T)
+    expect(lines.map((l) => (l.kind === 'action' ? l.action.id : ''))).toEqual(['a2', 'a1'])
+    const [first, second] = lines
+    expect(first.kind === 'action' && first.reply).toEqual(r)
+    expect(second.kind === 'action' && second.reply).toBeNull()
+  })
+  it('two answered actions: the newest reply first', () => {
+    const b = board(
+      [item()],
+      [action({ id: 'a1', created_at: '2026-12-01' }), action({ id: 'a2', created_at: '2026-12-02' })],
+      [],
+      [ask('a1', ME, '01'), ask('a2', ME, '01'), reply('a2', '05'), reply('a1', '09')],
+    )
+    expect(mineNow(b, ME, T).map((l) => (l.kind === 'action' ? l.action.id : ''))).toEqual(['a1', 'a2'])
+  })
+  it('mineSnoozed leaves out a snoozed action that waits on Claude', () => {
+    const b = asked({}, [action({ snoozed_until: '2026-12-20' })])
+    expect(mineSnoozed(b, ME, T)).toEqual([])
+    expect(mineAsked(b, ME).map((x) => x.action.id)).toEqual(['a1'])
+  })
+  it("mineAsked lists the viewer's asked actions, oldest question first, on open cards only", () => {
+    const b = board(
+      [item({ id: 'i1' }), item({ id: 'i2' }), item({ id: 'i3', status: 'done' })],
+      [
+        action({ id: 'a1', item_id: 'i1' }),
+        action({ id: 'a2', item_id: 'i2' }),
+        action({ id: 'a3', item_id: 'i3' }),
+        action({ id: 'a4', item_id: 'i1', owner: OTHER }),
+      ],
+      [],
+      [ask('a1', ME, '09'), ask('a2', ME, '02'), ask('a3', ME, '01'), ask('a4', OTHER, '01')],
+    )
+    expect(mineAsked(b, ME).map((x) => x.action.id)).toEqual(['a2', 'a1'])
+  })
+  it('itemAsked: every active action of the owner waits on Claude', () => {
+    const check = (b: MineBoard) => {
+      const it = b.items[0]
+      return itemAsked(it, b, threadsByAction(b.comments), C, T)
+    }
+    const a1 = action({ id: 'a1' })
+    const a2 = action({ id: 'a2' })
+    const c1 = [ask('a1', ME, '01')]
+    expect(check(board([waitingMe()], [a1], [], c1))).toBe(true)
+    expect(check(board([waitingMe()], [a1, action({ id: 'a2', snoozed_until: '2026-12-20' })], [], c1))).toBe(true)
+    expect(check(board([waitingMe()], [a1, a2], [], c1))).toBe(false)
+    expect(check(board([waitingMe()], [a1], [question()], c1))).toBe(false)
+    expect(check(board([waitingMe({ waiting_on: C })], [a1], [], c1))).toBe(false)
+    expect(check(board([item({ status: 'building' })], [a1], [], c1))).toBe(false)
+  })
+  it('itemAsked is false on a snoozed card', () => {
+    const b = board(
+      [waitingMe()],
+      [action({ id: 'a1', snoozed_until: '2026-12-20' }), action({ id: 'a2', snoozed_until: '2026-12-21' })],
+      [],
+      [ask('a1', ME, '01')],
+    )
+    expect(itemAsked(b.items[0], b, threadsByAction(b.comments), C, T)).toBe(false)
+  })
+  it('boardToday.asked holds the asked cards', () => {
+    expect([...boardToday(asked(), OTHER, T).asked]).toEqual(['i1'])
+    expect(NO_TODAY.asked.size).toBe(0)
   })
 })

@@ -74,7 +74,7 @@ export function MinePanel({ data, viewerId, day, now, reading, onRead, onOpenIte
         />
       )
     }
-    const isAction = l.kind === 'action'
+    const isAction = l.kind === 'action' || l.kind === 'ask'
     const id = isAction ? l.action.id : l.question.id
     const title = isAction
       ? actionParts(l.action).title
@@ -92,7 +92,7 @@ export function MinePanel({ data, viewerId, day, now, reading, onRead, onOpenIte
       ),
       kind,
       kindLabel: kindWord(kind),
-      onClick: () => onRead({ kind: l.kind, id }),
+      onClick: () => onRead({ kind: isAction ? 'action' : 'question', id }),
     }
     // A check line keeps its check box at the front, so one click marks it done.
     if (isAction && l.action.kind === 'check' && !l.action.cancelled) {

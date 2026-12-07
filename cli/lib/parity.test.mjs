@@ -69,7 +69,7 @@ describe('status parity with the web', () => {
     for (const status of STATUSES) {
       for (const waiting_on of WAITING_ON) {
         const item = { id: 'i', status, waiting_on }
-        expect(toneOf(item, participants), `${status} ${waiting_on}`).toBe(web.itemTone(item, '', participants, { today: '', mine: new Set(), mineCount: new Map(), snoozed: new Map() }))
+        expect(toneOf(item, participants), `${status} ${waiting_on}`).toBe(web.itemTone(item, '', participants, { today: '', mine: new Set(), mineCount: new Map(), snoozed: new Map(), asked: new Set() }))
       }
     }
   })
@@ -81,7 +81,7 @@ describe('status parity with the web', () => {
         const item = { id: 'i', status, waiting_on }
         const label = `${status} ${waiting_on}`
         expect(toneOf(item, participants, snoozed), label).toBe('stone')
-        expect(web.itemTone(item, '', participants, { today: '', mine: new Set(), mineCount: new Map(), snoozed }), label).toBe('stone')
+        expect(web.itemTone(item, '', participants, { today: '', mine: new Set(), mineCount: new Map(), snoozed, asked: new Set() }), label).toBe('stone')
       }
     }
   })
@@ -91,6 +91,8 @@ describe('snooze, mine and action parts parity with the web', () => {
   const TODAY = '2026-12-07'
   const ME = 'u-me'
   const OTHER = 'u-other'
+  const C = 'u-c'
+  const PEOPLE = [{ user_id: C, is_service: true }, { user_id: ME, is_service: false }, { user_id: OTHER, is_service: false }]
   const DAYS = ['2026-12-04', '2026-12-05', '2026-12-07', '2026-12-08', '2027-01-07', null]
 
   it('the constants agree', () => {
@@ -121,38 +123,49 @@ describe('snooze, mine and action parts parity with the web', () => {
     'ME snoozed, OTHER open': [act('a1', ME, { snoozed_until: '2026-12-10' }), act('a22', OTHER)],
     'ME snoozed, ME done': [act('a1', ME, { snoozed_until: '2026-12-10' }), act('a22', ME, { done_at: '2026-12-06T10:00:00Z' })],
   }
+  const cm = (id, user_id, minute, extra = {}) => ({
+    id, user_id, item_id: 'i', created_at: `2026-12-07T10:${minute}:00+00:00`, action_id: 'a1', asks: false, reply_to: null, ...extra,
+  })
+  const COMMENT_SETS = {
+    none: [],
+    asked: [cm('c1', ME, '01', { asks: true })],
+    answered: [cm('c1', ME, '01', { asks: true }), cm('c2', C, '02', { reply_to: 'c1' })],
+  }
   const boards = []
   for (const status of ['waiting', 'building', 'parked', 'done'])
     for (const waiting_on of [ME, OTHER])
       for (const snoozed_until of [null, '2026-12-20'])
         for (const [setName, actions] of Object.entries(ACTION_SETS))
-          for (const asked of [false, true]) {
+          for (const asked of [false, true])
+          for (const [threadName, comments] of Object.entries(COMMENT_SETS)) {
             const item = {
               id: 'i', status, waiting_on, snoozed_until, snooze_reason: snoozed_until ? 'seinna' : null,
               created_at: '2026-12-01T10:00:00Z',
             }
             const questions = asked ? [{ id: 'q1', item_id: 'i', asked_to: ME, answer: null, created_at: '2026-12-02T10:00:00Z' }] : []
-            boards.push({ label: `${status} ${waiting_on} ${snoozed_until} ${setName} ${asked}`, board: { items: [item], actions, questions } })
+            boards.push({ label: `${status} ${waiting_on} ${snoozed_until} ${setName} ${asked} ${threadName}`, board: { items: [item], actions, questions, comments, participants: PEOPLE } })
           }
 
-  const ids = (lines) => lines.map((l) => ({ kind: l.kind, id: l.kind === 'action' ? l.action.id : l.kind === 'question' ? l.question.id : l.item.id }))
+  const ids = (lines) => lines.map((l) => ({ kind: l.kind, id: l.kind === 'action' || l.kind === 'ask' ? l.action.id : l.kind === 'question' ? l.question.id : l.item.id }))
   const flat = (t) => ({
     mine: [...t.mine].sort(),
     mineCount: [...t.mineCount.entries()].sort(),
     snoozed: [...t.snoozed.entries()].sort(),
+    asked: [...t.asked].sort(),
   })
 
   it('itemSnooze, mineNow and boardToday agree on every board and viewer', () => {
-    expect(boards.length).toBe(160)
+    expect(boards.length).toBe(480)
     for (const { label, board } of boards) {
       expect(cliSnooze.itemSnooze(board.items[0], board.actions, board.questions, TODAY), label).toEqual(
         webSnooze.itemSnooze(board.items[0], board.actions, board.questions, TODAY),
       )
-      for (const viewer of [ME, OTHER]) {
+      for (const viewer of [ME, OTHER, C]) {
         const l = `${label} ${viewer}`
         expect(ids(cliMine.mineNow(board, viewer, TODAY)), l).toEqual(ids(webMine.mineNow(board, viewer, TODAY)))
         expect(flat(cliMine.boardToday(board, viewer, TODAY)), l).toEqual(flat(webMine.boardToday(board, viewer, TODAY)))
         expect(cliMine.boardToday(board, viewer, TODAY).today).toBe(TODAY)
+        expect(cliMine.mineAsked(board, viewer).map((x) => x.action.id), l).toEqual(webMine.mineAsked(board, viewer).map((x) => x.action.id))
       }
     }
     expect(cliMine.NO_TODAY).toEqual(webMine.NO_TODAY)

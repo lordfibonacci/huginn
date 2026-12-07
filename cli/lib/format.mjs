@@ -158,7 +158,13 @@ export function participantByShort(participants, short) {
 }
 
 function boardOf(data) {
-  return { items: data.items ?? [], actions: data.actions ?? [], questions: data.questions ?? [] }
+  return {
+    items: data.items ?? [],
+    actions: data.actions ?? [],
+    questions: data.questions ?? [],
+    comments: data.comments ?? [],
+    participants: data.participants ?? [],
+  }
 }
 
 // pull --for: the list "Hjá þér núna" of one participant, in full.
