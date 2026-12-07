@@ -1317,6 +1317,7 @@ export function Board({
               item={c.item}
               tone={c.tone}
               label={c.label}
+              back={c.back}
               plans={plansByItem.get(c.item.id) ?? NO_PLANS}
               actionsOpen={openActionsByItem.get(c.item.id) ?? 0}
               actionsMine={day.mineCount.get(c.item.id) ?? 0}

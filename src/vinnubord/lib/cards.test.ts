@@ -68,6 +68,14 @@ describe('cardModels', () => {
     const [closed] = cardModels([item({ status: 'done' })], ctx({ day }))
     expect(closed.snoozed).toBeNull()
   })
+  it('a card whose snooze day is today is back, one whose day was four days ago is not, a closed card never is', () => {
+    const day = { ...NO_TODAY, today: '2026-12-07' }
+    const back = (over: Partial<Item>) => cardModels([item(over)], ctx({ day }))[0].back
+    expect(back({ snoozed_until: '2026-12-07' })).toBe(true)
+    expect(back({ snoozed_until: '2026-12-03' })).toBe(false)
+    expect(back({ snoozed_until: null })).toBe(false)
+    expect(back({ snoozed_until: '2026-12-07', status: 'done' })).toBe(false)
+  })
   it('a tone filter hides by the bucket tone, a package filter by the module package', () => {
     const f = { ...emptyFilter(), tones: new Set<Tone>(['gold']) }
     const [c] = cardModels([item({ status: 'waiting', waiting_on: 'me' })], ctx({ filter: f, day: { ...NO_TODAY, mine: new Set(['i1']) } }))

@@ -11,6 +11,8 @@ type Props = {
   item: Item
   tone: Tone
   label: string
+  // True when the card's snooze day has come.
+  back: boolean
   // Name of the item's module, shown under the title; null when it has none.
   moduleName: string | null
   plans: Plan[]
@@ -48,6 +50,7 @@ export const ItemCard = memo(function ItemCard({
   item,
   tone,
   label,
+  back,
   moduleName,
   plans,
   actionsOpen,
@@ -123,6 +126,7 @@ export const ItemCard = memo(function ItemCard({
       <div className="hg-card-st">
         <i className="hg-card-dot" aria-hidden="true" />
         {label}
+        {back && <span className="hg-card-back">{t('vinnubord.card.back')}</span>}
       </div>
       <h3 className="hg-card-title">{item.title}</h3>
       {moduleName && <div className="hg-card-module">{moduleName}</div>}

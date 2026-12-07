@@ -13,7 +13,7 @@ import {
   type Tone,
   type WireMode,
 } from './status'
-import type { Snooze } from './snooze'
+import { isBack, type Snooze } from './snooze'
 import type { Comment, Item, Module, Participant, Read } from './types'
 
 // One card as the board and the list draw it. BoardPage computes these once,
@@ -43,6 +43,8 @@ export type CardModel = {
   recent: boolean
   // The snooze of an open item that is snoozed today, else null.
   snoozed: Snooze | null
+  // True when the item's snooze day has come (today or up to two days ago) and it is still open.
+  back: boolean
 }
 
 export type CardContext = {
@@ -165,6 +167,7 @@ export function cardModels(items: Item[], ctx: CardContext): CardModel[] {
       changedAt,
       recent,
       snoozed: isOpen(item) ? (ctx.day.snoozed.get(item.id) ?? null) : null,
+      back: isOpen(item) && isBack(item.snoozed_until, ctx.day.today),
     }
   })
 }
