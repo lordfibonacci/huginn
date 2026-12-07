@@ -4,7 +4,17 @@ import { getClient, getMe, getProject, getUser, loadBoard } from './lib/client.m
 import { resolve } from 'node:path'
 import { WRITE_GROUPS, runWrite, writeUsage } from './lib/commands.mjs'
 import { defaultMirrorDir, loadCredentials, parseArgs, redact, resolveProject } from './lib/config.mjs'
-import { briefCounts, briefLine, filterSince, oneLine, statusMarkdown, whoamiText } from './lib/format.mjs'
+import {
+  briefCounts,
+  briefLine,
+  filterSince,
+  mineText,
+  oneLine,
+  participantByShort,
+  statusMarkdown,
+  whoamiText,
+} from './lib/format.mjs'
+import { mineNow } from './lib/mine.mjs'
 import { bodyWarnings, mirrorTargets, planMirror } from './lib/mirror.mjs'
 import { downloadFile } from './lib/ops.mjs'
 import { dayOf } from './lib/snooze.mjs'
@@ -16,8 +26,10 @@ const USAGE = `Notkun: huginn <skipun> [rofar]
 Skipanir:
   login                 Prófar innskráningu úr ~/.huginn/credentials.json
   whoami                Sýnir notanda og þátttakanda í verkefninu
-  pull [--since ISO]    Sækir borðið og prentar stöðuna
-  pull --brief          Ein lína: hve mörg opin verk bíða hvers þátttakanda
+  pull [--since ISO]    Sækir borðið og prentar það sem er virkt í dag, ný svör efst
+  pull --all            Allt borðið, líka frestað og í bið, með fullum texta handtaka
+  pull --for <short>    Listinn "Hjá þér núna" hjá þátttakanda, með fullum texta
+  pull --brief          Ein lína: hve margt bíður hvers þátttakanda í dag
   sync [--out docs/huginn] [--dry-run]
                         Speglar opin verk og skrár þeirra í docs/huginn og skrifar STATUS.md
 
@@ -80,16 +92,27 @@ async function pull(argv, flags) {
   }
   if (flags.brief !== undefined && flags.brief !== true) throw new Error('--brief tekur ekkert gildi.')
   if (flags.brief && flags.since !== undefined) throw new Error('--brief og --since fara ekki saman.')
+  if (flags.all !== undefined && flags.all !== true) throw new Error('--all tekur ekkert gildi.')
+  if (flags.for !== undefined) {
+    if (flags.brief !== undefined || flags.since !== undefined) throw new Error('--for fer ekki með --brief eða --since.')
+    if (typeof flags.for !== 'string' || !flags.for.trim()) throw new Error('--for þarf skammstöfun þátttakanda, t.d. --for H.')
+  }
   const client = await getClient()
   const project = await getProject(client, slug)
   let data = await loadBoard(client, project.id)
+  const today = dayOf(Date.now())
   if (flags.brief) {
-    const counts = briefCounts(data, data.participants, dayOf(Date.now()))
+    const counts = briefCounts(data, data.participants, today)
     out(flags.json ? counts : briefLine(counts), flags)
     return
   }
+  if (flags.for !== undefined) {
+    const who = participantByShort(data.participants, flags.for)
+    out(flags.json ? mineNow(data, who.user_id, today) : mineText(data, data.participants, who.user_id, today), flags)
+    return
+  }
   if (flags.since) data = filterSince(data, flags.since)
-  out(flags.json ? data : statusMarkdown(data, data.participants), flags)
+  out(flags.json ? data : statusMarkdown(data, data.participants, { today, all: flags.all === true }), flags)
 }
 
 const SYNC_USAGE = 'Notkun: huginn sync [--out docs/huginn] [--dry-run]'

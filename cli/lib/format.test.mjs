@@ -1,5 +1,19 @@
 import { describe, it, expect } from 'vitest'
-import { STATUS_NOTE, briefCounts, briefLine, filterSince, itemLine, oneLine, statusMarkdown, whoamiText } from './format.mjs'
+import {
+  STATUS_NOTE,
+  briefCounts,
+  briefLine,
+  filterSince,
+  itemLine,
+  mineText,
+  oneLine,
+  participantByShort,
+  statusMarkdown,
+  unhandledAnswers,
+  whoamiText,
+} from './format.mjs'
+
+const TODAY = '2026-12-07'
 
 const C = { id: 'p-c', user_id: 'u-c', short: 'C', display_name: 'Claude', is_service: true, project_id: 'pr' }
 const H = { id: 'p-h', user_id: 'u-h', short: 'H', display_name: 'Heimir', is_service: false, project_id: 'pr' }
@@ -16,8 +30,11 @@ function item(id, status, extra = {}) {
     status,
     waiting_on: null,
     created_by: 'u-h',
+    created_at: '2026-10-01T00:00:00+00:00',
     updated_at: '2026-10-30T10:00:00+00:00',
     closed_at: null,
+    snoozed_until: null,
+    snooze_reason: null,
     tags: [],
     ...extra,
   }
@@ -49,7 +66,8 @@ const items = [
   item('i04', 'waiting', { waiting_on: 'u-a' }),
   item('i05', 'waiting', { waiting_on: null }),
   item('i06', 'ready'),
-  item('i07', 'building'),
+  // A snoozed card: waits on H until 2026-12-14.
+  item('i07', 'waiting', { waiting_on: 'u-h', snoozed_until: '2026-12-14', snooze_reason: 'Bíður RV' }),
   item('i08', 'parked'),
   item('i09', 'done', { closed_at: '2026-10-30T10:00:00+00:00' }),
   item('i10', 'dropped', { closed_at: '2026-10-30T10:00:00+00:00' }),
@@ -59,9 +77,47 @@ const items = [
   item('i00', 'waiting', { waiting_on: 'u-c', updated_at: '2026-10-31T09:00:00.000Z' }),
 ]
 
+function action(id, extra = {}) {
+  return {
+    id,
+    item_id: 'i02',
+    owner: 'u-h',
+    title: null,
+    kind: 'check',
+    body: '',
+    advice: null,
+    payload: null,
+    answer: null,
+    answer_text: null,
+    done_at: null,
+    done_by: null,
+    cancelled: false,
+    handled_at: null,
+    snoozed_until: null,
+    snooze_reason: null,
+    created_at: '2026-10-31T09:00:00+00:00',
+    updated_at: null,
+    updated_by: null,
+    ...extra,
+  }
+}
+
 const actions = [
-  { id: 'a1', item_id: 'i02', owner: 'u-h', body: 'Keyra SQL\ní ritli', done_at: null, created_at: '2026-10-31T09:00:00+00:00' },
-  { id: 'a2', item_id: 'i02', owner: 'u-a', body: 'Búið handtak', done_at: '2026-10-31T10:00:00+00:00', created_at: '2026-10-31T08:00:00+00:00' },
+  action('a1', { kind: 'yesno', title: 'Má þetta standa?', body: 'Meginmál\ní einni línu.', advice: 'Já.' }),
+  action('a2', {
+    owner: 'u-a', body: 'Búið handtak', done_at: '2026-10-31T10:00:00+00:00', done_by: 'u-a',
+    handled_at: '2026-10-31T10:00:00+00:00', created_at: '2026-10-31T08:00:00+00:00',
+  }),
+  // A snoozed open action on i02, owned by Á.
+  action('a5', {
+    owner: 'u-a', title: 'Bíða eftir RV', snoozed_until: '2026-12-14', snooze_reason: 'Bíður RV',
+    created_at: '2026-10-31T09:20:00+00:00',
+  }),
+  // Closed by H, not yet handled: "Svarað síðan síðast".
+  action('a9', {
+    kind: 'yesno', title: 'Má þetta standa?', answer: 'no', answer_text: 'af því',
+    done_at: '2026-12-07T10:00:00+00:00', done_by: 'u-h', created_at: '2026-10-31T08:30:00+00:00',
+  }),
 ]
 const questions = [
   { id: 'q1', item_id: 'i02', asked_to: 'u-a', body: 'Hvaða litur?', answer: null, answered_at: null, created_at: '2026-10-31T09:30:00+00:00' },
@@ -96,23 +152,40 @@ describe('itemLine', () => {
   })
 })
 
+const SKIP = 'Ekki talið upp hér, sjá huginn pull --all.'
+const ANSWERED = [
+  '## Svarað síðan síðast',
+  '- H, 2026-12-07T10:00:00.000Z: Nei, af því. Má þetta standa? (Verk i02 #i02) #a9',
+  '',
+]
+
 describe('statusMarkdown', () => {
-  it('is the same string twice for the same data', () => {
-    expect(statusMarkdown(data, participants)).toBe(statusMarkdown(data, participants))
+  const opts = { today: TODAY }
+
+  it('is the same string twice for the same data and day', () => {
+    expect(statusMarkdown(data, participants, opts)).toBe(statusMarkdown(data, participants, opts))
+    expect(statusMarkdown(data, participants, { today: TODAY, all: true })).toBe(
+      statusMarkdown(data, participants, { today: TODAY, all: true }),
+    )
   })
 
   it('does not depend on the order rows arrive in', () => {
     const shuffled = board([...items].reverse(), { actions: [...actions].reverse(), questions: [...questions].reverse() })
-    expect(statusMarkdown(shuffled, [...participants].reverse())).toBe(statusMarkdown(data, participants))
+    for (const all of [false, true]) {
+      expect(statusMarkdown(shuffled, [...participants].reverse(), { today: TODAY, all })).toBe(
+        statusMarkdown(data, participants, { today: TODAY, all }),
+      )
+    }
   })
 
-  it('groups by status and waiting_on in the fixed order', () => {
-    expect(statusMarkdown(data, participants)).toBe(
+  it('default: new answers on top, the active groups, short action lines, Frestað and Í bið only counted', () => {
+    expect(statusMarkdown(data, participants, opts)).toBe(
       [
         '# Staða: Metta',
         '',
-        'Flokkað eftir því hver á næsta leik (waiting_on). Upphafslína lotunnar telur líka verk þar sem viðkomandi á opið handtak, svo tölurnar þar geta verið hærri.',
+        STATUS_NOTE,
         '',
+        ...ANSWERED,
         '## Nýtt',
         '- [gold] Verk i01, Nýtt, frá H, 2026-10-28T08:00:00.000Z #i01',
         '',
@@ -124,7 +197,8 @@ describe('statusMarkdown', () => {
         '- [gold] Verk i12, Bíður, bíður C, 2026-10-31T11:00:00.000Z #i12',
         '- [gold] Verk i00, Bíður, bíður C, 2026-10-31T09:00:00.000Z #i00',
         '- [gold] Verk i02, Bíður, bíður C, 2026-10-31T09:00:00.000Z #i02',
-        '  - Handtak, H: Keyra SQL í ritli #a1',
+        '  - Handtak, H, Já eða nei: Má þetta standa? #a1',
+        '  - (1 frestað handtak)',
         '  - Spurning til Á: Hvaða litur? #q1',
         '',
         '## Bíður Árna',
@@ -139,8 +213,84 @@ describe('statusMarkdown', () => {
         '## Tilbúið til byggingar',
         '- [teal] Verk i06, Tilbúið til byggingar, frá H, 2026-10-30T10:00:00.000Z #i06',
         '',
-        '## Í byggingu',
-        '- [teal] Verk i07, Í byggingu, frá H, 2026-10-30T10:00:00.000Z #i07',
+        '## Frestað (1)',
+        SKIP,
+        '',
+        '## Í bið (1)',
+        SKIP,
+        '',
+      ].join('\n'),
+    )
+  })
+
+  it('default: a check action has no kind part and two snoozed actions read as one line', () => {
+    const check = action('a1', { title: 'Keyra SQL', body: 'Lengri skýring' })
+    const second = action('a6', { owner: 'u-c', title: 'Seinna', snoozed_until: '2026-12-20', created_at: '2026-10-31T09:25:00+00:00' })
+    const md = statusMarkdown(board(items, { actions: [check, actions[2], second], questions }), participants, opts)
+    expect(md).toContain('  - Handtak, H: Keyra SQL #a1\n  - (2 frestuð handtök)\n')
+    expect(md).not.toContain('Lengri skýring')
+    expect(md).not.toContain('Seinna')
+  })
+
+  it('no Svarað, Frestað or Í bið heading when there is nothing under it', () => {
+    const quiet = board(
+      items.filter((i) => i.id !== 'i07' && i.id !== 'i08'),
+      { actions: actions.filter((a) => a.id !== 'a9'), questions },
+    )
+    for (const all of [false, true]) {
+      const md = statusMarkdown(quiet, participants, { today: TODAY, all })
+      expect(md).not.toContain('Svarað síðan síðast')
+      expect(md).not.toContain('## Frestað')
+      expect(md).not.toContain('## Í bið')
+    }
+  })
+
+  it('a snoozed card is back in its group once its day has come', () => {
+    const md = statusMarkdown(data, participants, { today: '2026-12-14' })
+    expect(md).toContain(
+      '## Bíður Heimis\n- [lilac] Verk i03, Bíður, bíður H, 2026-10-30T10:00:00.000Z #i03\n- [lilac] Verk i07, Bíður, bíður H, 2026-10-30T10:00:00.000Z #i07\n',
+    )
+    expect(md).not.toContain('## Frestað')
+  })
+
+  it('all: everything listed, Frestað before Í bið, open actions in full', () => {
+    const md = statusMarkdown(data, participants, { today: TODAY, all: true })
+    expect(md).toBe(
+      [
+        '# Staða: Metta',
+        '',
+        STATUS_NOTE,
+        '',
+        ...ANSWERED,
+        '## Nýtt',
+        '- [gold] Verk i01, Nýtt, frá H, 2026-10-28T08:00:00.000Z #i01',
+        '',
+        '## Bíður ákvörðunar',
+        '- [lilac] Verk i05, Bíður, frá H, 2026-10-30T10:00:00.000Z #i05',
+        '  - Spurning: Opin spurning #q3',
+        '',
+        '## Bíður Claude',
+        '- [gold] Verk i12, Bíður, bíður C, 2026-10-31T11:00:00.000Z #i12',
+        '- [gold] Verk i00, Bíður, bíður C, 2026-10-31T09:00:00.000Z #i00',
+        '- [gold] Verk i02, Bíður, bíður C, 2026-10-31T09:00:00.000Z #i02',
+        '  - Handtak, H, Já eða nei: Má þetta standa? Meginmál í einni línu. Ráðlegging: Já. #a1',
+        '  - Handtak, Á, frestað til 2026-12-14 (Bíður RV): Bíða eftir RV #a5',
+        '  - Spurning til Á: Hvaða litur? #q1',
+        '',
+        '## Bíður Árna',
+        '- [lilac] Verk i04, Bíður, bíður Á, 2026-10-30T10:00:00.000Z #i04',
+        '',
+        '## Bíður Heimis',
+        '- [lilac] Verk i03, Bíður, bíður H, 2026-10-30T10:00:00.000Z #i03',
+        '',
+        '## Bíður: Xena',
+        '- [lilac] Verk i11, Bíður, bíður X, 2026-10-30T10:00:00.000Z #i11',
+        '',
+        '## Tilbúið til byggingar',
+        '- [teal] Verk i06, Tilbúið til byggingar, frá H, 2026-10-30T10:00:00.000Z #i06',
+        '',
+        '## Frestað',
+        '- [stone] Verk i07, Frestað til 2026-12-14 (Bíður RV), bíður H, 2026-10-30T10:00:00.000Z #i07',
         '',
         '## Í bið',
         '- [stone] Verk i08, Í bið, frá H, 2026-10-30T10:00:00.000Z #i08',
@@ -149,21 +299,115 @@ describe('statusMarkdown', () => {
     )
   })
 
-  it('marks an edited open action and leaves out a cancelled one', () => {
-    const edited = { ...actions[0], updated_at: '2026-11-01T10:00:00+00:00', updated_by: 'u-c' }
-    const cancelled = {
-      id: 'a3', item_id: 'i02', owner: 'u-h', body: 'Fellt', done_at: '2026-11-01T11:00:00+00:00', done_by: 'u-c',
-      cancelled: true, cancel_reason: 'breyttist', created_at: '2026-10-31T09:10:00+00:00',
-    }
-    const md = statusMarkdown(board(items, { actions: [edited, actions[1], cancelled], questions }), participants)
-    expect(md).toContain('  - Handtak, H: Keyra SQL í ritli, breytt 2026-11-01T10:00:00.000Z af C #a1')
+  it('all: a snoozed and edited action, and a snoozed card without a reason', () => {
+    const a1 = { ...actions[0], snoozed_until: '2026-12-14', snooze_reason: 'Bíður RV', updated_at: '2026-11-01T10:00:00+00:00', updated_by: 'u-c' }
+    const i07 = { ...items[6], snooze_reason: null }
+    const md = statusMarkdown(
+      board(items.map((i) => (i.id === 'i07' ? i07 : i)), { actions: [a1, ...actions.slice(1)], questions }),
+      participants,
+      { today: TODAY, all: true },
+    )
+    expect(md).toContain(
+      '  - Handtak, H, Já eða nei, frestað til 2026-12-14 (Bíður RV): Má þetta standa? Meginmál í einni línu. Ráðlegging: Já., breytt 2026-11-01T10:00:00.000Z af C #a1\n',
+    )
+    expect(md).toContain('- [stone] Verk i07, Frestað til 2026-12-14, bíður H, 2026-10-30T10:00:00.000Z #i07\n')
+  })
+
+  it('all: a legacy action without a title prints its text once', () => {
+    const legacy = action('a1', { body: 'Keyra SQL\ní ritli' })
+    const md = statusMarkdown(board(items, { actions: [legacy], questions }), participants, { today: TODAY, all: true })
+    expect(md).toContain('  - Handtak, H: Keyra SQL í ritli #a1\n')
+  })
+
+  it('leaves out a cancelled action and a closed one under the card', () => {
+    const cancelled = action('a3', {
+      body: 'Fellt', done_at: '2026-11-01T11:00:00+00:00', done_by: 'u-c', cancelled: true, cancel_reason: 'breyttist',
+      handled_at: '2026-11-01T11:00:00+00:00',
+    })
+    const md = statusMarkdown(board(items, { actions: [...actions, cancelled], questions }), participants, { today: TODAY, all: true })
     expect(md).not.toContain('Fellt')
     expect(md).not.toContain('Búið handtak')
   })
 
   it('leaves out done and dropped items and says so on an empty board', () => {
     const closed = board([items[8], items[9]])
-    expect(statusMarkdown(closed, participants)).toBe('# Staða: Metta\n\nEkkert opið verk.\n')
+    expect(statusMarkdown(closed, participants, opts)).toBe('# Staða: Metta\n\nEkkert opið verk.\n')
+  })
+})
+
+describe('unhandledAnswers', () => {
+  it('closed by a person, not cancelled, not handled, oldest done_at first', () => {
+    const older = action('a8', { done_at: '2026-12-06T09:00:00+00:00', done_by: 'u-a', item_id: 'i04' })
+    const cancelled = action('a7', { done_at: '2026-12-05T09:00:00+00:00', done_by: 'u-h', cancelled: true })
+    const d = board(items, { actions: [...actions, older, cancelled], questions })
+    expect(unhandledAnswers(d).map((a) => a.id)).toEqual(['a8', 'a9'])
+  })
+
+  it('answerText is one line', () => {
+    const text = action('a9', {
+      kind: 'text', title: 'Hvað?', answer_text: 'lína 1\nlína 2\u001b[31m', done_at: '2026-12-07T10:00:00+00:00', done_by: 'u-h',
+    })
+    const md = statusMarkdown(board(items, { actions: [text], questions }), participants, { today: TODAY })
+    expect(md).toContain('- H, 2026-12-07T10:00:00.000Z: Svar: lína 1 lína 2[31m. Hvað? (Verk i02 #i02) #a9\n')
+  })
+})
+
+describe('mineText', () => {
+  const mineBoard = board(
+    [
+      item('i02', 'waiting', { waiting_on: 'u-c' }),
+      item('i04', 'waiting', { waiting_on: 'u-h', created_at: '2026-11-01T00:00:00+00:00' }),
+    ],
+    {
+      actions: [actions[0]],
+      questions: [{ ...questions[0], asked_to: 'u-h' }],
+    },
+  )
+
+  it('lists the participant\'s lines in full, oldest first', () => {
+    expect(mineText(mineBoard, participants, 'u-h', TODAY)).toBe(
+      [
+        '# Hjá Heimi núna (3)',
+        '',
+        '1. Já eða nei: Má þetta standa? #a1',
+        '   Spjald: Verk i02 #i02',
+        '   Meginmál í einni línu.',
+        '   Ráðlegging: Já.',
+        '',
+        '2. Spurning: Hvaða litur? #q1',
+        '   Spjald: Verk i02 #i02',
+        '',
+        '3. Spjald bíður: Verk i04 #i04',
+        '   Ekkert handtak eða spurning á þér á þessu spjaldi.',
+        '',
+      ].join('\n'),
+    )
+  })
+
+  it('a check action reads Gera and a payload is named, not printed', () => {
+    const check = action('a1', { title: 'Keyra SQL', payload: 'select 1;\nselect 2;' })
+    const text = mineText(board([item('i02', 'waiting', { waiting_on: 'u-c' })], { actions: [check] }), participants, 'u-h', TODAY)
+    expect(text).toBe(
+      [
+        '# Hjá Heimi núna (1)',
+        '',
+        '1. Gera: Keyra SQL #a1',
+        '   Spjald: Verk i02 #i02',
+        '   Kóði fylgir (19 stafir), sjá huginn pull --json.',
+        '',
+      ].join('\n'),
+    )
+    expect(text).not.toContain('select')
+  })
+
+  it('an empty list and a participant without a dative name', () => {
+    expect(mineText(board([]), participants, 'u-h', TODAY)).toBe('# Hjá Heimi núna (0)\n\nEkkert bíður.\n')
+    expect(mineText(board([]), participants, 'u-x', TODAY)).toBe('# Hjá Xena núna (0)\n\nEkkert bíður.\n')
+  })
+
+  it('mineText throws for an unknown participant', () => {
+    expect(() => participantByShort([H, A, C], 'X')).toThrow('Enginn þátttakandi með skammstöfunina X.')
+    expect(participantByShort([H, A, C], 'Á')).toBe(A)
   })
 })
 
@@ -180,7 +424,7 @@ describe('control characters from the database', () => {
     const evil = { id: 'p-e', user_id: 'u-e', short: 'E\x1b', display_name: `Eve${NASTY}`, is_service: false }
     const ps = [...participants, evil]
     const nasty = item('n1', 'waiting', { title: `Verk${NASTY}`, waiting_on: 'u-e' })
-    const md = statusMarkdown(board([nasty], { participants: ps }), ps)
+    const md = statusMarkdown(board([nasty], { participants: ps }), ps, { today: TODAY })
     expect(md).toBe(
       [
         '# Staða: Metta',
@@ -216,7 +460,7 @@ describe('filterSince', () => {
   it('keeps items changed at or after the stamp and their rows', () => {
     const out = filterSince(data, '2026-10-31T09:00:00Z')
     expect(out.items.map((i) => i.id).sort()).toEqual(['i00', 'i02', 'i12'])
-    expect(out.actions.map((a) => a.id)).toEqual(['a1', 'a2'])
+    expect(out.actions.map((a) => a.id)).toEqual(['a1', 'a2', 'a5', 'a9'])
     expect(out.questions.map((q) => q.id)).toEqual(['q1', 'q2'])
     expect(out.participants).toBe(data.participants)
   })
@@ -224,20 +468,25 @@ describe('filterSince', () => {
 
 describe('briefCounts and briefLine', () => {
   it('counts per participant by mineNow: one per open action or open question, and one for a waiting card with nothing of theirs on it', () => {
-    // i02 waits on C and H owns its open action a1; a2 for Á is done. i09 is done
-    // and i10 dropped, so their waiting_on and actions do not count.
+    // C counts 3: the waiting cards i02, i12 and i00, where C owns nothing. Á
+    // counts 2: the open question q1 on i02 and the waiting card i04 (a5 is
+    // snoozed, a2 is done). H counts 2: a1 and a4, where a4 replaces the card
+    // line for i03, and the snoozed card i07 does not count. i09 is done and i10
+    // dropped, so their waiting_on and actions do not count. The answer a9 is
+    // the one unhandled answer, counted on the service user only.
     const extra = [
-      { id: 'a3', item_id: 'i09', owner: 'u-a', body: 'Lokað verk', done_at: null, created_at: '2026-10-31T09:00:00+00:00' },
-      { id: 'a4', item_id: 'i03', owner: 'u-h', body: 'Sama verk tvisvar', done_at: null, created_at: '2026-10-31T09:00:00+00:00' },
+      action('a3', { item_id: 'i09', owner: 'u-a', body: 'Lokað verk' }),
+      action('a4', { item_id: 'i03', owner: 'u-h', body: 'Sama verk tvisvar' }),
     ]
     const closedWaiting = item('i13', 'done', { waiting_on: 'u-a', closed_at: '2026-10-30T10:00:00+00:00' })
     const d = board([...items, closedWaiting], { actions: [...actions, ...extra], questions })
     expect(briefCounts(d, participants, '2026-12-07')).toEqual([
-      { short: 'C', display_name: 'Claude', count: 3 },
+      { short: 'C', display_name: 'Claude', count: 3, answers: 1 },
       { short: 'Á', display_name: 'Árni', count: 2 },
       { short: 'H', display_name: 'Heimir', count: 2 },
       { short: 'X', display_name: 'Xena', count: 1 },
     ])
+    expect(Object.keys(briefCounts(d, participants, '2026-12-07')[1])).toEqual(['short', 'display_name', 'count'])
   })
 
   it('lists every participant, zero included, in the statusMarkdown order', () => {
@@ -252,13 +501,22 @@ describe('briefCounts and briefLine', () => {
 
   it('briefLine is one deterministic line with genitive names and a fallback', () => {
     const counts = [
-      { short: 'C', display_name: 'Claude', count: 3 },
+      { short: 'C', display_name: 'Claude', count: 3, answers: 0 },
       { short: 'Á', display_name: 'Árni', count: 1 },
       { short: 'H', display_name: 'Heimir', count: 0 },
       { short: 'X', display_name: 'Xena' + String.fromCharCode(10) + 'Ný lína' + String.fromCharCode(27), count: 2 },
     ]
     expect(briefLine(counts)).toBe('Huginn: 3 bíða Claude, 1 bíða Árna, 0 bíða Heimis, 2 bíða: Xena Ný lína')
     expect(briefLine(counts)).toBe(briefLine(counts))
+  })
+
+  it('briefLine shows unhandled answers in a bracket after the service user', () => {
+    const counts = [
+      { short: 'C', display_name: 'Claude', count: 4, answers: 2 },
+      { short: 'Á', display_name: 'Árni', count: 1 },
+      { short: 'H', display_name: 'Heimir', count: 0 },
+    ]
+    expect(briefLine(counts)).toBe('Huginn: 4 bíða Claude (óunnin svör: 2), 1 bíða Árna, 0 bíða Heimis')
   })
 
   it('briefLine on a project without participants', () => {
