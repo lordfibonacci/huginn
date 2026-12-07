@@ -109,9 +109,9 @@ Dæmi Heimis: hann á þrjú handtök á spjaldi og spyr í einu. Tvö eru enn l
 
 Allt sem fyrir er virkar óbreytt.
 
-- `comment add <verk> --body ".."` stendur. Nýtt: `comment add --action <aid> --body ".."` skrifar í þráð handtaks, án auðkennis verks. Nákvæmlega annað hvort er gefið. Skrifað af þjónustunotandanum er það svar Claude. Rofinn `--reply-to <cid>` setur `reply_to`, auðkenni yngstu spurningarinnar sem lotan las. Þegar handtakið bíður Claude neitar skipunin án hans og prentar auðkenni ósvöruðu spurninganna. Ef yngri spurning en sú sem `--reply-to` nefnir er í þræðinum vistar skipunin svarið og segir í úttakinu að ein spurning standi enn ósvöruð.
+- `comment add <verk> --body ".."` stendur. Nýtt: `comment reply <aid> --body ".." [--to <cid>]` skrifar í þráð handtaks. Hún er eigin skipun því skipanir CLI taka fastan fjölda auðkenna. Skrifað af þjónustunotandanum er það svar Claude. Rofinn `--to <cid>` setur `reply_to`, auðkenni yngstu spurningarinnar sem lotan las. Þegar handtakið bíður Claude neitar skipunin án hans og prentar auðkenni ósvöruðu spurninganna. Ef yngri spurning en sú sem `--to` nefnir er í þræðinum vistar skipunin svarið og segir í úttakinu að spurning standi enn ósvöruð.
 - `pull` sjálfgefið: á eftir "Svarað síðan síðast" kemur kaflinn "Spurt í handtökum" þegar einhver handtök bíða Claude, ein lína á hvert (fyrirsögn handtaks, spjald, hver spurði og hvenær, auðkenni handtaks). Lína opins handtaks sem bíður Claude ber merkið `spurt`, og handtak þar sem Claude hefur svarað ber `Claude svaraði`. Spjald sem telst bíða Claude vegna spurningar prentast undir Bíður Claude með merkinu "spurt í handtaki". Í "Svarað síðan síðast" fær lokað handtak með ósvaraða spurningu í þræðinum (`pendingAsks` ekki tómt) merkið "ósvöruð spurning í þræði" og spurningarnar prentast undir línunni.
-- `pull --unanswered` prentar aðeins það sem bíður svars og ekkert annað af borðinu. Fyrst spurningar í handtökum: nafn spjalds og auðkenni, fyrirsögn handtaks og auðkenni, og hver ósvöruð spurning í heild með höfundi, tíma og auðkenni sínu (fyrir `--reply-to`). Svo ósvarað spjall á spjöldum: nafn spjalds og auðkenni, og nýjustu skilaboðin í heild með höfundi og tíma. Þegar ekkert bíður prentar hún eina línu, `Ósvarað: ekkert.` Með `--json` skilar hún sama mengi sem `{ asks: [...], chat: [...] }`.
+- `pull --unanswered` prentar aðeins það sem bíður svars og ekkert annað af borðinu. Fyrst spurningar í handtökum: nafn spjalds og auðkenni, fyrirsögn handtaks og auðkenni, og hver ósvöruð spurning í heild með höfundi, tíma og auðkenni sínu (fyrir `--to`). Svo ósvarað spjall á spjöldum: nafn spjalds og auðkenni, og nýjustu skilaboðin í heild með höfundi og tíma. Þegar ekkert bíður prentar hún eina línu, `Ósvarað: ekkert.` Með `--json` skilar hún sama mengi sem `{ asks: [...], chat: [...] }`.
 - `pull --for H`: handtök sem bíða Claude eru ekki í listanum. Neðst kemur "Spurt, bíður Claude (n)" með einni línu á hvert.
 - `pull --brief`: sviginn hjá Claude ber allt að þrennt, hvert aðeins þegar talan er yfir núll, t.d. `Huginn: 5 bíða Claude (óunnin svör: 1, spurt: 2, ósvarað spjall: 1), 12 bíða Árna, 9 bíða Heimis`. Talan fyrir framan svigann er `mineNow` og telur því `ask` línurnar. Óunnin svör og ósvarað spjall eru utan hennar eins og óunnin svör eru í dag.
 - `pull --json`: skilaboð bera `action_id` og `asks`.
@@ -174,7 +174,7 @@ Engar litaðar rendur vinstra megin og engir litaðir rammar. Allir strengir far
 
 **Hvernig svar er skrifað.**
 
-- `huginn comment add --action <aid> --reply-to <cid> --body "..."` fyrir spurningu í handtaki, þar sem `<cid>` er auðkenni yngstu spurningarinnar sem lotan las. `huginn comment add <id> --body "..."` fyrir spjall á spjaldi.
+- `huginn comment reply <aid> --to <cid> --body "..."` fyrir spurningu í handtaki, þar sem `<cid>` er auðkenni yngstu spurningarinnar sem lotan las. `huginn comment add <id> --body "..."` fyrir spjall á spjaldi.
 - Lokað handtak í "Svarað síðan síðast" með merkinu "ósvöruð spurning í þræði": lotan les spurninguna áður en hún merkir handtakið unnið. Hún skuldar ekki svar í þræðinum, en ef spurningin sýnir að eitthvað fór öðruvísi en til stóð segir hún Heimi frá því.
 - Stutt, á venjulegu máli, og þannig að hægt sé að fara eftir því án þess að lesa neitt annað. Svarið byrjar á svarinu sjálfu.
 - Hverri spurningu er svarað, líka þegar svarið er að Claude viti það ekki eða að ákvörðunin sé Heimis. Þá segir svarið hvað vantar. Ósvöruð spurning heldur handtakinu hjá Claude.
@@ -194,11 +194,11 @@ Engar litaðar rendur vinstra megin og engir litaðir rammar. Allir strengir far
 
 | Plan | Repo | Efni | Stærð |
 |---|---|---|---|
-| E1 | Huginn | Migration 0019 (dálkar, constraint, triggerar, atburður, index, `reopened_at`), tegundir, `thread.ts` og `thread.mjs`, `mineNow`, `mineSnoozed` og röðin, `itemAsked`, spjall spjalds síar burt skilaboð í handtökum (`chat.ts`, punkturinn á flipanum), API fall fyrir skilaboð í handtaki, jafnræðispróf, smoke atriði | M |
-| E2 | Huginn | CLI: `comment add --action` og `--reply-to`, `pull` kaflinn og merkin, "Svarað síðan síðast" með ósvaraðri spurningu, `pull --unanswered`, `--for`, `--brief`, spegill (`item.md`, `saga.md`, `STATUS.md`), README | M |
+| E1 | Huginn | Migration 0019 (dálkar, constraint, triggerar, atburður, index, `reopened_at`), tegundir, `thread.ts` og `thread.mjs`, `mineNow`, `mineSnoozed` og röðin, `itemAsked` með tóni og merki spjalds sem bíður Claude vegna spurningar, spjall spjalds síar burt skilaboð í handtökum (`chat.ts`, punkturinn á flipanum), jafnræðispróf, smoke atriði | M |
+| E2 | Huginn | CLI: `comment reply` og `--to`, `pull` kaflinn og merkin, "Svarað síðan síðast" með ósvaraðri spurningu, `pull --unanswered`, `--for`, `--brief`, spegill (`item.md`, `saga.md`, `STATUS.md`), README | M |
 | G | metta2_new | `/huginn` skillið (kafli 9), skriftan `osvarad-spjall.mjs` fjarlægð | S |
-| F1 | Huginn | Þráðurinn í lesaranum: sýning, reitur og tveir hnappar, stikan, lokað handtak. Hópurinn "Spurt, bíður Claude" í Hjá þér núna. Strengir | M |
-| F2 | Huginn | Merkin á handtakalínum ("Spurt", "Claude svaraði"), skilaboð í handtaki í flipanum Saga, merki og tónn spjalds sem bíður Claude vegna spurningar | M |
+| F1 | Huginn | Þráðurinn í lesaranum: sýning, reitur og tveir hnappar, stikan, lokað handtak, API fall fyrir skilaboð í handtaki. Hópurinn "Spurt, bíður Claude" í Hjá þér núna. Strengir | M |
+| F2 | Huginn | Merkin á handtakalínum ("Spurt", "Claude svaraði"), nýmerki á línu við ný skilaboð, skilaboð í handtaki í flipanum Saga | M |
 
 Röðin er E1, E2, G, F1, F2. E1 og E2 breyta engu sem Heimir sér. G fer út á undan F1: þá kunna lotur að svara áður en nokkur getur spurt, og gamla skriftan, sem myndi lesa skilaboð í handtaki sem spjall spjalds, er farin. F1 ber hópinn "Spurt, bíður Claude", svo handtak sem spurt er í hverfur aldrei af skjánum hjá Heimi. Vefurinn er tvö plön því hann snertir fleiri en fimm skrár. Hvert plan er byggt í eigin Opus lotu og endar á Fable rýni.
 
