@@ -27,7 +27,7 @@ Scenario 17 of `npm run smoke:hg` covers both (steps a to j).
 - Task 1 (migration): the review found that the `reply_to` freeze broke `on delete set null` (a deleted question left a dangling `reply_to`, which the automatic security review found too) and three smaller holes: a thread message could be moved to another card, `reopened_at` could be set on insert, and the trigger function had no revoke. All fixed in 0019b, re-review clean.
 - Tasks 2, 3 and 4 (rules, board): approved on first review.
 - Task 5 (docs): no review of its own, read by the final review.
-- Final review of the branch, Fable: the controller adds the result after it runs.
+- Final review of the branch, Fable: ready to merge with fixes. Two test gaps (the newest reply first order was not pinned, and the parity test compared mine lines by kind and id only) were closed with tests, the open list below was added, and CLAUDE.md names thread.mjs among the CLI copies. The fix round was reviewed.
 
 ## What Heimir checks
 
@@ -35,6 +35,10 @@ Nothing. There is no visible change until plan F1.
 
 ## Open
 
-1. Plan E2 (CLI) is next and builds on the names in `thread.ts` and `mine.ts`. The interfaces it reads did not change from the plan.
-2. Minor notes kept for the final review: parity compares mine lines by kind and id only; one order test cannot tell reply order from creation order; `freshComment` in `cards.ts` still reads action messages; `hg_actions.item_id` is not frozen in the database (no path moves an action today).
-3. The controller adds anything the final review leaves open.
+1. Plan E2 (the CLI) is next and builds on the names in `thread.ts` and `mine.ts`.
+2. E2: `mineText` in `cli/lib/format.mjs` prints an ask line through the card branch today; E2 formats ask lines. E2 should also make `comment reply --to` refuse an id that is not a pending question, because a reply that names a note or a Claude message answers nothing.
+3. E2: a service user's own action with a Claude reply sorts first in Claude's own list; spec 6 reserves the top spot for a person's action. Only Claude's list is affected.
+4. F1: in a project with no service user an asked action leaves its owner's list and the card turns gold with nobody to answer. Both live projects have the service user; F1 should hide Spyrja Claude when `serviceIdOf` is null.
+5. F2: `freshComment` in `lib/cards.ts` reads action messages, so Claude's reply in an action can be the card's fresh line. Spec 5 and 8 want the reply to light the card, so this stays unless F2 decides otherwise. The list drawer shows the owner's short name beside "Bíður Claude, spurt í handtaki".
+6. Next migration: `hg_actions.item_id` is not frozen in the database (no path moves an action today, so a thread cannot be left on another card yet), and `reply_to` has no index, so a comment delete scans the table. Both are harmless now and can go into the next hg_ migration.
+7. Heimir decides before F1 whether a question may drop when an action is closed and opened again (spec 12.14); it is an action on the card.
