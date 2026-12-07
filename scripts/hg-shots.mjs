@@ -271,6 +271,19 @@ async function shots(browser, name, dev) {
     await page.keyboard.press('Escape')
     await page.waitForTimeout(600)
   } else console.log(name, 'no open action on the first list rows, action shots skipped')
+  // The mine list: open it from the top bar button and close it again. Read only: it never opens a row
+  // or presses an answer, check or snooze button.
+  await page.keyboard.press('Escape')
+  await page.waitForTimeout(500)
+  const mineBtn = page.locator('.hg-mine-btn')
+  if (await mineBtn.count()) {
+    await mineBtn.click()
+    await page.waitForSelector('.hg-mine', { timeout: 8000 })
+    await page.waitForTimeout(600)
+    await shot('14-mine')
+    await page.keyboard.press('Escape')
+    await page.waitForTimeout(600)
+  } else console.log(name, 'no mine button on this site, mine shot skipped')
   await page.keyboard.press('Escape')
   if (errors.length) console.log(name, 'console:', errors.slice(0, 10))
   await ctx.close()
