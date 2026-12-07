@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
-import { KIND_LABEL, actionParts, answerText } from './actions.mjs'
-import { GENITIVE, oneLine, shortId, statusMarkdown } from './format.mjs'
+import { KIND_LABEL, answerText } from './actions.mjs'
+import { GENITIVE, isUnhandled, oneLine, partsOf, shortId, statusMarkdown } from './format.mjs'
 import { dayOf, itemSnooze } from './snooze.mjs'
 import { PLAN_NAMES, STATUS_NAMES, isOpen } from './status.mjs'
 
@@ -271,11 +271,6 @@ function actionState(a) {
   return a.cancelled ? 'fellt niður' : a.done_at ? 'lokið' : 'opið'
 }
 
-// actionParts with the columns a row from an older database may lack.
-function partsOf(a) {
-  return actionParts({ ...a, body: a.body ?? '', title: a.title ?? null, advice: a.advice ?? null })
-}
-
 // yesno and text actions carry an answer once closed, check actions do not.
 function hasAnswer(a) {
   return !a.cancelled && (a.kind === 'yesno' || a.kind === 'text')
@@ -284,12 +279,6 @@ function hasAnswer(a) {
 // The answer as one line: a text answer alone, a yesno answer as answerText.
 function answerOf(a) {
   return a.kind === 'text' ? oneLine(a.answer_text) : answerText(a, oneLine)
-}
-
-// Closed by a person and not yet handled by a session (migration 0018 sets
-// handled_at when the service user closes an action or it is cancelled).
-function unhandled(a) {
-  return Boolean(a.done_at) && !a.cancelled && a.handled_at === null
 }
 
 // "2026-12-14, Bíður RV", the reason only when there is one.
@@ -301,7 +290,7 @@ function snoozeText(until, reason) {
 // "- #a2, lokið 2026-10-31 af Árni (Á), svar: Nei, af því, óunnið: Má þetta standa?"
 function closedLine(a, participants) {
   const answer = hasAnswer(a) ? `, svar: ${answerOf(a)}` : ''
-  const mark = unhandled(a) ? ', óunnið' : ''
+  const mark = isUnhandled(a) ? ', óunnið' : ''
   const text = clip(partsOf(a).title, CLOSED_LINE_MAX)
   return `- #${shortId(a.id)}, ${actionState(a)} ${day(a.done_at)} af ${person(a.done_by, participants)}${answer}${mark}${text ? `: ${text}` : ''}`
 }

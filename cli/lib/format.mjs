@@ -71,7 +71,7 @@ export function itemLine(item, participants, snooze = null) {
 }
 
 // actionParts with the columns a row from an older database may lack.
-function partsOf(action) {
+export function partsOf(action) {
   return actionParts({ ...action, body: action.body ?? '', title: action.title ?? null, advice: action.advice ?? null })
 }
 
@@ -126,10 +126,15 @@ function subLines(item, data, participants, all, today) {
 
 // Closed by a person and not yet handled by a session: closed, not cancelled,
 // handled_at null (migration 0018 sets it when the service user closes an
-// action or it is cancelled). Oldest done_at first.
+// action or it is cancelled).
+export function isUnhandled(action) {
+  return action.done_at !== null && action.done_at !== undefined && !action.cancelled && action.handled_at === null
+}
+
+// The unhandled answers, oldest done_at first.
 export function unhandledAnswers(data) {
   return (data.actions ?? [])
-    .filter((a) => a.done_at !== null && a.done_at !== undefined && !a.cancelled && a.handled_at === null)
+    .filter(isUnhandled)
     .sort((a, b) => stampValue(a.done_at) - stampValue(b.done_at) || byId(a, b))
 }
 
