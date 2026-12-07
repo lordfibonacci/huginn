@@ -409,6 +409,28 @@ export async function addComment(input: {
   if (error) fail('Gat ekki vistað athugasemdina.', error)
 }
 
+// A message in the thread of an action. asks is true for a question to the
+// service user ("Spyrja Claude"), false for a note. The database puts the row
+// on the action's card (0019), item_id is sent for the realtime filter.
+export async function addActionComment(input: {
+  projectId: string
+  itemId: string
+  actionId: string
+  body: string
+  asks: boolean
+}): Promise<void> {
+  const userId = await currentUserId()
+  const { error } = await supabase.from('hg_comments').insert({
+    project_id: input.projectId,
+    item_id: input.itemId,
+    action_id: input.actionId,
+    body: input.body,
+    asks: input.asks,
+    user_id: userId,
+  })
+  if (error) fail('Gat ekki vistað skilaboðin.', error)
+}
+
 export async function answerQuestion(id: string, answer: string): Promise<void> {
   const userId = await currentUserId()
   const { error } = await supabase

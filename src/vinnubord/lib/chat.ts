@@ -5,7 +5,7 @@ export type ChatWho = 'me' | 'them' | 'claude'
 export type ChatRow =
   | { type: 'day'; key: string; at: string }
   | { type: 'new'; key: 'new' }
-  | { type: 'message'; key: string; id: string; who: ChatWho; short: string; name: string; body: string; at: string | null; fresh: boolean }
+  | { type: 'message'; key: string; id: string; who: ChatWho; short: string; name: string; body: string; at: string | null; fresh: boolean; asks: boolean }
 
 // The chat of a card: the comments on the item that belong to no action.
 // Messages in an action show in that action's reader and in Saga.
@@ -24,15 +24,39 @@ export function chatRows(
   viewerId: string,
   fresh: (at: string | null, by: string | null) => boolean,
 ): ChatRow[] {
-  const byUser = new Map(participants.map((p) => [p.user_id, p]))
-  const mine = cardChat(comments, itemId)
-    .sort((a, b) => {
-      if (a.created_at === b.created_at) return 0
-      if (a.created_at === null) return -1
-      if (b.created_at === null) return 1
-      return a.created_at < b.created_at ? -1 : 1
-    })
+  const mine = cardChat(comments, itemId).sort(byTime)
+  return buildRows(mine, participants, viewerId, fresh, () => false)
+}
 
+// The thread of one action: the comments as given (the caller passes a thread
+// from threadsByAction, already in order). No "new" row. A message asks only
+// when a person wrote it, a question by the service user is a plain message.
+export function threadRows(thread: Comment[], participants: Participant[], viewerId: string): ChatRow[] {
+  const byUser = new Map(participants.map((p) => [p.user_id, p]))
+  return buildRows(
+    thread,
+    participants,
+    viewerId,
+    () => false,
+    (c) => c.asks && byUser.get(c.user_id)?.is_service === false,
+  )
+}
+
+function byTime(a: Comment, b: Comment): number {
+  if (a.created_at === b.created_at) return 0
+  if (a.created_at === null) return -1
+  if (b.created_at === null) return 1
+  return a.created_at < b.created_at ? -1 : 1
+}
+
+function buildRows(
+  mine: Comment[],
+  participants: Participant[],
+  viewerId: string,
+  fresh: (at: string | null, by: string | null) => boolean,
+  asks: (c: Comment) => boolean,
+): ChatRow[] {
+  const byUser = new Map(participants.map((p) => [p.user_id, p]))
   const rows: ChatRow[] = []
   let lastDay: string | null = null
   let newPlaced = false
@@ -61,6 +85,7 @@ export function chatRows(
       body: c.body,
       at: c.created_at,
       fresh: isFresh,
+      asks: asks(c),
     })
   }
   return rows

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { cardChat, chatRows, latestForeignCommentAt, linkParts } from './chat'
+import { cardChat, chatRows, latestForeignCommentAt, linkParts, threadRows } from './chat'
 import { formatDay, formatTime } from '../../shared/lib/dateUtils'
 import type { Comment, Participant } from './types'
 
@@ -112,5 +112,32 @@ describe('cardChat', () => {
     expect(cardChat(comments, 'i1').map((x) => x.id)).toEqual(['1', '3'])
     expect(chatRows(comments, ps, 'i1', 'me', never).filter((r) => r.type === 'message')).toHaveLength(2)
     expect(latestForeignCommentAt(comments, 'i1', 'me')).toBe('2026-11-02T10:00:00Z')
+  })
+})
+
+describe('threadRows', () => {
+  const t = (id: string, user: string, at: string, asks = false): Comment => ({ ...c(id, user, at), action_id: 'a', asks })
+  it('day rows, who and no new row', () => {
+    const rows = threadRows([t('1', 'me', '2026-10-31T11:20:00Z'), t('2', 'a', '2026-10-31T11:30:00Z'), t('3', 'c', '2026-11-03T16:05:00Z')], ps, 'me')
+    expect(rows.map((r) => r.type)).toEqual(['day', 'message', 'message', 'day', 'message'])
+    expect(rows.filter((r) => r.type === 'message').map((r) => r.type === 'message' && r.who)).toEqual(['me', 'them', 'claude'])
+    expect(rows.some((r) => r.type === 'new')).toBe(false)
+  })
+  it('marks a question by a person, not one by the service user', () => {
+    const rows = threadRows([t('1', 'a', '2026-10-31T11:20:00Z', true), t('2', 'c', '2026-10-31T11:30:00Z', true), t('3', 'a', '2026-10-31T11:40:00Z', false)], ps, 'me')
+    expect(rows.filter((r) => r.type === 'message').map((r) => r.type === 'message' && r.asks)).toEqual([true, false, false])
+  })
+  it('keeps the order it is given', () => {
+    const rows = threadRows([t('2', 'a', '2026-11-03T10:00:00Z'), t('1', 'a', '2026-11-01T10:00:00Z')], ps, 'me')
+    expect(rows.filter((r) => r.type === 'message').map((r) => r.type === 'message' && r.id)).toEqual(['2', '1'])
+  })
+})
+
+describe('chatRows asks', () => {
+  it('rows carry asks false', () => {
+    const rows = chatRows([{ ...c('1', 'a', '2026-11-01T10:00:00Z'), asks: true }, c('2', 'c', '2026-11-02T10:00:00Z')], ps, 'i1', 'me', never)
+    const msgs = rows.filter((r) => r.type === 'message')
+    expect(msgs).toHaveLength(2)
+    expect(msgs.every((r) => r.type === 'message' && r.asks === false)).toBe(true)
   })
 })
