@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
-import { actionParts, answerView, groupActions, paragraphs } from './actions'
+import type { TFunction } from 'i18next'
+import { actionParts, answerView, answerWords, groupActions, paragraphs } from './actions'
 import type { Action } from './types'
 
 describe('actionParts', () => {
@@ -90,5 +91,18 @@ describe('answerView', () => {
 describe('paragraphs', () => {
   it('splits on blank lines, trims, drops empty', () => {
     expect(paragraphs('a\r\n\r\n b \n\n\n')).toEqual(['a', 'b'])
+  })
+})
+
+describe('answerWords', () => {
+  const t = ((key: string, opts?: { text?: string }) => (opts?.text !== undefined ? `${key}:${opts.text}` : key)) as unknown as TFunction
+  it('yes or no keeps the note after it', () => {
+    expect(answerWords({ tone: 'no', note: ' seinna ' }, t)).toEqual({ answer: 'vinnubord.panel.act.no', note: 'seinna' })
+  })
+  it('a text answer shows once, with no note', () => {
+    expect(answerWords({ tone: 'text', note: 'Advania' }, t)).toEqual({ answer: 'vinnubord.panel.act.answerText:Advania', note: '' })
+  })
+  it('cancelled carries its reason as the note', () => {
+    expect(answerWords({ tone: 'cancelled', note: 'prufa' }, t)).toEqual({ answer: 'vinnubord.panel.actionCancelled', note: 'prufa' })
   })
 })

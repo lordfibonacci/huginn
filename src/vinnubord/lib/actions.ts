@@ -1,3 +1,4 @@
+import type { TFunction } from 'i18next'
 import { isSnoozed } from './snooze'
 import type { Action } from './types'
 
@@ -66,6 +67,18 @@ export function answerView(action: Action): AnswerView | null {
   if (action.kind === 'yesno' && action.answer) return { tone: action.answer, note: action.answer_text ?? '' }
   if (action.kind === 'text' && action.answer_text) return { tone: 'text', note: action.answer_text }
   return { tone: 'done', note: '' }
+}
+
+// The words of a closed action, shared by the row and the reader: the answer and
+// the note after it. A text answer is the note itself, so it is not repeated.
+export function answerWords(view: AnswerView, t: TFunction): { answer: string; note: string } {
+  const answer =
+    view.tone === 'cancelled'
+      ? t('vinnubord.panel.actionCancelled')
+      : view.tone === 'text'
+        ? t('vinnubord.panel.act.answerText', { text: view.note })
+        : t(`vinnubord.panel.act.${view.tone}`)
+  return { answer, note: view.tone === 'text' ? '' : view.note.trim() }
 }
 
 export function paragraphs(text: string): string[] {

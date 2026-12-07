@@ -1,6 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { formatStamp } from '../../shared/lib/dateUtils'
+import { groupActions } from '../lib/actions'
 import { addComment, markRead } from '../lib/api'
 import { latestForeignCommentAt } from '../lib/chat'
 import type { BoardToday } from '../lib/mine'
@@ -8,7 +9,8 @@ import { fileCountsByItem } from '../lib/panel'
 import { isActionFresh, isFresh, latestForeignAt, readAtOf } from '../lib/reads'
 import type { ReaderMode } from '../lib/reader'
 import { itemStatusLabel, itemTone } from '../lib/status'
-import type { BoardData, FileRow, Item } from '../lib/types'
+import type { Action, BoardData, FileRow, Item } from '../lib/types'
+import { ActionReader } from './panel/ActionReader'
 import { ChatTab } from './panel/ChatTab'
 import { CommentBox } from './panel/CommentBox'
 import { FilesTab } from './panel/FilesTab'
@@ -28,6 +30,10 @@ type Props = {
   readerFile: FileRow | null
   // Opens the reader on a file id, or closes it with null.
   onReader: (fileId: string | null) => void
+  // The action open in the action reader, looked up live by the parent, or null.
+  readerAction: Action | null
+  // Opens the action reader on an action id, or closes it with null.
+  onActionReader: (id: string | null) => void
 }
 
 type Tab = 'status' | 'chat' | 'files' | 'questions' | 'history'
@@ -37,7 +43,7 @@ const TABS: Tab[] = ['status', 'chat', 'files', 'questions', 'history']
 // render; the tab, drafts and scroll position are local state, so the parent
 // keys this component by item id and a realtime refetch keeps them. All tab
 // bodies stay mounted, so switching tabs keeps them too.
-export function ItemPanel({ data, item, viewerId, day, readerFile, onReader }: Props) {
+export function ItemPanel({ data, item, viewerId, day, readerFile, onReader, readerAction, onActionReader }: Props) {
   // The viewer's read mark as it was when the panel opened. First hook, so it
   // reads before the mark effect writes; the parent keys the panel by item id,
   // so it runs once per opened item and the fresh marks survive the panel's
@@ -113,11 +119,11 @@ export function ItemPanel({ data, item, viewerId, day, readerFile, onReader }: P
     return t(`vinnubord.panel.tabs.${k}`)
   }
 
-  // While a file is open the reader takes the panel's place; the panel stays
-  // mounted under it (hidden), so tabs, drafts and scroll survive Til baka.
+  // While a file or an action is open its reader takes the panel's place; the panel
+  // stays mounted under it (hidden), so tabs, drafts and scroll survive Til baka.
   return (
     <>
-      <div className={`hg-pn hg-tone-${tone}`} hidden={readerFile !== null}>
+      <div className={`hg-pn hg-tone-${tone}`} hidden={readerFile !== null || readerAction !== null}>
         <header className="hg-pn-head">
           <div className="hg-pn-st">
             <i aria-hidden="true" />
@@ -168,7 +174,10 @@ export function ItemPanel({ data, item, viewerId, day, readerFile, onReader }: P
               fresh={fresh}
               freshActions={freshActions}
               day={day}
-              onReadAction={() => {}}
+              onReadAction={(id) => {
+                setTab('status')
+                onActionReader(id)
+              }}
             />
           </div>
           <div role="tabpanel" id="hg-tabpanel-chat" aria-labelledby="hg-tab-chat" hidden={tab !== 'chat'}>
@@ -217,6 +226,19 @@ export function ItemPanel({ data, item, viewerId, day, readerFile, onReader }: P
             onBack={() => onReader(null)}
           />
         </Suspense>
+      )}
+      {readerAction && (
+        <ActionReader
+          key={readerAction.id}
+          action={readerAction}
+          item={item}
+          participants={data.participants}
+          today={day.today}
+          sequence={groupActions(data.actions.filter((a) => a.item_id === item.id), day.today).active.map((a) => a.id)}
+          onGo={onActionReader}
+          onBack={() => onActionReader(null)}
+          onOpenItem={null}
+        />
       )}
     </>
   )

@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import { formatStampShort } from '../../../shared/lib/dateUtils'
 import { useOptimisticToggle } from '../../hooks/useOptimisticToggle'
-import { actionParts, answerView, groupActions } from '../../lib/actions'
+import { actionParts, answerView, answerWords, groupActions } from '../../lib/actions'
 import { markActionDone } from '../../lib/api'
 import { isActionFresh } from '../../lib/reads'
 import { isBack, snoozeDay } from '../../lib/snooze'
@@ -136,14 +136,7 @@ function RowMeta({ action, group, today, closer, isNew }: MetaProps) {
   if (group === 'closed') {
     const view = answerView(action)
     if (view === null) return null
-    // A text answer is the note itself, so it is not repeated after the comma.
-    const answer =
-      view.tone === 'cancelled'
-        ? t('vinnubord.panel.actionCancelled')
-        : view.tone === 'text'
-          ? t('vinnubord.panel.act.answerText', { text: view.note })
-          : t(`vinnubord.panel.act.${view.tone}`)
-    const note = view.tone === 'text' ? '' : view.note.trim()
+    const { answer, note } = answerWords(view, t)
     return (
       <>
         <span className={`hg-ans-${view.tone}`}>{answer}</span>

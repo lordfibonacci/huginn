@@ -73,13 +73,17 @@ export function BoardPage() {
   // The file open in the reader, by id: the row is looked up live in
   // data.files on every render, so a replaced or removed file follows.
   const [readerFileId, setReaderFileId] = useState<string | null>(null)
+  // The action open in the action reader, by id, looked up live the same way.
+  const [readerActionId, setReaderActionId] = useState<string | null>(null)
   const [searchRequest, setSearchRequest] = useState(0)
   // Any change of the selected item ends the reader: select, closePanel, openModule,
   // a deleted item, a list pick. One effect instead of a call in each.
   useEffect(() => {
     setReaderFileId(null)
+    setReaderActionId(null)
   }, [selectedId])
   const closeReader = useCallback(() => setReaderFileId(null), [])
+  const closeActionReader = useCallback(() => setReaderActionId(null), [])
   const [newOpen, setNewOpen] = useState(false)
   const [filtersOpen, setFiltersOpen] = useState(false)
   // The filter sheet belongs to the two row bar: past 1024 px (a tablet
@@ -342,7 +346,7 @@ export function BoardPage() {
     return () => window.removeEventListener('keydown', onKey)
   }, [listIsOpen, panelOpen, newOpen, filtersOpen, closeList])
   // From the id, not readerOpen, which is defined below the early returns.
-  const readerIsOpen = readerFileId !== null
+  const readerIsOpen = readerFileId !== null || readerActionId !== null
   // Ctrl+F or Cmd+F goes to the board search unless a field has focus or the
   // reader is open, where the browser's own find is the right one (spec 4.1).
   useEffect(() => {
@@ -393,14 +397,22 @@ export function BoardPage() {
       ? (data.files.find((f) => f.id === readerFileId && f.item_id === selectedItem.id) ?? null)
       : null
   const readerOpen = readerFile !== null
+  // Same for an action of the selected item: a row that leaves the data closes it.
+  const readerAction =
+    selectedItem && readerActionId
+      ? (data.actions.find((a) => a.id === readerActionId && a.item_id === selectedItem.id) ?? null)
+      : null
+  // Either reader widens the panel.
+  const wideReader = readerOpen || readerAction !== null
   // The wide reader panel and the list do not fit side by side, so the list is
   // hidden while a reader is open, without touching the stored list pref.
-  const listShown = listPrefs.open && !readerOpen
+  const listShown = listPrefs.open && !wideReader
   // With a reader open the list button closes the reader and shows the list
   // (again if it was open, else opens it): one click either way.
   const toggleListWithReader = () => {
-    if (readerOpen) {
+    if (wideReader) {
       closeReader()
+      closeActionReader()
       if (!listPrefs.open) toggleList()
       return
     }
@@ -472,7 +484,7 @@ export function BoardPage() {
         onToggleFold={folds.toggle}
         listOpen={listShown && !narrow}
         panelOpen={panelOpen}
-        panelWide={readerOpen}
+        panelWide={wideReader}
       >
         {listShown && (
           <ListDrawer
@@ -492,7 +504,7 @@ export function BoardPage() {
         <Toast
           toast={newItemToast.toast}
           panelOpen={panelOpen}
-          panelWide={readerOpen}
+          panelWide={wideReader}
           onOpen={select}
           onDone={newItemToast.dismiss}
         />
@@ -500,8 +512,8 @@ export function BoardPage() {
       <PanelShell
         open={selectedItem !== null || openModuleRow !== null || openZoneRow !== null}
         onClose={closePanel}
-        wide={readerOpen}
-        onEscape={readerOpen ? closeReader : closePanel}
+        wide={wideReader}
+        onEscape={readerAction ? closeActionReader : readerOpen ? closeReader : closePanel}
         label={
           openZoneRow
             ? t('vinnubord.zone.panelLabel')
@@ -519,6 +531,8 @@ export function BoardPage() {
             day={day}
             readerFile={readerFile}
             onReader={setReaderFileId}
+            readerAction={readerAction}
+            onActionReader={setReaderActionId}
           />
         ) : openModuleRow ? (
           <ModulePanel

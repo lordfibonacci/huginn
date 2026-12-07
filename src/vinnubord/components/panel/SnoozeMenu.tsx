@@ -19,8 +19,10 @@ export function SnoozeMenu({ today, label, up = false, busy, onPick, onPark }: S
   const [reason, setReason] = useState('')
   const menu = useRef<HTMLDetailsElement>(null)
 
+  // Focus goes back to the summary, so it does not drop to the page.
   const close = () => {
     menu.current?.removeAttribute('open')
+    menu.current?.querySelector('summary')?.focus()
     setReason('')
   }
   const pick = (until: string) => {
