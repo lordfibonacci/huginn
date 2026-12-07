@@ -3,6 +3,7 @@ import { KIND_LABEL, answerText } from './actions.mjs'
 import { GENITIVE, isUnhandled, oneLine, partsOf, shortId, statusMarkdown } from './format.mjs'
 import { dayOf, isSnoozed, itemSnooze } from './snooze.mjs'
 import { PLAN_NAMES, STATUS_NAMES, isOpen } from './status.mjs'
+import { askOf, pendingAsks, serviceIdOf, threadsByAction } from './thread.mjs'
 
 // Pure side of huginn sync: which items and files go into docs/huginn, under
 // which names, what item.md says and what needs writing. No fs and no
@@ -288,9 +289,10 @@ function snoozeText(until, reason) {
 }
 
 // "- #a2, lokið 2026-10-31 af Árni (Á), svar: Nei, af því, óunnið: Má þetta standa?"
-function closedLine(a, participants) {
+function closedLine(a, participants, thread = [], serviceId = null) {
   const answer = hasAnswer(a) ? `, svar: ${answerOf(a)}` : ''
-  const mark = isUnhandled(a) ? ', óunnið' : ''
+  const asked = isUnhandled(a) && pendingAsks(a, thread, serviceId).length > 0 ? ', ósvöruð spurning í þræði' : ''
+  const mark = isUnhandled(a) ? `, óunnið${asked}` : ''
   const text = clip(partsOf(a).title, CLOSED_LINE_MAX)
   return `- #${shortId(a.id)}, ${actionState(a)} ${day(a.done_at)} af ${person(a.done_by, participants)}${answer}${mark}${text ? `: ${text}` : ''}`
 }
@@ -315,15 +317,31 @@ function planBlock(plan, rulings) {
   return lines
 }
 
+// The thread of an action, for item.md and saga.md. Empty when there is none.
+// A question carries its id because comment reply --to takes it.
+function threadLines(thread, participants, serviceId) {
+  if (!thread.length) return []
+  const lines = ['Spjall í handtakinu:', '']
+  for (const c of thread) {
+    const [first = '', ...rest] = multiLine(c.body).split('\n')
+    const ask = c.asks && c.user_id !== serviceId ? ` (spurning) #${shortId(c.id)}` : ''
+    lines.push(`- ${iso(c.created_at)} ${person(c.user_id, participants)}${ask}: ${first}`)
+    for (const line of rest) lines.push(line ? `  ${line}` : '')
+  }
+  lines.push('')
+  return lines
+}
+
 // An action with its text: an open one in item.md with its payload, a closed
 // one in saga.md with the length of the payload instead of the payload. The
 // snooze line only while the snooze runs on today (0018 never clears the day).
-function actionBlock(a, participants, withPayload, today) {
+function actionBlock(a, participants, withPayload, today, thread = [], serviceId = null) {
   const lines = [`### Handtak #${shortId(a.id)}, ${actionState(a)}`, '']
   lines.push(`- Eigandi: ${person(a.owner, participants)}`)
   if (a.kind && a.kind !== 'check') lines.push(`- Gerð: ${KIND_LABEL[a.kind] ?? oneLine(a.kind)}`)
   if (oneLine(a.title)) lines.push(`- Fyrirsögn: ${oneLine(a.title)}`)
   if (!a.done_at && isSnoozed(a.snoozed_until ?? null, today)) lines.push(`- Frestað til: ${snoozeText(a.snoozed_until, a.snooze_reason)}`)
+  if (askOf(a, thread, serviceId).length > 0) lines.push('- Spurt: bíður svars Claude')
   if (a.created_at) lines.push(`- Stofnað: ${iso(a.created_at)}`)
   if (a.updated_at) lines.push(`- Breytt: ${iso(a.updated_at)}, af ${person(a.updated_by, participants)}`)
   if (a.cancelled) {
@@ -339,6 +357,7 @@ function actionBlock(a, participants, withPayload, today) {
   const payload = multiLine(a.payload)
   if (payload && withPayload) lines.push(fenced(a.payload), '')
   if (payload && !withPayload) lines.push(`Kóði: ${payload.length} stafir, ekki speglaður. Hann er í Huginn (huginn pull --json, actions, payload).`, '')
+  lines.push(...threadLines(thread, participants, serviceId))
   return lines
 }
 
@@ -389,14 +408,17 @@ export function renderItemMd(item, plans, actions, questions, rulings, participa
     }
   }
 
+  const threads = threadsByAction(extra.comments ?? [])
+  const serviceId = serviceIdOf(participants)
+  const threadOf = (a) => threads.get(a.id) ?? []
   const openActions = actions.filter((a) => a.item_id === item.id && !a.done_at).sort(byCreated)
   const closedActions = closedActionsOf(item, actions)
   if (openActions.length || closedActions.length) {
     lines.push('## Handtök', '')
-    for (const a of openActions) lines.push(...actionBlock(a, participants, true, today))
+    for (const a of openActions) lines.push(...actionBlock(a, participants, true, today, threadOf(a), serviceId))
     if (closedActions.length) {
       lines.push(`Lokin handtök, fullur texti er í ${HISTORY_FILE}:`, '')
-      for (const a of closedActions) lines.push(closedLine(a, participants))
+      for (const a of closedActions) lines.push(closedLine(a, participants, threadOf(a), serviceId))
       lines.push('')
     }
   }
@@ -420,7 +442,7 @@ export function renderItemMd(item, plans, actions, questions, rulings, participa
     }
   }
 
-  const chat = (extra.comments ?? []).filter((c) => c.item_id === item.id).sort(byCreated)
+  const chat = (extra.comments ?? []).filter((c) => c.item_id === item.id && !c.action_id).sort(byCreated)
   if (chat.length) {
     lines.push('## Spjall', '')
     for (const c of chat) {
@@ -439,7 +461,7 @@ export function renderItemMd(item, plans, actions, questions, rulings, participa
 // saga.md: what is closed on the item, done plans with their rulings and
 // closed actions with their text. A payload is never written here, only its
 // length. Returns null when nothing on the item is closed.
-export function renderSagaMd(item, plans, actions, rulings, participants) {
+export function renderSagaMd(item, plans, actions, rulings, participants, extra = {}) {
   const donePlans = plansOf(item, plans).filter((p) => p.status === 'done')
   const closedActions = closedActionsOf(item, actions)
   if (!donePlans.length && !closedActions.length) return null
@@ -456,8 +478,10 @@ export function renderSagaMd(item, plans, actions, rulings, participants) {
     for (const plan of donePlans) lines.push(...planBlock(plan, rulings))
   }
   if (closedActions.length) {
+    const threads = threadsByAction(extra.comments ?? [])
+    const serviceId = serviceIdOf(participants)
     lines.push('## Lokin handtök', '')
-    for (const a of closedActions) lines.push(...actionBlock(a, participants, false))
+    for (const a of closedActions) lines.push(...actionBlock(a, participants, false, null, threads.get(a.id) ?? [], serviceId))
   }
   return `${lines.join('\n').replace(/\n+$/, '')}\n`
 }
@@ -508,7 +532,7 @@ function itemTargets(item, data, slug, withFiles, today) {
     today,
   })
   const targets = [{ path: `${slug}/${ITEM_FILE}`, kind: 'md', source: ITEM_FILE, content, files }]
-  const saga = renderSagaMd(item, data.plans ?? [], data.actions ?? [], data.rulings ?? [], data.participants ?? [])
+  const saga = renderSagaMd(item, data.plans ?? [], data.actions ?? [], data.rulings ?? [], data.participants ?? [], { comments: data.comments ?? [] })
   if (saga) targets.push({ path: `${slug}/${HISTORY_FILE}`, kind: 'md', source: HISTORY_FILE, content: saga })
   if (!withFiles) return targets
   for (const f of files) {

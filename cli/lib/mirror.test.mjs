@@ -547,6 +547,84 @@ describe('renderItemMd', () => {
   })
 })
 
+describe('the thread of an action', () => {
+  const AID = 'e1000000-open'
+  const DID = 'e2000000-done'
+  const msg = (id, extra) => ({ id, item_id: ITEM_ID, module_id: null, action_id: null, body: 'x', user_id: 'u-h', created_at: '2026-12-07T10:00:00Z', project_id: 'pr', asks: false, reply_to: null, ...extra })
+  const threadBoard = (answered = false) => {
+    const data = fullBoard()
+    data.actions = [
+      { id: AID, item_id: ITEM_ID, body: 'Hvaðan á pósturinn að fara?', owner: 'u-h', payload: null, done_at: null, done_by: null, created_at: '2026-12-07T09:00:00Z' },
+      { id: DID, item_id: ITEM_ID, body: 'Lokið handtak', owner: 'u-h', payload: 'select 1;', done_at: '2026-12-07T12:00:00Z', done_by: 'u-h', handled_at: null, created_at: '2026-12-06T09:00:00Z' },
+    ]
+    data.comments = [
+      msg('c1', { action_id: AID, asks: true, body: 'Úr hallo@ eða mínu eigin?', created_at: '2026-12-07T10:01:00Z' }),
+      ...(answered ? [msg('c2', { action_id: AID, user_id: 'u-c', body: 'Úr hallo@.\nÖnnur lína svarsins.', created_at: '2026-12-07T10:03:00Z' })] : []),
+    ]
+    return data
+  }
+  const itemMd = (data) => renderFull(data).md
+  const sagaOf = (data) => mirrorTargets(data, NOW).find((t) => t.source === 'saga.md')
+
+  it('Spjall leaves out action messages', () => {
+    const data = threadBoard()
+    data.comments.push(msg('k9', { body: 'Kortaspjall', created_at: '2026-12-07T09:30:00Z' }))
+    const md = itemMd(data)
+    const chat = md.slice(md.indexOf('## Spjall'))
+    expect(chat).toContain('Kortaspjall')
+    expect(chat.match(/^- 2026/gm)).toHaveLength(1)
+    expect(chat).not.toContain('Úr hallo@ eða mínu eigin?')
+  })
+
+  it('an open action prints its thread and the Spurt line', () => {
+    const md = itemMd(threadBoard())
+    expect(md).toContain('- Spurt: bíður svars Claude')
+    expect(md).toContain('Spjall í handtakinu:\n\n- 2026-12-07T10:01:00.000Z Heimir (H) (spurning) #c1: Úr hallo@ eða mínu eigin?\n')
+  })
+
+  it('an answered action has the thread but no Spurt line', () => {
+    const md = itemMd(threadBoard(true))
+    expect(md).not.toContain('Spurt: bíður svars Claude')
+    expect(md).toContain('- 2026-12-07T10:03:00.000Z Claude (C): Úr hallo@.\n')
+    expect(md).toContain('Úr hallo@ eða mínu eigin?\n- 2026')
+  })
+
+  it('a multi line message is indented like the card chat', () => {
+    const md = itemMd(threadBoard(true))
+    expect(md).toContain('Claude (C): Úr hallo@.\n  Önnur lína svarsins.\n')
+    expect(md).not.toMatch(/^ +$/m)
+  })
+
+  it('saga.md carries the thread of a closed action', () => {
+    const data = threadBoard()
+    data.comments.push(msg('c5', { action_id: DID, body: 'Gert.', user_id: 'u-c', created_at: '2026-12-06T10:00:00Z' }))
+    const saga = sagaOf(data).content
+    expect(saga).toContain('Spjall í handtakinu:\n\n- 2026-12-06T10:00:00.000Z Claude (C): Gert.\n')
+    expect(saga).not.toContain('Spurt:')
+    const d = data.items[0]
+    expect(() => renderSagaMd(d, data.plans, data.actions, data.rulings, participants)).not.toThrow()
+    expect(renderSagaMd(d, data.plans, data.actions, data.rulings, participants)).not.toContain('Spjall í handtakinu')
+    expect(renderSagaMd(d, data.plans, data.actions, data.rulings, participants, { comments: data.comments })).toContain('Gert.')
+  })
+
+  it('the closed line marks an unanswered question', () => {
+    const data = threadBoard()
+    data.comments.push(msg('c6', { action_id: DID, asks: true, body: 'Hvað með þetta?', created_at: '2026-12-07T12:30:00Z' }))
+    expect(itemMd(data)).toContain(', óunnið, ósvöruð spurning í þræði: ')
+    data.actions[1].handled_at = '2026-12-07T13:00:00Z'
+    expect(itemMd(data)).not.toContain('ósvöruð spurning í þræði')
+  })
+
+  it('an action without a thread renders exactly as before', () => {
+    const data = threadBoard()
+    data.comments = []
+    const md = itemMd(data)
+    expect(md).not.toContain('Spjall í handtakinu')
+    expect(md).not.toContain('Spurt: bíður')
+    expect(md).not.toContain('ósvöruð spurning í þræði')
+  })
+})
+
 describe('saga.md', () => {
   const sagaOf = (data) => mirrorTargets(data, NOW).find((t) => t.source === 'saga.md')
 
