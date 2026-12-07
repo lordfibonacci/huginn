@@ -7,13 +7,13 @@ Plan: `docs/superpowers/plans/2026-12-07-bid-h1-utanadkomandi.md`. Spec: `docs/s
 A snooze that shows. One new column, `hg_items.waits_for`, turns a card snooze into a wait on someone outside Huginn. The day, the wake triggers, "Komið aftur" and the silence are the snooze machinery of 0018, unchanged.
 
 - Migration `0020_hg_item_waits_for`: `hg_items.waits_for` (text, null; trimmed, not empty, at most 80 characters). `hg_items_snooze` clears the name with the snooze and the reason, `hg_touch_updated_at` keeps it silent, `hg_log_event` puts `waits_for` on `item.snoozed`. `npm run smoke:hg` scenario 18 covers it.
-- Rules (`src/vinnubord/lib/snooze.ts`, `status.ts`, `history.ts` and the CLI copies, pinned by `cli/lib/parity.test.mjs`): the name has a meaning only while the card is snoozed by its own day. Such a card is lilac, counts with "Bíða annarra", is on nobody's "Hjá þér núna" and reads "Bíður: <nafn>, gá aftur <dagur>". A plain snooze stays stone with "Frestað til". A card snoozed because all its actions are snoozed never waits on an outsider. On the day the card is an ordinary card again with "Komið aftur". Its Staða tab says "Komið aftur. Beðið var eftir <nafn>." for the two days "Komið aftur" lasts, then "Beðið var eftir <nafn>." until it is snoozed again or moves (a change of status or waiting on, a new action or a plan move clears the snooze and the name with it). Saga reads "setti spjaldið í bið eftir <nafn> til <dagur>".
+- Rules (`src/vinnubord/lib/snooze.ts`, `status.ts`, `history.ts` and the CLI copies, pinned by `cli/lib/parity.test.mjs`): the name has a meaning only while the card is snoozed by its own day. Such a card is lilac, counts with "Bíða annarra", is on nobody's "Hjá þér núna" and reads "Bíður: <nafn>, gá aftur <dagur>". A plain snooze stays stone with "Frestað til". A card snoozed because all its actions are snoozed never waits on an outsider. On the day the card is an ordinary card again with "Komið aftur". Its Staða tab says "Komið aftur. Beðið var eftir <nafn>." for the two days "Komið aftur" lasts, then "Beðið var eftir <nafn>." until it is snoozed again or moves (a change of status or waiting on, a new action, a new question or a plan move clears the snooze and the name with it). Saga reads "setti spjaldið í bið eftir <nafn> til <dagur>".
 - Board: a waiting card is drawn solid and lilac, not dashed and faded like a parked or plainly snoozed card.
 - Web: "Bíður utanaðkomandi" beside "Fresta spjaldi" on the Staða tab (`SnoozeMenu` with `who`: the name field comes first and the day buttons stay disabled until it has text). `snoozeItem` and `wakeItem` in `src/vinnubord/lib/api.ts` write `waits_for` every time, null for a plain snooze and on wake.
 - CLI: `huginn item snooze <id> --until <dagur> --waits-for "<nafn>"`; `pull` lists such a card under `## Bíður utanaðkomandi` (after the participant groups, before "Tilbúið til byggingar"), and `item.md` names the wait. `cli/lib/ops.mjs` writes `waits_for` on every card snooze and wake.
 - Layout (Task 5): the two menus stood stacked, so `vinnubord.css` puts them in one row that wraps on a narrow panel (`--hg-snooze-pair-gap`, `.hg-pn-sec:has(> .hg-snooze)`). After the final review both menus hang from the section and open from its left edge under the row, so neither leaves a 360 px panel, and they share one `details` name, so opening one closes the other.
 
-954 vitest tests, `npm run build` green, `npm run smoke:hg` printed `ok 18/18`.
+956 vitest tests, `npm run build` green, `npm run smoke:hg` printed `ok 18/18`.
 
 ## The migration
 
@@ -47,14 +47,14 @@ On the worktree's preview at 1440 by 900 and 390 by 844, signed in as the servic
 
 The CLI write: `item snooze e933b50d --until 2026-12-15 --waits-for "Karen hjá Brynju"` replied "Verk #e933b50d bíður utanaðkomandi til 2026-12-15: Karen hjá Brynju.", the row held the name and the day, and `pull` listed it under `## Bíður utanaðkomandi`. The card was then dropped (`item set --status dropped --force`) and is gone from `pull`.
 
-Both menus can be open at once. Opened together they overlap: the second menu covers most of the first, at both widths. Nothing breaks, but it looks wrong.
+In the Task 5 walk both menus could be open at once and then overlapped. The final review fix wave made them exclusive (one `name` on both `details`), checked at 1440, 390 and 360.
 
 ## What Heimir checks
 
 1. On a real card that waits on someone outside (Brynja: tilboð first): Staða, "Bíður utanaðkomandi", type the name, pick a day. The card stays lilac on the board, the "bíða annarra" pill counts it, and it leaves "Hjá þér núna".
 2. The two menus side by side on the phone and the iPad: opening one closes the other, and each opens fully inside the panel.
 3. On the day: the card reads "Komið aftur", and the Staða tab says who it waited on.
-4. The four decisions of spec 6 he has not seen specifically: the name is free text, not a list of parties; the wait is silent (no unread for others, it shows in Saga); a wait is only on a card, not on an action; on the day the Staða tab reads "Komið aftur. Beðið var eftir ..." for two days and then "Beðið var eftir ..." until the card is snoozed again or moves (a change of status, a new action or a plan move).
+4. The four decisions of spec 6 he has not seen specifically: the name is free text, not a list of parties; the wait is silent (no unread for others, it shows in Saga); a wait is only on a card, not on an action; on the day the Staða tab reads "Komið aftur. Beðið var eftir ..." for two days and then "Beðið var eftir ..." until the card is snoozed again or moves (a change of status, a new action, a new question or a plan move).
 
 ## Open
 
