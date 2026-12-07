@@ -7,6 +7,7 @@ import { defaultMirrorDir, loadCredentials, parseArgs, redact, resolveProject } 
 import { briefCounts, briefLine, filterSince, oneLine, statusMarkdown, whoamiText } from './lib/format.mjs'
 import { bodyWarnings, mirrorTargets, planMirror } from './lib/mirror.mjs'
 import { downloadFile } from './lib/ops.mjs'
+import { dayOf } from './lib/snooze.mjs'
 import { executeMirror, listFolders, readExisting, syncReport } from './lib/sync.mjs'
 import { parseCommand } from './lib/write.mjs'
 
@@ -83,7 +84,7 @@ async function pull(argv, flags) {
   const project = await getProject(client, slug)
   let data = await loadBoard(client, project.id)
   if (flags.brief) {
-    const counts = briefCounts(data, data.participants)
+    const counts = briefCounts(data, data.participants, dayOf(Date.now()))
     out(flags.json ? counts : briefLine(counts), flags)
     return
   }

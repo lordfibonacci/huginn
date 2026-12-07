@@ -1,4 +1,5 @@
-import { STATUS_NAMES, isOpen, toneOf, waitsFor } from './status.mjs'
+import { STATUS_NAMES, isOpen, toneOf } from './status.mjs'
+import { mineNow } from './mine.mjs'
 
 // Readable output of the CLI. Everything here is deterministic: the same data
 // gives the same string byte for byte (ISO dates, stable sorts, no "today").
@@ -104,18 +105,17 @@ function waitingOrder(userIds, participants) {
 }
 
 // pull --brief (ruling R26): how many open items wait for each participant,
-// by the web's waitsFor rule, in the order statusMarkdown lists the
+// by the web's mineNow rule (one per action, question or waiting card), in the order statusMarkdown lists the
 // "Bíður <X>" groups. Every participant is listed, zero included.
-export function briefCounts(data, participants) {
-  const open = (data.items ?? []).filter(isOpen)
-  const actions = data.actions ?? []
+export function briefCounts(data, participants, today) {
+  const board = { items: data.items ?? [], actions: data.actions ?? [], questions: data.questions ?? [] }
   const ids = waitingOrder(participants.map((p) => p.user_id), participants)
   return ids.map((userId) => {
     const p = participants.find((x) => x.user_id === userId)
     return {
       short: p.short,
       display_name: p.display_name,
-      count: open.filter((item) => waitsFor(item, actions, userId)).length,
+      count: mineNow(board, userId, today).length,
     }
   })
 }

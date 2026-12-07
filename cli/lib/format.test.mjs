@@ -223,7 +223,7 @@ describe('filterSince', () => {
 })
 
 describe('briefCounts and briefLine', () => {
-  it('counts per participant by waitsFor: on board and waiting_on, or an open owned action', () => {
+  it('counts per participant by mineNow: one per open action or open question, and one for a waiting card with nothing of theirs on it', () => {
     // i02 waits on C and H owns its open action a1; a2 for Á is done. i09 is done
     // and i10 dropped, so their waiting_on and actions do not count.
     const extra = [
@@ -232,16 +232,16 @@ describe('briefCounts and briefLine', () => {
     ]
     const closedWaiting = item('i13', 'done', { waiting_on: 'u-a', closed_at: '2026-10-30T10:00:00+00:00' })
     const d = board([...items, closedWaiting], { actions: [...actions, ...extra], questions })
-    expect(briefCounts(d, participants)).toEqual([
+    expect(briefCounts(d, participants, '2026-12-07')).toEqual([
       { short: 'C', display_name: 'Claude', count: 3 },
-      { short: 'Á', display_name: 'Árni', count: 1 },
+      { short: 'Á', display_name: 'Árni', count: 2 },
       { short: 'H', display_name: 'Heimir', count: 2 },
       { short: 'X', display_name: 'Xena', count: 1 },
     ])
   })
 
   it('lists every participant, zero included, in the statusMarkdown order', () => {
-    const counts = briefCounts(board([], {}), [...participants].reverse())
+    const counts = briefCounts(board([], {}), [...participants].reverse(), '2026-12-07')
     expect(counts.map((c) => [c.short, c.count])).toEqual([
       ['C', 0],
       ['Á', 0],

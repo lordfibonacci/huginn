@@ -2,7 +2,13 @@ import { describe, it, expect } from 'vitest'
 import * as web from '../../src/vinnubord/lib/status.ts'
 import * as webWindow from '../../src/vinnubord/lib/boardWindow.ts'
 import { CLOSED_HISTORY_DAYS, EVENTS_LIMIT } from './client.mjs'
-import { CLOSED_LINGER_DAYS, STATUS_NAMES, isOnBoard, isOpen, toneOf, waitsFor } from './status.mjs'
+import { CLOSED_LINGER_DAYS, STATUS_NAMES, isOnBoard, isOpen, toneOf } from './status.mjs'
+import * as webSnooze from '../../src/vinnubord/lib/snooze.ts'
+import * as webMine from '../../src/vinnubord/lib/mine.ts'
+import * as webActions from '../../src/vinnubord/lib/actions.ts'
+import * as cliSnooze from './snooze.mjs'
+import * as cliMine from './mine.mjs'
+import * as cliActions from './actions.mjs'
 import { readFileSync } from 'node:fs'
 import * as webUpload from '../../src/vinnubord/lib/upload.ts'
 import * as webTags from '../../src/vinnubord/lib/tags.ts'
@@ -66,25 +72,105 @@ describe('status parity with the web', () => {
     }
   })
 
-  it('waitsFor agrees for every waiting_on, viewer and action state', () => {
-    const ACTIONS = [
-      [],
-      [{ id: 'a', item_id: 'i', owner: 'u-h', done_at: null }],
-      [{ id: 'a', item_id: 'i', owner: 'u-h', done_at: '2026-10-31T00:00:00Z' }],
-      [{ id: 'a', item_id: 'other', owner: 'u-h', done_at: null }],
-      [{ id: 'a', item_id: 'i', owner: 'u-c', done_at: null }],
-    ]
-    for (const status of STATUSES) {
+  it('toneOf is stone for a snoozed open item, in the CLI and on the web', () => {
+    const snoozed = new Map([['i', { until: '2026-12-20', reason: null }]])
+    for (const status of STATUSES.filter((s) => isOpen({ status: s }))) {
       for (const waiting_on of WAITING_ON) {
-        for (const actions of ACTIONS) {
-          for (const viewer of ['u-c', 'u-h', 'u-unknown']) {
-            const item = { id: 'i', status, waiting_on }
-            const label = `${status} ${waiting_on} ${viewer} ${JSON.stringify(actions)}`
-            expect(waitsFor(item, actions, viewer), label).toBe(web.waitsFor(item, actions, viewer))
-          }
-        }
+        const item = { id: 'i', status, waiting_on }
+        const label = `${status} ${waiting_on}`
+        expect(toneOf(item, participants, snoozed), label).toBe('stone')
+        expect(web.itemTone(item, '', participants, { today: '', mine: new Set(), mineCount: new Map(), snoozed }), label).toBe('stone')
       }
     }
+  })
+})
+
+describe('snooze, mine and action parts parity with the web', () => {
+  const TODAY = '2026-12-07'
+  const ME = 'u-me'
+  const OTHER = 'u-other'
+  const DAYS = ['2026-12-04', '2026-12-05', '2026-12-07', '2026-12-08', '2027-01-07', null]
+
+  it('the constants agree', () => {
+    expect(cliSnooze.SNOOZE_BACK_DAYS).toBe(webSnooze.SNOOZE_BACK_DAYS)
+    expect(cliActions.ACTION_TITLE_MAX).toBe(webActions.ACTION_TITLE_MAX)
+    expect(cliActions.ACTION_TITLE_CLIP).toBe(webActions.ACTION_TITLE_CLIP)
+  })
+
+  it('dayOf, isSnoozed, isBack and snoozeDay agree', () => {
+    for (const now of [0, Date.parse('2026-12-07T23:59:59Z'), Date.parse('2027-01-01T00:00:00Z')]) {
+      expect(cliSnooze.dayOf(now)).toBe(webSnooze.dayOf(now))
+    }
+    for (const day of DAYS) {
+      expect(cliSnooze.isSnoozed(day, TODAY), String(day)).toBe(webSnooze.isSnoozed(day, TODAY))
+      expect(cliSnooze.isBack(day, TODAY), String(day)).toBe(webSnooze.isBack(day, TODAY))
+      if (day !== null) expect(cliSnooze.snoozeDay(day), day).toBe(webSnooze.snoozeDay(day))
+    }
+  })
+
+  const act = (id, owner, extra = {}) => ({
+    id, item_id: 'i', owner, body: 'verk', title: null, advice: null, done_at: null,
+    snoozed_until: null, snooze_reason: null, created_at: `2026-12-0${id.length}T10:00:00Z`, ...extra,
+  })
+  const ACTION_SETS = {
+    none: [],
+    'ME open': [act('a1', ME)],
+    'ME snoozed': [act('a1', ME, { snoozed_until: '2026-12-10', snooze_reason: 'bíða' })],
+    'ME snoozed, OTHER open': [act('a1', ME, { snoozed_until: '2026-12-10' }), act('a22', OTHER)],
+    'ME snoozed, ME done': [act('a1', ME, { snoozed_until: '2026-12-10' }), act('a22', ME, { done_at: '2026-12-06T10:00:00Z' })],
+  }
+  const boards = []
+  for (const status of ['waiting', 'building', 'parked', 'done'])
+    for (const waiting_on of [ME, OTHER])
+      for (const snoozed_until of [null, '2026-12-20'])
+        for (const [setName, actions] of Object.entries(ACTION_SETS))
+          for (const asked of [false, true]) {
+            const item = {
+              id: 'i', status, waiting_on, snoozed_until, snooze_reason: snoozed_until ? 'seinna' : null,
+              created_at: '2026-12-01T10:00:00Z',
+            }
+            const questions = asked ? [{ id: 'q1', item_id: 'i', asked_to: ME, answer: null, created_at: '2026-12-02T10:00:00Z' }] : []
+            boards.push({ label: `${status} ${waiting_on} ${snoozed_until} ${setName} ${asked}`, board: { items: [item], actions, questions } })
+          }
+
+  const ids = (lines) => lines.map((l) => ({ kind: l.kind, id: l.kind === 'action' ? l.action.id : l.kind === 'question' ? l.question.id : l.item.id }))
+  const flat = (t) => ({
+    mine: [...t.mine].sort(),
+    mineCount: [...t.mineCount.entries()].sort(),
+    snoozed: [...t.snoozed.entries()].sort(),
+  })
+
+  it('itemSnooze, mineNow and boardToday agree on every board and viewer', () => {
+    expect(boards.length).toBe(160)
+    for (const { label, board } of boards) {
+      expect(cliSnooze.itemSnooze(board.items[0], board.actions, board.questions, TODAY), label).toEqual(
+        webSnooze.itemSnooze(board.items[0], board.actions, board.questions, TODAY),
+      )
+      for (const viewer of [ME, OTHER]) {
+        const l = `${label} ${viewer}`
+        expect(ids(cliMine.mineNow(board, viewer, TODAY)), l).toEqual(ids(webMine.mineNow(board, viewer, TODAY)))
+        expect(flat(cliMine.boardToday(board, viewer, TODAY)), l).toEqual(flat(webMine.boardToday(board, viewer, TODAY)))
+        expect(cliMine.boardToday(board, viewer, TODAY).today).toBe(TODAY)
+      }
+    }
+    expect(cliMine.NO_TODAY).toEqual(webMine.NO_TODAY)
+  })
+
+  it('actionParts agrees on the bodies of actions.test.ts', () => {
+    const long = 'a'.repeat(121)
+    const cases = [
+      { title: 'T', body: 'meginmál', advice: 'ráð' },
+      { title: null, body: 'Senda prófpóst\n\nClaude þarf eitt eintak.\nÍ tveimur línum.\n\nRáðlegging: Gerðu þetta fyrst.', advice: null },
+      {
+        title: null,
+        body: 'Kveikja á 2FA með appi (ekki SMS) á GitHub, Supabase og Vercel. Geyma varakóðana í lykilorðastjóra og segja Árna frá.',
+        advice: null,
+      },
+      { title: null, body: `${long}\n\nmeira`, advice: null },
+      { title: null, body: 'Fyrirsögn\r\n\r\nTexti', advice: null },
+      { title: 'T', body: 'x\n\nRáðlegging: gamalt', advice: 'nýtt' },
+    ]
+    for (const c of cases) expect(cliActions.actionParts(c), c.body).toEqual(webActions.actionParts(c))
   })
 })
 

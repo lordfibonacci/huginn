@@ -8,11 +8,10 @@ import {
   isOpen,
   itemStatusLabel,
   itemTone,
-  waitsFor,
   wireMode,
 } from './status'
 import { NO_TODAY, type BoardToday } from './mine'
-import type { Item, Participant, Action } from './types'
+import type { Item, Participant } from './types'
 
 const ME = 'u-me'
 const OTHER = 'u-other'
@@ -30,15 +29,6 @@ function item(over: Partial<Item> = {}): Item {
     status: 'new', waiting_on: null, tags: [], keywords: [], pos_x: 0, pos_y: 0, source_ref: null, next_step: null,
     next_prompt: null, created_by: OTHER, updated_by: null, updated_at: '2026-01-01T00:00:00Z', closed_at: null, snoozed_until: null, snooze_reason: null,
     ...over,
-  }
-}
-
-function action(over: Partial<Action> = {}): Action {
-  return {
-    id: 'a1', created_at: null, project_id: 'pr', item_id: 'i1', body: 'x', owner: ME, created_by: null, payload: null,
-    done_at: null, done_by: null, updated_at: null, updated_by: null, cancelled: false, cancel_reason: null,
-    title: null, advice: null, kind: 'check', answer: null, answer_text: null, snoozed_until: null, snooze_reason: null,
-    handled_at: null, handled_by: null, ...over,
   }
 }
 
@@ -132,16 +122,6 @@ describe('isOpen and isOnBoard', () => {
     expect(countBucket(item({ status: 'done', closed_at: daysAgo(1), waiting_on: ME }), SNOOZED)).toBe(null)
     expect(wireMode(item({ status: 'done' }), 'stone')).toBe('parked')
     expect(wireMode(item({ status: 'dropped' }), 'stone')).toBe('parked')
-  })
-})
-
-describe('waitsFor', () => {
-  it('waitsFor by waiting_on or open owned action', () => {
-    expect(waitsFor(item({ waiting_on: ME }), [], ME)).toBe(true)
-    expect(waitsFor(item(), [action()], ME)).toBe(true)
-    expect(waitsFor(item(), [action({ done_at: '2026-01-01T00:00:00Z' })], ME)).toBe(false)
-    expect(waitsFor(item(), [action({ owner: OTHER })], ME)).toBe(false)
-    expect(waitsFor(item(), [action({ item_id: 'other' })], ME)).toBe(false)
   })
 })
 

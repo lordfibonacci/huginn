@@ -1,6 +1,6 @@
 import type { BoardToday } from './mine'
 import { snoozeDay } from './snooze'
-import type { Action, Item, ItemStatus, Participant, PlanStatus } from './types'
+import type { Item, ItemStatus, Participant, PlanStatus } from './types'
 
 // Plain status names (ruling R5, hard coded Icelandic). itemStatusLabel below is
 // the viewer relative label; these are for selects, history lines and prompts.
@@ -104,16 +104,6 @@ export function isOnBoard(item: Pick<Item, 'status' | 'closed_at'>, now = Date.n
   const closed = Date.parse(item.closed_at)
   if (Number.isNaN(closed)) return false
   return now - closed <= CLOSED_LINGER_DAYS * 86_400_000
-}
-
-function isOpenMine(a: Action, viewerId: string): boolean {
-  return a.owner === viewerId && a.done_at === null
-}
-
-// Old rule, kept only for the CLI parity test until plan A2 replaces both sides. The web does not call it.
-export function waitsFor(item: Item, actions: Action[], viewerId: string): boolean {
-  if (item.waiting_on === viewerId) return true
-  return actions.some((a) => a.item_id === item.id && isOpenMine(a, viewerId))
 }
 
 export type Counts = { new: number; mine: number; others: number; build: number; parked: number; unread: number }

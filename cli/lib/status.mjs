@@ -31,21 +31,16 @@ export function isOnBoard(item, now = Date.now()) {
   return now - closed <= CLOSED_LINGER_DAYS * 86_400_000
 }
 
-// Whether an item waits for a user: waiting_on is that user, or the user owns
-// an open action on it. Callers filter to items on the board.
-export function waitsFor(item, actions, userId) {
-  if (item.waiting_on === userId) return true
-  return actions.some((a) => a.item_id === item.id && a.owner === userId && a.done_at === null)
-}
-
 function isServiceUser(userId, participants) {
   if (!userId) return false
   return participants.some((p) => p.user_id === userId && p.is_service)
 }
 
 // itemTone from the web with no viewer: the CLI output and STATUS.md are
-// shared, so nothing is coral ("waits for you").
-export function toneOf(item, participants) {
+// shared, so nothing is coral ("waits for you"). snoozed is a Map of item id to
+// snooze (or null): an open item in it is stone.
+export function toneOf(item, participants, snoozed = null) {
+  if (isOpen(item) && snoozed?.has(item.id)) return 'stone'
   switch (item.status) {
     case 'new':
       return 'gold'
