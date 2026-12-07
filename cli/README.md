@@ -62,7 +62,7 @@ Með `npm link` í rót repoins verður til skipunin `huginn`. Annars `node "D:/
 | `action snooze <aid>` | `huginn action snooze 5e6f7a8b --until 2026-12-20 --reason "Bíð eftir tilboði"` |
 | `action wake <aid>` | `huginn action wake 5e6f7a8b` (tekur frestunina af) |
 | `action ack <aid>` | `huginn action ack 5e6f7a8b` (merkir svar unnið, það hverfur úr "Svarað síðan síðast") |
-| `item snooze <id>` | `huginn item snooze 1a2b3c4d --until 2026-12-20 --reason "Bíð eftir tilboði"` |
+| `item snooze <id>` | `huginn item snooze 1a2b3c4d --until 2026-12-21 --waits-for "Karen hjá Brynju" --reason "Tilboð sent 27. nóv."` (--waits-for gerir frestunina að bið eftir utanaðkomandi: spjaldið er áfram litað á borðinu og talið upp í pull undir Bíður utanaðkomandi; án hans er þetta venjuleg frestun) |
 | `item wake <id>` | `huginn item wake 1a2b3c4d` |
 | `action cancel <aid>` | `huginn action cancel 5e6f7a8b --reason "Planið breyttist"` (lokar handtaki sem á ekki lengur við án þess að það teljist gert) |
 | `plan add <item>` | `huginn plan add 1a2b3c4d --name "Plan A" --path docs/plan.md --status todo` |
@@ -101,7 +101,7 @@ Villur eru ein lína á íslensku á stderr og exit kóði 1. Lykilorðið birti
 
 ## Staðan sem markdown
 
-`pull` sýnir aðeins það sem er virkt í dag. Efst kemur "Svarað síðan síðast" (handtök sem manneskja lokaði og lota hefur ekki merkt unnin). Þar á eftir kemur "Spurt í handtökum" þegar handtak bíður svars Claude. Handtak sem bíður svars ber merkið spurt, handtak sem Claude hefur svarað ber Claude svaraði, og spjald þar sem allt sem eigandinn getur gert bíður svars er talið undir Bíður Claude með merkinu spurt í handtaki. Svo koma opin verk í hópum í fastri röð: Nýtt, Bíður ákvörðunar, Bíður Claude, Bíður <þátttakanda>, Tilbúið til byggingar, Í byggingu. Tómir hópar sleppa. Innan hóps nýjast fyrst. Undir hverju verki koma ósvaraðar spurningar og opin handtök, hvert á einni stuttri línu; frestuð handtök spjalds eru ein talningarlína. "Frestað (n)" og "Í bið (n)" eru talningarhópar neðst, án verka. `pull --all` telur allt upp með fullum texta handtaka, og `pull --for <skammstöfun>` prentar "Hjá <X> núna (n)". Lokað handtak í "Svarað síðan síðast" með ósvaraða spurningu í þræðinum ber merkið "ósvöruð spurning í þræði" og spurningarnar standa undir línunni. Dagsetningar eru ISO, svo sama gögn gefa sama texta.
+`pull` sýnir aðeins það sem er virkt í dag. Efst kemur "Svarað síðan síðast" (handtök sem manneskja lokaði og lota hefur ekki merkt unnin). Þar á eftir kemur "Spurt í handtökum" þegar handtak bíður svars Claude. Handtak sem bíður svars ber merkið spurt, handtak sem Claude hefur svarað ber Claude svaraði, og spjald þar sem allt sem eigandinn getur gert bíður svars er talið undir Bíður Claude með merkinu spurt í handtaki. Svo koma opin verk í hópum í fastri röð: Nýtt, Bíður ákvörðunar, Bíður Claude, Bíður <þátttakanda>, Bíður utanaðkomandi, Tilbúið til byggingar, Í byggingu. Tómir hópar sleppa. Innan hóps nýjast fyrst. Undir hverju verki koma ósvaraðar spurningar og opin handtök, hvert á einni stuttri línu; frestuð handtök spjalds eru ein talningarlína. "Frestað (n)" og "Í bið (n)" eru talningarhópar neðst, án verka. `pull --all` telur allt upp með fullum texta handtaka, og `pull --for <skammstöfun>` prentar "Hjá <X> núna (n)". Lokað handtak í "Svarað síðan síðast" með ósvaraða spurningu í þræðinum ber merkið "ósvöruð spurning í þræði" og spurningarnar standa undir línunni. Dagsetningar eru ISO, svo sama gögn gefa sama texta.
 
 ## Spegill
 
