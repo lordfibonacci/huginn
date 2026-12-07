@@ -3,7 +3,7 @@ import { createClient } from '@supabase/supabase-js'
 import { putFile, setFileNote } from '../cli/lib/ops.mjs'
 import { loadBoard } from '../cli/lib/client.mjs'
 
-const TOTAL = 17
+const TOTAL = 18
 
 class Fail extends Error {}
 const must = (r, what) => {
@@ -806,6 +806,44 @@ try {
       'insert action with reopened_at',
     )
     expect(j17.reopened_at === null, `an insert wrote reopened_at ${j17.reopened_at}`)
+    passed++
+    scenario = '18 outside wait'
+    const item18 = must(
+      await sb.from('hg_items').insert({ project_id: projectId, title: 'smoke 18', status: 'waiting', waiting_on: heimir.user_id, created_by: me }).select('id').single(),
+      'insert item 18',
+    )
+    extraItems.push(item18.id)
+    const events18 = async () =>
+      must(await sb.from('hg_events').select('kind, data').eq('item_id', item18.id).order('created_at'), 'events 18')
+    const readItem18 = async () =>
+      must(await sb.from('hg_items').select('status, waiting_on, updated_at, updated_by, snoozed_until, snooze_reason, waits_for').eq('id', item18.id).single(), 'read item 18')
+    // a: a snooze that names who it waits on is silent and puts the name in item.snoozed
+    const a18before = await readItem18()
+    must(await sb.from('hg_items').update({ snoozed_until: '2099-01-01', snooze_reason: 'Tilboð sent', waits_for: 'Karen hjá Brynju' }).eq('id', item18.id), 'snooze item 18 with waits_for')
+    const a18 = await readItem18()
+    expect(a18.updated_at === a18before.updated_at && a18.updated_by === a18before.updated_by, `waits_for moved the stamp ${JSON.stringify(a18before)} to ${JSON.stringify(a18)}`)
+    expect(a18.waits_for === 'Karen hjá Brynju', `waits_for ${JSON.stringify(a18.waits_for)}`)
+    const sn18 = (await events18()).filter((e) => e.kind === 'item.snoozed').at(-1)
+    expect(sn18 && sn18.data.waits_for === 'Karen hjá Brynju' && sn18.data.until === '2099-01-01', `item.snoozed event ${JSON.stringify(sn18)}`)
+    // b: a name over 80 characters, or only spaces, is refused
+    const b18long = await sb.from('hg_items').update({ waits_for: 'x'.repeat(81) }).eq('id', item18.id)
+    expect(b18long.error && b18long.error.message.includes('hg_items_waits_for_check'), `81 characters: ${b18long.error?.message ?? 'no error'}`)
+    const b18blank = await sb.from('hg_items').update({ waits_for: ' ' }).eq('id', item18.id)
+    expect(b18blank.error && b18blank.error.message.includes('hg_items_waits_for_check'), `a blank name: ${b18blank.error?.message ?? 'no error'}`)
+    // c: waking the card clears the name with the reason
+    must(await sb.from('hg_items').update({ snoozed_until: null }).eq('id', item18.id), 'wake item 18')
+    const c18 = await readItem18()
+    expect(c18.waits_for === null && c18.snooze_reason === null, `wake kept the name ${JSON.stringify(c18)}`)
+    // d: a plain snooze over a named one clears the name
+    must(await sb.from('hg_items').update({ snoozed_until: '2099-01-01', waits_for: 'Karen hjá Brynju' }).eq('id', item18.id), 'snooze item 18 named')
+    must(await sb.from('hg_items').update({ snoozed_until: '2099-02-01', snooze_reason: null, waits_for: null }).eq('id', item18.id), 'snooze item 18 plain')
+    const d18 = await readItem18()
+    expect(d18.waits_for === null && d18.snoozed_until === '2099-02-01', `plain snooze ${JSON.stringify(d18)}`)
+    // e: moving the card clears the snooze and the name
+    must(await sb.from('hg_items').update({ snoozed_until: '2099-01-01', waits_for: 'Karen hjá Brynju' }).eq('id', item18.id), 'snooze item 18 named again')
+    must(await sb.from('hg_items').update({ status: 'ready', waiting_on: null }).eq('id', item18.id), 'move item 18')
+    const e18 = await readItem18()
+    expect(e18.snoozed_until === null && e18.waits_for === null, `a move kept the snooze ${JSON.stringify(e18)}`)
     passed++
   } finally {
     // runs even on failure so nothing is left behind
