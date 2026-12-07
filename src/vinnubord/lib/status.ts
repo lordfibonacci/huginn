@@ -134,8 +134,6 @@ export function countBucket(item: Item, day: BoardToday): keyof Counts | null {
     case 'ready':
     case 'building':
       return 'build'
-    case 'parked':
-      return 'parked'
     default:
       return null
   }
