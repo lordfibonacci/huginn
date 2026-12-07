@@ -716,3 +716,125 @@ describe('briefLine with questions and chat', () => {
     expect(counts.find((x) => x.short === 'H').asks).toBeUndefined()
   })
 })
+
+describe('questions in pull', () => {
+  const cards = [
+    item('i02', 'waiting', { waiting_on: 'u-h' }),
+    item('i03', 'waiting', { waiting_on: 'u-h' }),
+  ]
+  const acts = [
+    action('a1', { title: 'Senda prófpóst' }),
+    action('a4', { title: 'Annað', snoozed_until: '2026-12-20' }),
+    action('a5', { item_id: 'i03', title: 'Þriðja' }),
+  ]
+  const coms = [
+    comment('c1', 'u-h', '01', { action_id: 'a1', asks: true, body: 'Úr hallo@?' }),
+    comment('c5', 'u-h', '02', { action_id: 'a5', item_id: 'i03', asks: true, body: 'Spurt?' }),
+    comment('c6', 'u-c', '03', { action_id: 'a5', item_id: 'i03', reply_to: 'c5', body: 'Já, úr hallo@.' }),
+  ]
+  const data = board(cards, { actions: acts, comments: coms })
+
+  it('an asked card moves under Bíður Claude with the mark', () => {
+    const out = statusMarkdown(data, participants, { today: TODAY })
+    const wanted = [
+      '## Spurt í handtökum',
+      '- H, 2026-12-07T10:01:00.000Z: Senda prófpóst (Verk i02 #i02) #a1',
+      '## Bíður Claude',
+      '- [gold] Verk i02, Bíður, bíður C, spurt í handtaki, 2026-10-30T10:00:00.000Z #i02',
+      '  - Handtak, H, spurt: Senda prófpóst #a1',
+      '  - (1 frestað handtak)',
+      '## Bíður Heimis',
+      '- [lilac] Verk i03, Bíður, bíður H, 2026-10-30T10:00:00.000Z #i03',
+      '  - Handtak, H, Claude svaraði: Þriðja #a5',
+    ]
+    let at = -1
+    for (const line of wanted) {
+      const i = out.indexOf(line)
+      expect(i, line).toBeGreaterThan(at)
+      at = i
+    }
+  })
+
+  it('all mode keeps the marks beside the snooze', () => {
+    const d = board(cards, {
+      actions: [{ ...acts[0], snoozed_until: '2026-12-20' }, acts[1], acts[2]],
+      comments: coms,
+    })
+    expect(statusMarkdown(d, participants, { today: TODAY, all: true })).toContain(
+      '  - Handtak, H, spurt, frestað til 2026-12-20: Senda prófpóst #a1',
+    )
+  })
+
+  it('two pending questions are counted', () => {
+    const d = board(cards, { actions: acts, comments: [...coms, comment('c2', 'u-h', '04', { action_id: 'a1', asks: true })] })
+    expect(statusMarkdown(d, participants, { today: TODAY })).toContain(
+      '- H, 2026-12-07T10:01:00.000Z, 2 spurningar: Senda prófpóst (Verk i02 #i02) #a1',
+    )
+  })
+
+  it('an answer with an unanswered question prints the question', () => {
+    const closed = { ...acts[0], done_at: '2026-12-07T12:00:00+00:00', done_by: 'u-h', handled_at: null }
+    const d = board(cards, { actions: [closed, acts[1], acts[2]], comments: coms })
+    const out = statusMarkdown(d, participants, { today: TODAY })
+    const lines = out.split('\n')
+    const i = lines.findIndex((l) => l.endsWith('#a1, ósvöruð spurning í þræði'))
+    expect(i).toBeGreaterThan(lines.indexOf('## Svarað síðan síðast'))
+    expect(lines[i + 1]).toBe('  - Spurning, H, 2026-12-07T10:01:00.000Z: Úr hallo@? #c1')
+    expect(out).not.toContain('## Spurt í handtökum')
+  })
+
+  it('a board with only an asked card prints the section and the group', () => {
+    const d = board([cards[0]], { actions: [acts[0]], comments: [coms[0]] })
+    const out = statusMarkdown(d, participants, { today: TODAY })
+    expect(out).toContain('## Spurt í handtökum')
+    expect(out).toContain('## Bíður Claude')
+    expect(out).not.toContain('Ekkert opið verk.')
+  })
+
+  it('pull --for the owner: the asked action is in the footer, the answered one carries the reply', () => {
+    expect(mineText(data, participants, 'u-h', TODAY)).toBe(
+      [
+        '# Hjá Heimi núna (1)',
+        '',
+        '1. Gera: Þriðja #a5',
+        '   Spjald: Verk i03 #i03',
+        '   Claude svaraði 2026-12-07T10:03:00.000Z: Já, úr hallo@.',
+        '',
+        '## Spurt, bíður Claude (1)',
+        '- Senda prófpóst #a1, Verk i02 #i02',
+        '',
+      ].join('\n'),
+    )
+  })
+
+  it('pull --for the service user: the ask line', () => {
+    expect(mineText(data, participants, 'u-c', TODAY)).toBe(
+      [
+        '# Hjá Claude núna (1)',
+        '',
+        '1. Spurt í handtaki: Senda prófpóst #a1',
+        '   Spjald: Verk i02 #i02',
+        '   H, 2026-12-07T10:01:00.000Z: Úr hallo@? #c1',
+        '',
+      ].join('\n'),
+    )
+  })
+
+  it('the footer shows without lines, and names a snooze', () => {
+    const d = board([cards[0]], {
+      actions: [{ ...acts[0], snoozed_until: '2026-12-20' }],
+      comments: [coms[0]],
+    })
+    expect(mineText(d, participants, 'u-h', TODAY)).toBe(
+      [
+        '# Hjá Heimi núna (0)',
+        '',
+        'Ekkert bíður.',
+        '',
+        '## Spurt, bíður Claude (1)',
+        '- Senda prófpóst #a1, Verk i02 #i02, frestað til 2026-12-20',
+        '',
+      ].join('\n'),
+    )
+  })
+})

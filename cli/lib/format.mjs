@@ -1,8 +1,8 @@
 import { KIND_LABEL, actionParts, answerText } from './actions.mjs'
 import { STATUS_NAMES, isOpen, toneOf } from './status.mjs'
-import { boardToday, mineNow } from './mine.mjs'
+import { boardToday, mineAsked, mineNow } from './mine.mjs'
 import { isSnoozed } from './snooze.mjs'
-import { askOf, serviceIdOf, threadsByAction } from './thread.mjs'
+import { askOf, pendingAsks, replyOf, serviceIdOf, threadsByAction } from './thread.mjs'
 
 // Readable output of the CLI. Everything here is deterministic: the same data and the same day give the same string byte for byte (ISO dates, stable sorts, the day is a parameter).
 
@@ -60,14 +60,17 @@ function snoozeText(until, reason, word) {
 // "[tone] titill, staða, hver, hvenær #id". Who is the participant a waiting item
 // waits on, otherwise the creator. When is updated_at. With a snooze ({ until,
 // reason }) the status reads "Frestað til ..." and the tone is stone.
-export function itemLine(item, participants, snooze = null) {
-  const who = item.status === 'waiting' && item.waiting_on
-    ? `bíður ${shortOf(item.waiting_on, participants)}`
-    : `frá ${shortOf(item.created_by, participants)}`
+export function itemLine(item, participants, snooze = null, asked = false) {
+  const isAsked = asked && !snooze
+  const who = isAsked
+    ? `bíður ${shortOf(serviceIdOf(participants), participants)}, spurt í handtaki`
+    : item.status === 'waiting' && item.waiting_on
+      ? `bíður ${shortOf(item.waiting_on, participants)}`
+      : `frá ${shortOf(item.created_by, participants)}`
   const status = snooze
     ? snoozeText(snooze.until, snooze.reason, 'Frestað')
     : STATUS_NAMES[item.status] ?? oneLine(item.status)
-  const tone = toneOf(item, participants, snooze ? new Map([[item.id, snooze]]) : null)
+  const tone = toneOf(item, participants, snooze ? new Map([[item.id, snooze]]) : null, isAsked ? new Set([item.id]) : null)
   return `[${tone}] ${oneLine(item.title)}, ${status}, ${who}, ${oneLine(iso(item.updated_at))} #${shortId(item.id)}`
 }
 
@@ -92,9 +95,15 @@ function kindPart(action) {
 
 // Default view: owner, kind and title. With all: the snooze, the whole text,
 // the advice and the edit mark too.
-function actionLine(action, participants, all, today) {
+function actionLine(action, participants, all, today, threads, serviceId) {
   const parts = partsOf(action)
-  const head = `  - Handtak, ${shortOf(action.owner, participants)}${kindPart(action)}`
+  const thread = threads.get(action.id) ?? []
+  const mark = askOf(action, thread, serviceId).length > 0
+    ? ', spurt'
+    : replyOf(action, thread, serviceId) !== null
+      ? ', Claude svaraði'
+      : ''
+  const head = `  - Handtak, ${shortOf(action.owner, participants)}${kindPart(action)}${mark}`
   const id = ` #${shortId(action.id)}`
   if (!all) return `${head}: ${oneLine(parts.title)}${id}`
   const snooze = isSnoozed(action.snoozed_until ?? null, today)
@@ -106,11 +115,11 @@ function actionLine(action, participants, all, today) {
   return `${head}${snooze}: ${text}${edited}${id}`
 }
 
-function subLines(item, data, participants, all, today) {
+function subLines(item, data, participants, all, today, threads, serviceId) {
   const byCreated = (a, b) => stampValue(a.created_at) - stampValue(b.created_at) || byId(a, b)
   const open = (data.actions ?? []).filter((a) => a.item_id === item.id && a.done_at === null).sort(byCreated)
   const shown = all ? open : open.filter((a) => !isSnoozed(a.snoozed_until ?? null, today))
-  const actions = shown.map((a) => actionLine(a, participants, all, today))
+  const actions = shown.map((a) => actionLine(a, participants, all, today, threads, serviceId))
   const hidden = open.length - shown.length
   if (hidden === 1) actions.push('  - (1 frestað handtak)')
   if (hidden > 1) actions.push(`  - (${hidden} frestuð handtök)`)
@@ -141,12 +150,18 @@ export function unhandledAnswers(data) {
 
 // "- H, 2026-12-07T10:00:00.000Z: Nei, af því. Má þetta standa? (Verk i02 #i02) #a9"
 // One end mark of the answer is dropped, so "Nei takk." does not read "Nei takk..".
-function answerLine(action, data, participants) {
+function answerLine(action, data, participants, threads, serviceId) {
   const item = (data.items ?? []).find((i) => i.id === action.item_id)
   const card = item ? `${oneLine(item.title)} #${shortId(item.id)}` : `? #${shortId(action.item_id)}`
   const title = oneLine(partsOf(action).title)
   const answer = answerText(action, oneLine).replace(/[.!?]$/, '')
-  return `- ${shortOf(action.done_by, participants)}, ${oneLine(iso(action.done_at))}: ${answer}. ${title} (${card}) #${shortId(action.id)}`
+  const line = `- ${shortOf(action.done_by, participants)}, ${oneLine(iso(action.done_at))}: ${answer}. ${title} (${card}) #${shortId(action.id)}`
+  const pending = pendingAsks(action, threads.get(action.id) ?? [], serviceId)
+  if (pending.length === 0) return [line]
+  return [
+    `${line}, ósvöruð spurning í þræði`,
+    ...pending.map((q) => `  - Spurning, ${shortOf(q.user_id, participants)}, ${oneLine(iso(q.created_at))}: ${oneLine(q.body)} #${shortId(q.id)}`),
+  ]
 }
 
 // pull --for: the participant with this short, case insensitive and trimmed
@@ -172,10 +187,22 @@ function boardOf(data) {
 export function mineText(data, participants, userId, today) {
   const p = participants.find((x) => x.user_id === userId)
   const name = p ? DATIVE[p.short] ?? oneLine(p.display_name) : oneLine(userId)
-  const lines = mineNow(boardOf(data), userId, today)
+  const board = boardOf(data)
+  const lines = mineNow(board, userId, today)
   const out = [`# Hjá ${name} núna (${lines.length})`, '']
+  const footer = () => {
+    const asked = mineAsked(board, userId)
+    if (!asked.length) return
+    out.push(`## Spurt, bíður Claude (${asked.length})`)
+    for (const { action, item } of asked) {
+      const snoozed = isSnoozed(action.snoozed_until ?? null, today) ? `, frestað til ${oneLine(action.snoozed_until)}` : ''
+      out.push(`- ${oneLine(partsOf(action).title)} #${shortId(action.id)}, ${oneLine(item.title)} #${shortId(item.id)}${snoozed}`)
+    }
+    out.push('')
+  }
   if (!lines.length) {
     out.push('Ekkert bíður.', '')
+    footer()
     return out.join('\n')
   }
   lines.forEach((l, index) => {
@@ -191,6 +218,10 @@ export function mineText(data, participants, userId, today) {
       const advice = oneLine(parts.advice)
       if (advice) out.push(`   Ráðlegging: ${advice}`)
       if (l.action.payload) out.push(`   Kóði fylgir (${String(l.action.payload).length} stafir), sjá huginn pull --json.`)
+      if (l.reply) out.push(`   Claude svaraði ${oneLine(iso(l.reply.created_at))}: ${oneLine(l.reply.body)}`)
+    } else if (l.kind === 'ask') {
+      out.push(`${n} Spurt í handtaki: ${oneLine(partsOf(l.action).title)} #${shortId(l.action.id)}`, card)
+      for (const q of l.asks) out.push(`   ${shortOf(q.user_id, participants)}, ${oneLine(iso(q.created_at))}: ${oneLine(q.body)} #${shortId(q.id)}`)
     } else if (l.kind === 'question') {
       out.push(`${n} Spurning: ${oneLine(l.question.body)} #${shortId(l.question.id)}`, card)
     } else {
@@ -199,6 +230,7 @@ export function mineText(data, participants, userId, today) {
     }
     out.push('')
   })
+  footer()
   return out.join('\n')
 }
 
@@ -381,9 +413,14 @@ export function statusMarkdown(data, participants, { today, all = false } = {}) 
   add('Nýtt', status('new'))
   const waiting = status('waiting')
   add('Bíður ákvörðunar', waiting.filter((i) => !i.waiting_on))
-  const waitedOn = new Set(waiting.filter((i) => i.waiting_on).map((i) => i.waiting_on))
+  const serviceId = serviceIdOf(participants)
+  const threads = threadsByAction(data.comments ?? [])
+  const u = unanswered(data)
+  const isAsked = (i) => day.asked.has(i.id)
+  const groupOf = (i) => (isAsked(i) ? serviceId : i.waiting_on)
+  const waitedOn = new Set(waiting.filter((i) => groupOf(i)).map(groupOf))
   for (const userId of waitingOrder(waitedOn, participants)) {
-    add(waitingHeading(userId, participants), waiting.filter((i) => i.waiting_on === userId))
+    add(waitingHeading(userId, participants), waiting.filter((i) => groupOf(i) === userId))
   }
   add('Tilbúið til byggingar', status('ready'))
   add('Í byggingu', status('building'))
@@ -399,13 +436,21 @@ export function statusMarkdown(data, participants, { today, all = false } = {}) 
 
   const answers = unhandledAnswers(data)
   const lines = [`# Staða: ${oneLine(data.project?.name)}`, '']
-  if (!groups.length && !answers.length) {
+  if (!groups.length && !answers.length && !u.asks.length) {
     lines.push('Ekkert opið verk.', '')
     return lines.join('\n')
   }
   lines.push(STATUS_NOTE, '')
   if (answers.length) {
-    lines.push('## Svarað síðan síðast', ...answers.map((a) => answerLine(a, data, participants)), '')
+    lines.push('## Svarað síðan síðast', ...answers.flatMap((a) => answerLine(a, data, participants, threads, serviceId)), '')
+  }
+  if (u.asks.length) {
+    lines.push('## Spurt í handtökum')
+    for (const { item, action, asks } of u.asks) {
+      const more = asks.length > 1 ? `, ${asks.length} spurningar` : ''
+      lines.push(`- ${shortOf(asks[0].user_id, participants)}, ${oneLine(iso(asks[0].created_at))}${more}: ${oneLine(partsOf(action).title)} (${oneLine(item.title)} #${shortId(item.id)}) #${shortId(action.id)}`)
+    }
+    lines.push('')
   }
   if (!groups.length) lines.push('Ekkert opið verk.', '')
   for (const { heading, items, note } of groups) {
@@ -414,7 +459,7 @@ export function statusMarkdown(data, participants, { today, all = false } = {}) 
     const sorted = [...items].sort((a, b) => stampValue(b.updated_at) - stampValue(a.updated_at) || byId(a, b))
     for (const item of sorted) {
       const snooze = day.snoozed.get(item.id) ?? null
-      lines.push(`- ${itemLine(item, participants, snooze)}`, ...subLines(item, data, participants, all, today))
+      lines.push(`- ${itemLine(item, participants, snooze, isAsked(item))}`, ...subLines(item, data, participants, all, today, threads, serviceId))
     }
     lines.push('')
   }
