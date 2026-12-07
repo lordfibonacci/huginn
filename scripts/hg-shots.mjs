@@ -237,6 +237,39 @@ async function shots(browser, name, dev) {
     await page.waitForTimeout(600)
     await shot('11b-reader-back')
   } else console.log(name, 'no md file on the first list rows, reader shots skipped')
+  // The action row and the action reader: the Staða tab of the first list row whose card has an open
+  // action, then its first action opened. Read only: it opens the row and never presses an answer,
+  // check, snooze or wake button.
+  await page.keyboard.press('Escape')
+  await page.waitForTimeout(500)
+  let actRow = null
+  for (let i = 0; i < 12 && !actRow; i++) {
+    if (!(await page.locator('.hg-list').isVisible())) {
+      await page.keyboard.press('Escape')
+      await page.waitForTimeout(500)
+      if (!(await page.locator('.hg-list').isVisible())) await page.locator('.hg-list-btn').click()
+      await page.waitForTimeout(500)
+    }
+    const rows = page.locator('.hg-list-row')
+    if (i >= (await rows.count())) break
+    await rows.nth(i).click()
+    await page.waitForTimeout(800)
+    await page.locator('.hg-pn-tab', { hasText: 'Staða' }).click()
+    await page.waitForTimeout(400)
+    const open = page.locator('.hg-act:not(.hg-act-quiet) .hg-act-open').first()
+    if (await open.count()) actRow = open
+  }
+  if (actRow) {
+    await actRow.scrollIntoViewIfNeeded()
+    await page.waitForTimeout(300)
+    await shot('12-action-row')
+    await actRow.click()
+    await page.waitForSelector('.hg-ar-body', { timeout: 8000 })
+    await page.waitForTimeout(600)
+    await shot('13-action-reader')
+    await page.keyboard.press('Escape')
+    await page.waitForTimeout(600)
+  } else console.log(name, 'no open action on the first list rows, action shots skipped')
   await page.keyboard.press('Escape')
   if (errors.length) console.log(name, 'console:', errors.slice(0, 10))
   await ctx.close()
