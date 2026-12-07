@@ -1,4 +1,5 @@
 export const SNOOZE_BACK_DAYS = 2
+export const WAITS_FOR_MAX = 80
 
 const MONTHS = ['jan.', 'feb.', 'mars', 'apr.', 'maí', 'júní', 'júlí', 'ág.', 'sept.', 'okt.', 'nóv.', 'des.']
 
@@ -25,7 +26,10 @@ export function snoozeDay(until) {
 }
 
 export function itemSnooze(item, actions, questions, today) {
-  if (isSnoozed(item.snoozed_until, today)) return { until: item.snoozed_until, reason: item.snooze_reason }
+  if (isSnoozed(item.snoozed_until, today)) {
+    const who = (item.waits_for ?? '').trim()
+    return { until: item.snoozed_until, reason: item.snooze_reason, ...(who !== '' ? { waitsFor: who } : {}) }
+  }
   if (item.status !== 'waiting' || item.waiting_on === null) return null
   const open = actions.filter((a) => a.item_id === item.id && a.done_at === null)
   if (!open.some((a) => a.owner === item.waiting_on)) return null

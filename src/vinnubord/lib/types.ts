@@ -72,6 +72,7 @@ export type Item = {
   closed_at: string | null
   snoozed_until: string | null
   snooze_reason: string | null
+  waits_for: string | null
 }
 
 export type Plan = {

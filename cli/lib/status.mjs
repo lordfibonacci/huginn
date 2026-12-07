@@ -38,10 +38,12 @@ function isServiceUser(userId, participants) {
 
 // itemTone from the web with no viewer: the CLI output and STATUS.md are
 // shared, so nothing is coral ("waits for you"). snoozed is a Map of item id to
-// snooze (or null): an open item in it is stone. asked is a Set of item ids that
+// snooze (or null): an open item in it is stone, lilac when the snooze carries
+// waitsFor (a card that waits on someone outside Huginn; a parked card stays stone). asked is a Set of item ids that
 // wait on the service user because of a question in an action.
 export function toneOf(item, participants, snoozed = null, asked = null) {
-  if (isOpen(item) && snoozed?.has(item.id)) return 'stone'
+  const snooze = isOpen(item) ? snoozed?.get(item.id) : null
+  if (snooze) return snooze.waitsFor && item.status !== 'parked' ? 'lilac' : 'stone'
   if (isOpen(item) && asked?.has(item.id)) return 'gold'
   switch (item.status) {
     case 'new':

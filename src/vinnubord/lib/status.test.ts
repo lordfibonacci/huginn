@@ -27,7 +27,7 @@ function item(over: Partial<Item> = {}): Item {
   return {
     id: 'i1', created_at: null, project_id: 'pr', module_id: null, title: 'T', summary: null, body: null,
     status: 'new', waiting_on: null, tags: [], keywords: [], pos_x: 0, pos_y: 0, source_ref: null, next_step: null,
-    next_prompt: null, created_by: OTHER, updated_by: null, updated_at: '2026-01-01T00:00:00Z', closed_at: null, snoozed_until: null, snooze_reason: null,
+    next_prompt: null, created_by: OTHER, updated_by: null, updated_at: '2026-01-01T00:00:00Z', closed_at: null, snoozed_until: null, snooze_reason: null, waits_for: null,
     ...over,
   }
 }
@@ -228,5 +228,36 @@ describe('an asked card', () => {
   })
   it('countBucket does not change', () => {
     expect(countBucket(waitingOther(), day({ asked: new Set(['i1']) }))).toBe('others')
+  })
+})
+
+describe('a card that waits on an outsider', () => {
+  const WAIT = day({ snoozed: new Map([['i1', { until: '2026-12-21', reason: null, waitsFor: 'Karen hjá Brynju' }]]) })
+  const OPEN = ['new', 'waiting', 'ready', 'building'] as const
+  it('is lilac, counts as others and reads who and when', () => {
+    for (const status of OPEN) {
+      const it1 = item({ status, waiting_on: ME })
+      expect(itemTone(it1, ME, participants, WAIT), status).toBe('lilac')
+      expect(countBucket(it1, WAIT), status).toBe('others')
+      expect(itemStatusLabel(it1, ME, participants, WAIT), status).toBe('Bíður: Karen hjá Brynju, gá aftur 21. des.')
+    }
+  })
+  it('stays lilac and in others even when it is mine', () => {
+    const d = day({ mine: new Set(['i1']), snoozed: WAIT.snoozed })
+    expect(itemTone(item({ status: 'building' }), ME, participants, d)).toBe('lilac')
+    expect(countBucket(item({ status: 'building' }), d)).toBe('others')
+  })
+  it('a plain snooze is stone, parked and reads Frestað til', () => {
+    for (const status of OPEN) {
+      const it1 = item({ status, waiting_on: ME })
+      expect(itemTone(it1, ME, participants, SNOOZED), status).toBe('stone')
+      expect(countBucket(it1, SNOOZED), status).toBe('parked')
+      expect(itemStatusLabel(it1, ME, participants, SNOOZED), status).toBe('Frestað til 14. des.')
+    }
+  })
+  it('a parked card with a stale snooze entry stays stone', () => {
+    const it1 = item({ status: 'parked' })
+    expect(itemTone(it1, ME, participants, WAIT)).toBe('stone')
+    expect(countBucket(it1, WAIT)).toBe('parked')
   })
 })

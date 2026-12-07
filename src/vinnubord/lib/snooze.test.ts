@@ -11,7 +11,7 @@ function item(over: Partial<Item> = {}): Item {
     id: 'i1', created_at: null, project_id: 'pr', module_id: null, title: 'T', summary: null, body: null,
     status: 'waiting', waiting_on: ME, tags: [], keywords: [], pos_x: 0, pos_y: 0, source_ref: null, next_step: null,
     next_prompt: null, created_by: OTHER, updated_by: null, updated_at: '2026-01-01T00:00:00Z', closed_at: null,
-    snoozed_until: null, snooze_reason: null, ...over,
+    snoozed_until: null, snooze_reason: null, waits_for: null, ...over,
   }
 }
 
@@ -125,5 +125,32 @@ describe('readerSnooze', () => {
     expect(readerSnooze(action({ snoozed_until: T }), item(), T)).toBeNull()
     expect(readerSnooze(action({ done_at: '2026-12-07T10:00:00Z', snoozed_until: later }), item({ snoozed_until: card }), T)).toBeNull()
     expect(readerSnooze(action({ cancelled: true }), item({ snoozed_until: card }), T)).toBeNull()
+  })
+})
+
+describe('a card that waits on an outsider', () => {
+  const named = () => item({ snoozed_until: '2026-12-20', snooze_reason: 'Tilboð sent', waits_for: 'Karen hjá Brynju' })
+  it('a snoozed card with a name carries it', () => {
+    expect(itemSnooze(named(), [], [], T)).toEqual({ until: '2026-12-20', reason: 'Tilboð sent', waitsFor: 'Karen hjá Brynju' })
+  })
+  it('a plain snooze has no waitsFor key', () => {
+    for (const waits_for of [null, '   ']) {
+      const r = itemSnooze(item({ snoozed_until: '2026-12-20', snooze_reason: 'Tilboð sent', waits_for }), [], [], T)
+      expect(r).toEqual({ until: '2026-12-20', reason: 'Tilboð sent' })
+      expect(r && 'waitsFor' in r).toBe(false)
+    }
+  })
+  it('a wait whose day has come is no snooze', () => {
+    expect(itemSnooze(item({ snoozed_until: '2026-12-07', waits_for: 'Karen hjá Brynju' }), [], [], T)).toBeNull()
+  })
+  it('the computed snooze never carries a name', () => {
+    const r = itemSnooze(item({ snoozed_until: null, waits_for: 'Gamalt nafn' }), [action({ snoozed_until: '2026-12-14' })], [], T)
+    expect(r?.until).toBe('2026-12-14')
+    expect(r && 'waitsFor' in r).toBe(false)
+  })
+  it('readerSnooze passes the name of the card through', () => {
+    const r = readerSnooze(action(), named(), T)
+    expect(r?.on).toBe('item')
+    expect(r?.waitsFor).toBe('Karen hjá Brynju')
   })
 })

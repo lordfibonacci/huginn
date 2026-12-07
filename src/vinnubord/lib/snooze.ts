@@ -2,7 +2,12 @@ import type { Action, Item, Question } from './types'
 
 export const SNOOZE_BACK_DAYS = 2
 
-export type Snooze = { until: string; reason: string | null }
+export const WAITS_FOR_MAX = 80
+
+// waitsFor is there only when the card waits on someone outside Huginn: a
+// snooze by the card's own day with a name on it. It then stays coloured on
+// the board (status.ts); every other snooze is stone.
+export type Snooze = { until: string; reason: string | null; waitsFor?: string }
 
 const MONTHS = ['jan.', 'feb.', 'mars', 'apr.', 'maí', 'júní', 'júlí', 'ág.', 'sept.', 'okt.', 'nóv.', 'des.']
 
@@ -29,7 +34,10 @@ export function snoozeDay(until: string): string {
 }
 
 export function itemSnooze(item: Item, actions: Action[], questions: Question[], today: string): Snooze | null {
-  if (isSnoozed(item.snoozed_until, today)) return { until: item.snoozed_until as string, reason: item.snooze_reason }
+  if (isSnoozed(item.snoozed_until, today)) {
+    const who = (item.waits_for ?? '').trim()
+    return { until: item.snoozed_until as string, reason: item.snooze_reason, ...(who !== '' ? { waitsFor: who } : {}) }
+  }
   if (item.status !== 'waiting' || item.waiting_on === null) return null
   const open = actions.filter((a) => a.item_id === item.id && a.done_at === null)
   if (!open.some((a) => a.owner === item.waiting_on)) return null
@@ -46,11 +54,14 @@ export type ReaderSnooze = Snooze & { on: 'item' | 'action' }
 // only then does the action's own snooze show. Null when closed or neither is snoozed.
 export function readerSnooze(
   action: Pick<Action, 'done_at' | 'cancelled' | 'snoozed_until' | 'snooze_reason'>,
-  item: Pick<Item, 'snoozed_until' | 'snooze_reason'>,
+  item: Pick<Item, 'snoozed_until' | 'snooze_reason' | 'waits_for'>,
   today: string,
 ): ReaderSnooze | null {
   if (action.done_at !== null || action.cancelled) return null
-  if (isSnoozed(item.snoozed_until, today)) return { on: 'item', until: item.snoozed_until as string, reason: item.snooze_reason }
+  if (isSnoozed(item.snoozed_until, today)) {
+    const who = (item.waits_for ?? '').trim()
+    return { on: 'item', until: item.snoozed_until as string, reason: item.snooze_reason, ...(who !== '' ? { waitsFor: who } : {}) }
+  }
   if (isSnoozed(action.snoozed_until, today)) return { on: 'action', until: action.snoozed_until as string, reason: action.snooze_reason }
   return null
 }

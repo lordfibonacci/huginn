@@ -35,14 +35,18 @@ function isServiceUser(userId: string | null, participants: Participant[]): bool
 }
 
 // An open parked or snoozed item is stone (spec 6: Í bið hides everything on
-// the card), same order as countBucket. Any other open item is coral when the
+// the card), same order as countBucket. A card snoozed with a name waits on
+// someone outside Huginn: it is lilac and counts with the others, on nobody's
+// list. Any other open item is coral when the
 // viewer has a line on it now (day.mine), whatever its status or waiting_on,
 // so the card color agrees with the mine pill. An open card whose owner has asked
 // in every action they could act on reads as waiting on Claude (day.asked,
 // lib/mine.ts), after stone and coral. The viewer is already in day,
 // so _viewerId is kept only for the shared call shape with itemStatusLabel.
 export function itemTone(item: Item, _viewerId: string, participants: Participant[], day: BoardToday): Tone {
-  if (isOpen(item) && (item.status === 'parked' || day.snoozed.has(item.id))) return 'stone'
+  if (isOpen(item) && item.status === 'parked') return 'stone'
+  const snooze = isOpen(item) ? day.snoozed.get(item.id) : undefined
+  if (snooze) return snooze.waitsFor ? 'lilac' : 'stone'
   if (isOpen(item) && day.mine.has(item.id)) return 'coral'
   if (isOpen(item) && day.asked.has(item.id)) return 'gold'
   switch (item.status) {
@@ -64,10 +68,11 @@ export function itemTone(item: Item, _viewerId: string, participants: Participan
 // heading the CLI prints in cli/lib/format.mjs. An open snoozed item reads
 // the day it comes back. An open card whose owner has asked in every action they
 // could act on reads as waiting on Claude (day.asked, lib/mine.ts), after stone
-// and coral.
+// and coral. A card snoozed with a name reads who it waits on and when to look
+// again: someone outside Huginn, on nobody's list.
 export function itemStatusLabel(item: Item, viewerId: string, participants: Participant[], day: BoardToday): string {
   const snooze = isOpen(item) ? day.snoozed.get(item.id) : undefined
-  if (snooze) return `Frestað til ${snoozeDay(snooze.until)}`
+  if (snooze) return snooze.waitsFor ? `Bíður: ${snooze.waitsFor}, gá aftur ${snoozeDay(snooze.until)}` : `Frestað til ${snoozeDay(snooze.until)}`
   if (isOpen(item) && day.asked.has(item.id) && !day.mine.has(item.id)) return 'Bíður Claude, spurt í handtaki'
   switch (item.status) {
     case 'new': {
@@ -118,9 +123,13 @@ export type Counts = { new: number; mine: number; others: number; build: number;
 // card counts in no pill). Buckets are exclusive. A parked or snoozed open
 // item counts as parked first (same order as itemTone); after that anything
 // open that is the viewer's now (day.mine, lib/mine.ts) counts only as mine.
+// A card snoozed with a name waits on someone outside Huginn and counts with the
+// others, on nobody's list.
 export function countBucket(item: Item, day: BoardToday): keyof Counts | null {
   if (!isOpen(item)) return null
-  if (item.status === 'parked' || day.snoozed.has(item.id)) return 'parked'
+  if (item.status === 'parked') return 'parked'
+  const snooze = day.snoozed.get(item.id)
+  if (snooze) return snooze.waitsFor ? 'others' : 'parked'
   if (day.mine.has(item.id)) return 'mine'
   switch (item.status) {
     case 'new':

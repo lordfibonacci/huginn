@@ -23,7 +23,7 @@ function item(id: string, over: Partial<Item> = {}): Item {
     created_by: 'u',
     updated_by: null,
     updated_at: '2026-10-01T00:00:00Z',
-    closed_at: null, snoozed_until: null, snooze_reason: null,
+    closed_at: null, snoozed_until: null, snooze_reason: null, waits_for: null,
     ...over,
   }
 }

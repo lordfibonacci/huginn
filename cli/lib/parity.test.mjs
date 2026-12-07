@@ -97,6 +97,19 @@ describe('status parity with the web', () => {
       }
     }
   })
+
+  it('toneOf is lilac for a card that waits on an outsider, stone when parked, in the CLI and on the web', () => {
+    const snoozed = new Map([['i', { until: '2026-12-20', reason: null, waitsFor: 'Karen' }]])
+    for (const status of STATUSES.filter((s) => isOpen({ status: s }))) {
+      for (const waiting_on of WAITING_ON) {
+        const item = { id: 'i', status, waiting_on }
+        const label = `${status} ${waiting_on}`
+        const want = status === 'parked' ? 'stone' : 'lilac'
+        expect(toneOf(item, participants, snoozed), label).toBe(want)
+        expect(web.itemTone(item, '', participants, { today: '', mine: new Set(), mineCount: new Map(), snoozed, asked: new Set() }), label).toBe(want)
+      }
+    }
+  })
 })
 
 describe('snooze, mine and action parts parity with the web', () => {
@@ -109,6 +122,7 @@ describe('snooze, mine and action parts parity with the web', () => {
 
   it('the constants agree', () => {
     expect(cliSnooze.SNOOZE_BACK_DAYS).toBe(webSnooze.SNOOZE_BACK_DAYS)
+    expect(cliSnooze.WAITS_FOR_MAX).toBe(webSnooze.WAITS_FOR_MAX)
     expect(cliActions.ACTION_TITLE_MAX).toBe(webActions.ACTION_TITLE_MAX)
     expect(cliActions.ACTION_TITLE_CLIP).toBe(webActions.ACTION_TITLE_CLIP)
   })
@@ -152,15 +166,16 @@ describe('snooze, mine and action parts parity with the web', () => {
   for (const status of ['waiting', 'building', 'parked', 'done'])
     for (const waiting_on of [ME, OTHER])
       for (const snoozed_until of [null, '2026-12-20'])
+        for (const waits_for of [null, 'Karen hjá Brynju'])
         for (const [setName, actions] of Object.entries(ACTION_SETS))
           for (const asked of [false, true])
           for (const [threadName, comments] of Object.entries(COMMENT_SETS)) {
             const item = {
-              id: 'i', status, waiting_on, snoozed_until, snooze_reason: snoozed_until ? 'seinna' : null,
+              id: 'i', status, waiting_on, snoozed_until, snooze_reason: snoozed_until ? 'seinna' : null, waits_for,
               created_at: '2026-12-01T10:00:00Z',
             }
             const questions = asked ? [{ id: 'q1', item_id: 'i', asked_to: ME, answer: null, created_at: '2026-12-02T10:00:00Z' }] : []
-            boards.push({ label: `${status} ${waiting_on} ${snoozed_until} ${setName} ${asked} ${threadName}`, board: { items: [item], actions, questions, comments, participants: PEOPLE } })
+            boards.push({ label: `${status} ${waiting_on} ${snoozed_until} ${waits_for} ${setName} ${asked} ${threadName}`, board: { items: [item], actions, questions, comments, participants: PEOPLE } })
           }
 
   const ids = (lines) => lines.map((l) => ({ kind: l.kind, id: l.kind === 'action' || l.kind === 'ask' ? l.action.id : l.kind === 'question' ? l.question.id : l.item.id,
@@ -176,7 +191,7 @@ describe('snooze, mine and action parts parity with the web', () => {
   })
 
   it('itemSnooze, mineNow and boardToday agree on every board and viewer', () => {
-    expect(boards.length).toBe(768)
+    expect(boards.length).toBe(1536)
     for (const { label, board } of boards) {
       expect(cliSnooze.itemSnooze(board.items[0], board.actions, board.questions, TODAY), label).toEqual(
         webSnooze.itemSnooze(board.items[0], board.actions, board.questions, TODAY),
