@@ -507,7 +507,6 @@
   --hg-proj-pad-phone: 0 12px;
   --hg-proj-select-pad: 0 34px 0 14px;
   --hg-proj-max-w-phone: 40vw;
-  --hg-proj-select-pad-phone: 0 28px 0 12px;
   --hg-proj-select-pad-tight: 0 8px;
   --hg-caret: 12px;
   --hg-caret-inset: 12px;
@@ -1862,18 +1861,19 @@
   .hg-proj-select select:focus-visible { outline-offset: -2px; }
   .hg-count { padding: var(--hg-count-pad-phone); }
 }
-/* Phones: the raven gives its place to the project name, then the caret, then the live dot. */
+/* Phones: the raven, the caret and the live dot give their place to the project name,
+   and the mine button turns square with its number on the corner like the filter button.
+   The dot is clipped, not removed: a screen reader still hears the status. */
 @media (max-width: 479px) {
   .hg-brand { display: none; }
-  .hg-proj-select select { padding: var(--hg-proj-select-pad-phone); }
-}
-@media (max-width: 379px) {
   .hg-proj-select select { padding: var(--hg-proj-select-pad-tight); }
   .hg-proj-select svg { display: none; }
-}
-/* The dot is clipped, not removed: a screen reader still hears the status. */
-@media (max-width: 359px) {
   .hg-live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .hg-mine-btn { position: relative; width: var(--hg-touch); display: grid; padding: 0; }
+  .hg-mine-badge {
+    position: absolute; top: var(--hg-filter-badge-offset); right: var(--hg-filter-badge-offset);
+    min-width: var(--hg-filter-badge-size); height: var(--hg-filter-badge-size); padding: var(--hg-ddb-badge-pad);
+  }
 }
 
 /* ---------- New item sheet: centred dialog, bottom sheet on phones ---------- */
