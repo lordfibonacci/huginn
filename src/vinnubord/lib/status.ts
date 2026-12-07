@@ -1,3 +1,5 @@
+import type { BoardToday } from './mine'
+import { snoozeDay } from './snooze'
 import type { Action, Item, ItemStatus, Participant, PlanStatus } from './types'
 
 // Plain status names (ruling R5, hard coded Icelandic). itemStatusLabel below is
@@ -32,12 +34,16 @@ function isServiceUser(userId: string | null, participants: Participant[]): bool
   return participants.some((p) => p.user_id === userId && p.is_service)
 }
 
-export function itemTone(item: Item, viewerId: string, participants: Participant[]): Tone {
+// An open snoozed item is stone. A waiting item is coral when it is the
+// viewer's now (day.mine), whoever waiting_on names. The viewer is already in
+// day, so _viewerId is kept only for the shared call shape with itemStatusLabel.
+export function itemTone(item: Item, _viewerId: string, participants: Participant[], day: BoardToday): Tone {
+  if (isOpen(item) && day.snoozed.has(item.id)) return 'stone'
   switch (item.status) {
     case 'new':
       return 'gold'
     case 'waiting':
-      if (item.waiting_on === viewerId) return 'coral'
+      if (day.mine.has(item.id)) return 'coral'
       if (isServiceUser(item.waiting_on, participants)) return 'gold'
       return 'lilac'
     case 'ready':
@@ -50,8 +56,11 @@ export function itemTone(item: Item, viewerId: string, participants: Participant
 
 // Status labels are hard coded Icelandic (ruling R5), not routed through i18n.
 // A waiting item with nobody to wait on reads 'Bíður ákvörðunar', the same
-// heading the CLI prints in cli/lib/format.mjs.
-export function itemStatusLabel(item: Item, viewerId: string, participants: Participant[]): string {
+// heading the CLI prints in cli/lib/format.mjs. An open snoozed item reads
+// the day it comes back.
+export function itemStatusLabel(item: Item, viewerId: string, participants: Participant[], day: BoardToday): string {
+  const snooze = isOpen(item) ? day.snoozed.get(item.id) : undefined
+  if (snooze) return `Frestað til ${snoozeDay(snooze.until)}`
   switch (item.status) {
     case 'new': {
       const creator = participants.find((p) => p.user_id === item.created_by)
@@ -99,30 +108,22 @@ function isOpenMine(a: Action, viewerId: string): boolean {
   return a.owner === viewerId && a.done_at === null
 }
 
+// Old rule, kept only for the CLI parity test until plan A2 replaces both sides. The web does not call it.
 export function waitsFor(item: Item, actions: Action[], viewerId: string): boolean {
   if (item.waiting_on === viewerId) return true
   return actions.some((a) => a.item_id === item.id && isOpenMine(a, viewerId))
-}
-
-// Open actions owned by the viewer per item, the same rule waitsFor uses.
-// Items without one are absent from the map.
-export function mineActionsByItem(actions: Action[], viewerId: string): Map<string, number> {
-  const map = new Map<string, number>()
-  for (const a of actions) {
-    if (isOpenMine(a, viewerId)) map.set(a.item_id, (map.get(a.item_id) ?? 0) + 1)
-  }
-  return map
 }
 
 export type Counts = { new: number; mine: number; others: number; build: number; parked: number; unread: number }
 
 // The counter bucket of one item, null when it is closed (a lingering closed
 // card counts in no pill). Buckets are exclusive. "mine" takes precedence:
-// anything open waiting for the viewer (waiting_on or an open owned action)
-// counts only there.
-export function countBucket(item: Item, actions: Action[], viewerId: string): keyof Counts | null {
+// anything open that is the viewer's now (day.mine, lib/mine.ts) counts only
+// there. A snoozed item counts as parked.
+export function countBucket(item: Item, day: BoardToday): keyof Counts | null {
   if (!isOpen(item)) return null
-  if (waitsFor(item, actions, viewerId)) return 'mine'
+  if (day.mine.has(item.id)) return 'mine'
+  if (day.snoozed.has(item.id)) return 'parked'
   switch (item.status) {
     case 'new':
       return 'new'
@@ -150,10 +151,10 @@ export const BUCKET_TONE: Record<keyof Counts, Tone> = {
 }
 
 // "unread" is counted beside the exclusive buckets: an item can be mine and unread.
-export function countsFor(items: Item[], actions: Action[], viewerId: string, unreadIds: Set<string>): Counts {
+export function countsFor(items: Item[], day: BoardToday, unreadIds: Set<string>): Counts {
   const c: Counts = { new: 0, mine: 0, others: 0, build: 0, parked: 0, unread: 0 }
   for (const item of items) {
-    const bucket = countBucket(item, actions, viewerId)
+    const bucket = countBucket(item, day)
     if (bucket) c[bucket]++
     if (isOnBoard(item) && unreadIds.has(item.id)) c.unread++
   }
@@ -162,10 +163,11 @@ export function countsFor(items: Item[], actions: Action[], viewerId: string, un
 
 // How the wire of an item behaves: pulse (three sparks at a time) when it is
 // new or waits on someone, calm (a rare single spark) when it is in build,
-// parked (dashed, no sparks) when it is on hold or closed.
+// parked (dashed, no sparks) when it is closed or its tone is stone (on hold
+// or snoozed).
 export type WireMode = 'pulse' | 'calm' | 'parked'
 
 export function wireMode(item: Item, tone: Tone): WireMode {
-  if (!isOpen(item) || item.status === 'parked') return 'parked'
+  if (!isOpen(item) || tone === 'stone') return 'parked'
   return tone === 'gold' || tone === 'coral' || tone === 'lilac' ? 'pulse' : 'calm'
 }

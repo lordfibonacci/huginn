@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { cardModels, firstLine, freshComment, freshLine, showStamp, type CardContext } from './cards'
 import { emptyFilter, withQuery } from './filters'
+import { NO_TODAY } from './mine'
 import type { UnreadKind } from './reads'
 import type { Tone } from './status'
 import type { Item, Module, Participant } from './types'
@@ -35,7 +36,7 @@ const participants: Participant[] = [
 ]
 
 const base: CardContext = {
-  viewerId: 'me', participants, actions: [], modules: [module({ id: 'm1', package_id: 'p1' })],
+  viewerId: 'me', participants, day: NO_TODAY, modules: [module({ id: 'm1', package_id: 'p1' })],
   unread: new Map(), filter: emptyFilter(), comments: [], reads: [], now: Date.now(),
   search: new Map(), changed: new Map(), recentHours: 72,
 }
@@ -48,15 +49,28 @@ describe('cardModels', () => {
     expect(out.every((c) => c.visible)).toBe(true)
   })
   it('tone, bucket and label follow status.ts', () => {
-    const [c] = cardModels([item({ status: 'waiting', waiting_on: 'me' })], ctx())
+    const [c] = cardModels([item({ status: 'waiting', waiting_on: 'me' })], ctx({ day: { ...NO_TODAY, mine: new Set(['i1']) } }))
     expect(c.tone).toBe('coral')
     expect(c.bucket).toBe('mine')
     expect(c.label).toBe('Bíður þín')
     expect(c.mode).toBe('pulse')
+    expect(c.snoozed).toBeNull()
+  })
+  it('a snoozed card has tone stone, bucket parked, mode parked, the Frestað label and the snooze on the model', () => {
+    const snooze = { until: '2026-12-14', reason: 'prufa' }
+    const day = { ...NO_TODAY, snoozed: new Map([['i1', snooze]]) }
+    const [c] = cardModels([item({ status: 'waiting', waiting_on: 'svc' })], ctx({ day }))
+    expect(c.tone).toBe('stone')
+    expect(c.bucket).toBe('parked')
+    expect(c.mode).toBe('parked')
+    expect(c.label).toBe('Frestað til 14. des.')
+    expect(c.snoozed).toEqual(snooze)
+    const [closed] = cardModels([item({ status: 'done' })], ctx({ day }))
+    expect(closed.snoozed).toBeNull()
   })
   it('a tone filter hides by the bucket tone, a package filter by the module package', () => {
     const f = { ...emptyFilter(), tones: new Set<Tone>(['gold']) }
-    const [c] = cardModels([item({ status: 'waiting', waiting_on: 'me' })], ctx({ filter: f }))
+    const [c] = cardModels([item({ status: 'waiting', waiting_on: 'me' })], ctx({ filter: f, day: { ...NO_TODAY, mine: new Set(['i1']) } }))
     expect(c.visible).toBe(false)
     const pf = { ...emptyFilter(), packages: new Set(['p1']) }
     expect(cardModels([item({ module_id: 'm1' })], ctx({ filter: pf }))[0].visible).toBe(true)

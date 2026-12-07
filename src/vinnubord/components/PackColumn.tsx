@@ -1,6 +1,7 @@
 import { useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
 import { moduleAccent, moduleOpenCount, moduleTone } from '../lib/layout'
+import type { BoardToday } from '../lib/mine'
 import { foldLine } from '../lib/packs'
 import type { Item, Module, Package, Participant } from '../lib/types'
 import { ModuleCard } from './ModuleCard'
@@ -18,6 +19,7 @@ type Props = {
   items: Item[]
   viewerId: string
   participants: Participant[]
+  day: BoardToday
   hotModuleIds?: Set<string>
   // Modules faded by an active filter because none of their items match.
   dimModuleIds?: Set<string>
@@ -41,6 +43,7 @@ export function PackColumn({
   items,
   viewerId,
   participants,
+  day,
   hotModuleIds,
   dimModuleIds,
   onOpenModule,
@@ -95,7 +98,7 @@ export function PackColumn({
               key={m.id}
               module={m}
               openCount={moduleOpenCount(m.id, items)}
-              tone={moduleTone(m, items, viewerId, participants)}
+              tone={moduleTone(m, items, viewerId, participants, day)}
               accent={moduleAccent(m)}
               hot={hotModuleIds?.has(m.id) ?? false}
               ghost={m.is_ghost}

@@ -8,10 +8,10 @@ import {
   isOpen,
   itemStatusLabel,
   itemTone,
-  mineActionsByItem,
   waitsFor,
   wireMode,
 } from './status'
+import { NO_TODAY, type BoardToday } from './mine'
 import type { Item, Participant, Action } from './types'
 
 const ME = 'u-me'
@@ -42,46 +42,60 @@ function action(over: Partial<Action> = {}): Action {
   }
 }
 
+const day = (over: Partial<BoardToday> = {}): BoardToday => ({ ...NO_TODAY, ...over })
+const SNOOZED = day({ snoozed: new Map([['i1', { until: '2026-12-14', reason: null }]]) })
+
 describe('itemTone', () => {
   it('new is gold', () => {
-    expect(itemTone(item({ status: 'new' }), ME, participants)).toBe('gold')
+    expect(itemTone(item({ status: 'new' }), ME, participants, day())).toBe('gold')
   })
-  it('waiting on viewer is coral', () => {
-    expect(itemTone(item({ status: 'waiting', waiting_on: ME }), ME, participants)).toBe('coral')
+  it('a waiting item that is mine is coral, whoever it waits on', () => {
+    expect(itemTone(item({ status: 'waiting', waiting_on: OTHER }), ME, participants, day({ mine: new Set(['i1']) }))).toBe('coral')
   })
-  it('same item for the other viewer is lilac', () => {
-    expect(itemTone(item({ status: 'waiting', waiting_on: ME }), OTHER, participants)).toBe('lilac')
+  it('a waiting item on the viewer that is not mine now is lilac', () => {
+    expect(itemTone(item({ status: 'waiting', waiting_on: ME }), ME, participants, day())).toBe('lilac')
   })
   it('waiting on service is gold', () => {
-    expect(itemTone(item({ status: 'waiting', waiting_on: SVC }), ME, participants)).toBe('gold')
+    expect(itemTone(item({ status: 'waiting', waiting_on: SVC }), ME, participants, day())).toBe('gold')
+  })
+  it('any open snoozed item is stone', () => {
+    for (const status of ['new', 'waiting', 'ready', 'building', 'parked'] as const) {
+      expect(itemTone(item({ status, waiting_on: ME }), ME, participants, SNOOZED), status).toBe('stone')
+    }
   })
   it('ready and building are teal', () => {
-    expect(itemTone(item({ status: 'ready' }), ME, participants)).toBe('teal')
-    expect(itemTone(item({ status: 'building' }), ME, participants)).toBe('teal')
+    expect(itemTone(item({ status: 'ready' }), ME, participants, day())).toBe('teal')
+    expect(itemTone(item({ status: 'building' }), ME, participants, day())).toBe('teal')
   })
   it('parked, done, dropped are stone', () => {
-    expect(itemTone(item({ status: 'parked' }), ME, participants)).toBe('stone')
-    expect(itemTone(item({ status: 'done' }), ME, participants)).toBe('stone')
-    expect(itemTone(item({ status: 'dropped' }), ME, participants)).toBe('stone')
+    expect(itemTone(item({ status: 'parked' }), ME, participants, day())).toBe('stone')
+    expect(itemTone(item({ status: 'done' }), ME, participants, day())).toBe('stone')
+    expect(itemTone(item({ status: 'dropped' }), ME, participants, day())).toBe('stone')
   })
 })
 
 describe('itemStatusLabel', () => {
   it('new shows creator short, with fallback', () => {
-    expect(itemStatusLabel(item({ status: 'new', created_by: OTHER }), ME, participants)).toBe('Nýtt frá Á')
-    expect(itemStatusLabel(item({ status: 'new', created_by: 'nobody' }), ME, participants)).toBe('Nýtt frá ?')
+    expect(itemStatusLabel(item({ status: 'new', created_by: OTHER }), ME, participants, day())).toBe('Nýtt frá Á')
+    expect(itemStatusLabel(item({ status: 'new', created_by: 'nobody' }), ME, participants, day())).toBe('Nýtt frá ?')
   })
   it('waiting labels', () => {
-    expect(itemStatusLabel(item({ status: 'waiting', waiting_on: ME }), ME, participants)).toBe('Bíður þín')
-    expect(itemStatusLabel(item({ status: 'waiting', waiting_on: OTHER }), ME, participants)).toBe('Bíður Árni')
-    expect(itemStatusLabel(item({ status: 'waiting', waiting_on: SVC }), ME, participants)).toBe('Svarað, bíður Claude')
+    expect(itemStatusLabel(item({ status: 'waiting', waiting_on: ME }), ME, participants, day())).toBe('Bíður þín')
+    expect(itemStatusLabel(item({ status: 'waiting', waiting_on: OTHER }), ME, participants, day())).toBe('Bíður Árni')
+    expect(itemStatusLabel(item({ status: 'waiting', waiting_on: SVC }), ME, participants, day())).toBe('Svarað, bíður Claude')
+  })
+  it('a snoozed open item reads Frestað til the day', () => {
+    expect(itemStatusLabel(item({ status: 'waiting', waiting_on: SVC }), ME, participants, SNOOZED)).toBe('Frestað til 14. des.')
+  })
+  it('a closed item with a snooze entry reads Lokið', () => {
+    expect(itemStatusLabel(item({ status: 'done' }), ME, participants, SNOOZED)).toBe('Lokið')
   })
   it('other statuses', () => {
-    expect(itemStatusLabel(item({ status: 'ready' }), ME, participants)).toBe('Tilbúið til byggingar')
-    expect(itemStatusLabel(item({ status: 'building' }), ME, participants)).toBe('Í byggingu')
-    expect(itemStatusLabel(item({ status: 'parked' }), ME, participants)).toBe('Í bið')
-    expect(itemStatusLabel(item({ status: 'done' }), ME, participants)).toBe('Lokið')
-    expect(itemStatusLabel(item({ status: 'dropped' }), ME, participants)).toBe('Hætt við')
+    expect(itemStatusLabel(item({ status: 'ready' }), ME, participants, day())).toBe('Tilbúið til byggingar')
+    expect(itemStatusLabel(item({ status: 'building' }), ME, participants, day())).toBe('Í byggingu')
+    expect(itemStatusLabel(item({ status: 'parked' }), ME, participants, day())).toBe('Í bið')
+    expect(itemStatusLabel(item({ status: 'done' }), ME, participants, day())).toBe('Lokið')
+    expect(itemStatusLabel(item({ status: 'dropped' }), ME, participants, day())).toBe('Hætt við')
   })
 })
 
@@ -102,8 +116,8 @@ describe('isOpen and isOnBoard', () => {
     expect(isOnBoard(item({ status: 'parked', closed_at: null }), now)).toBe(true)
   })
   it('a closed item has no bucket and a parked wire', () => {
-    expect(countBucket(item({ status: 'done', closed_at: daysAgo(1) }), [], ME)).toBe(null)
-    expect(countBucket(item({ status: 'done', closed_at: daysAgo(1), waiting_on: ME }), [], ME)).toBe(null)
+    expect(countBucket(item({ status: 'done', closed_at: daysAgo(1) }), day({ mine: new Set(['i1']) }))).toBe(null)
+    expect(countBucket(item({ status: 'done', closed_at: daysAgo(1), waiting_on: ME }), SNOOZED)).toBe(null)
     expect(wireMode(item({ status: 'done' }), 'stone')).toBe('parked')
     expect(wireMode(item({ status: 'dropped' }), 'stone')).toBe('parked')
   })
@@ -120,7 +134,12 @@ describe('waitsFor', () => {
 })
 
 describe('countsFor', () => {
-  it('counts an open action owned by viewer into mine', () => {
+  it('counts one mine item and one snoozed item', () => {
+    const items = [item({ id: 'i1', status: 'ready' }), item({ id: 'i2', status: 'waiting', waiting_on: SVC })]
+    const d = day({ mine: new Set(['i1']), snoozed: new Map([['i2', { until: '2026-12-14', reason: null }]]) })
+    expect(countsFor(items, d, new Set())).toEqual({ new: 0, mine: 1, others: 0, build: 0, parked: 1, unread: 0 })
+  })
+  it('counts by status when nothing is mine or snoozed', () => {
     const items = [
       item({ id: 'i1', status: 'ready' }),
       item({ id: 'i2', status: 'new' }),
@@ -129,12 +148,11 @@ describe('countsFor', () => {
       item({ id: 'i5', status: 'parked' }),
       item({ id: 'i6', status: 'done' }),
     ]
-    const c = countsFor(items, [action({ item_id: 'i1' })], ME, new Set())
-    expect(c).toEqual({ new: 1, mine: 1, others: 1, build: 1, parked: 1, unread: 0 })
+    expect(countsFor(items, day(), new Set())).toEqual({ new: 1, mine: 0, others: 1, build: 2, parked: 1, unread: 0 })
   })
   it('counts unread beside the exclusive buckets, on board items only', () => {
     const items = [item({ id: 'i1', status: 'new' }), item({ id: 'i2', status: 'waiting', waiting_on: ME }), item({ id: 'i3', status: 'done' })]
-    const c = countsFor(items, [], ME, new Set(['i1', 'i2', 'i3']))
+    const c = countsFor(items, day({ mine: new Set(['i2']) }), new Set(['i1', 'i2', 'i3']))
     expect(c.unread).toBe(2)
     expect(c.new).toBe(1)
     expect(c.mine).toBe(1)
@@ -142,22 +160,31 @@ describe('countsFor', () => {
 })
 
 describe('countBucket', () => {
-  it('puts each on board item in exactly the bucket countsFor counts', () => {
-    const acts = [action({ item_id: 'i1' })]
-    expect(countBucket(item({ id: 'i1', status: 'ready' }), acts, ME)).toBe('mine')
-    expect(countBucket(item({ id: 'i2', status: 'new' }), acts, ME)).toBe('new')
-    expect(countBucket(item({ id: 'i3', status: 'waiting', waiting_on: OTHER }), acts, ME)).toBe('others')
-    expect(countBucket(item({ id: 'i4', status: 'building' }), acts, ME)).toBe('build')
-    expect(countBucket(item({ id: 'i5', status: 'ready' }), acts, ME)).toBe('build')
-    expect(countBucket(item({ id: 'i6', status: 'parked' }), acts, ME)).toBe('parked')
+  it('a closed item has no bucket, mine or snoozed', () => {
+    const d = day({ mine: new Set(['i1']), snoozed: new Map([['i1', { until: '2026-12-14', reason: null }]]) })
+    expect(countBucket(item({ status: 'done' }), d)).toBeNull()
+    expect(countBucket(item({ status: 'dropped', waiting_on: ME }), d)).toBeNull()
   })
-  it('waiting on the service user counts as others, waiting on viewer as mine', () => {
-    expect(countBucket(item({ status: 'waiting', waiting_on: SVC }), [], ME)).toBe('others')
-    expect(countBucket(item({ status: 'waiting', waiting_on: ME }), [], ME)).toBe('mine')
+  it('an item in mine is mine for every open status except parked', () => {
+    const d = day({ mine: new Set(['i1']) })
+    for (const status of ['new', 'waiting', 'ready', 'building'] as const) {
+      expect(countBucket(item({ status, waiting_on: OTHER }), d), status).toBe('mine')
+    }
+    expect(countBucket(item({ status: 'parked' }), day())).toBe('parked')
   })
-  it('done and dropped have no bucket', () => {
-    expect(countBucket(item({ status: 'done' }), [], ME)).toBeNull()
-    expect(countBucket(item({ status: 'dropped', waiting_on: ME }), [], ME)).toBeNull()
+  it('a snoozed item is parked', () => {
+    for (const status of ['new', 'waiting', 'ready', 'building'] as const) {
+      expect(countBucket(item({ status, waiting_on: SVC }), SNOOZED), status).toBe('parked')
+    }
+  })
+  it('otherwise by status', () => {
+    expect(countBucket(item({ status: 'new' }), day())).toBe('new')
+    expect(countBucket(item({ status: 'waiting', waiting_on: OTHER }), day())).toBe('others')
+    expect(countBucket(item({ status: 'waiting', waiting_on: SVC }), day())).toBe('others')
+    expect(countBucket(item({ status: 'waiting', waiting_on: ME }), day())).toBe('others')
+    expect(countBucket(item({ status: 'ready' }), day())).toBe('build')
+    expect(countBucket(item({ status: 'building' }), day())).toBe('build')
+    expect(countBucket(item({ status: 'parked' }), day())).toBe('parked')
   })
 })
 
@@ -177,21 +204,13 @@ describe('wireMode', () => {
     expect(wireMode(item({ status: 'building' }), 'teal')).toBe('calm')
     expect(wireMode(item({ status: 'parked' }), 'stone')).toBe('parked')
   })
-})
-
-describe('mineActionsByItem', () => {
-  const a = (id: string, item_id: string, owner: string, done: boolean): Action =>
-    ({ id, created_at: null, project_id: 'pr', item_id, body: 'b', owner, payload: null, done_at: done ? '2026-01-01T00:00:00Z' : null, done_by: null }) as Action
-  it('counts only open actions owned by the viewer', () => {
-    const map = mineActionsByItem([a('a1', 'i1', ME, false), a('a2', 'i1', ME, true), a('a3', 'i1', OTHER, false), a('a4', 'i2', ME, false)], ME)
-    expect(map.get('i1')).toBe(1)
-    expect(map.get('i2')).toBe(1)
-    expect(map.has('i3')).toBe(false)
+  it('tone stone on an open waiting item is parked', () => {
+    expect(wireMode(item({ status: 'waiting', waiting_on: SVC }), 'stone')).toBe('parked')
   })
 })
 
 describe('itemStatusLabel without someone to wait on', () => {
   it('reads Bíður ákvörðunar', () => {
-    expect(itemStatusLabel(item({ status: 'waiting', waiting_on: null }), ME, participants)).toBe('Bíður ákvörðunar')
+    expect(itemStatusLabel(item({ status: 'waiting', waiting_on: null }), ME, participants, day())).toBe('Bíður ákvörðunar')
   })
 })

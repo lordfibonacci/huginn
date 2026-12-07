@@ -11,7 +11,8 @@ import {
   viewFilterJson,
   viewFilterOf,
 } from './views'
-import type { Action, Item, Module, View } from './types'
+import { NO_TODAY, type BoardToday } from './mine'
+import type { Item, Module, View } from './types'
 
 const ME = 'me'
 const OTHER = 'other'
@@ -39,7 +40,6 @@ function view(over: Partial<View> = {}): View {
   }
 }
 
-const NO_ACTIONS: Action[] = []
 const ids = (items: Item[]) => items.map((i) => i.id)
 
 describe('itemsInView', () => {
@@ -50,7 +50,7 @@ describe('itemsInView', () => {
       item({ id: 'c', status: 'done' }),
       item({ id: 'd', status: 'dropped' }),
     ]
-    expect(ids(itemsInView(items, [], NO_ACTIONS, ME, null))).toEqual(['a', 'b'])
+    expect(ids(itemsInView(items, [], NO_TODAY, null))).toEqual(['a', 'b'])
   })
 
   it('tones filter by the count bucket of the viewer', () => {
@@ -59,10 +59,12 @@ describe('itemsInView', () => {
       item({ id: 'theirs', status: 'waiting', waiting_on: OTHER }),
     ]
     const v = view({ filter: { tones: ['coral'] } })
-    expect(ids(itemsInView(items, [], NO_ACTIONS, ME, v))).toEqual(['mine'])
+    const myDay: BoardToday = { ...NO_TODAY, mine: new Set(['mine']) }
+    const theirDay: BoardToday = { ...NO_TODAY, mine: new Set(['theirs']) }
+    expect(ids(itemsInView(items, [], myDay, v))).toEqual(['mine'])
     // the same view for the other person flips the result
-    expect(ids(itemsInView(items, [], NO_ACTIONS, OTHER, v))).toEqual(['theirs'])
-    expect(ids(itemsInView(items, [], NO_ACTIONS, ME, view({ filter: { tones: ['lilac'] } })))).toEqual(['theirs'])
+    expect(ids(itemsInView(items, [], theirDay, v))).toEqual(['theirs'])
+    expect(ids(itemsInView(items, [], myDay, view({ filter: { tones: ['lilac'] } })))).toEqual(['theirs'])
   })
 
   it('packages filter by the module package and unknown packages are ignored', () => {
@@ -72,11 +74,11 @@ describe('itemsInView', () => {
       item({ id: 'b', module_id: 'm2' }),
       item({ id: 'c', module_id: null }),
     ]
-    expect(ids(itemsInView(items, modules, NO_ACTIONS, ME, view({ filter: { packages: ['gone'] } })))).toEqual(['a', 'b', 'c'])
+    expect(ids(itemsInView(items, modules, NO_TODAY, view({ filter: { packages: ['gone'] } })))).toEqual(['a', 'b', 'c'])
     // an item without module is hidden when packages are set
-    expect(ids(itemsInView(items, modules, NO_ACTIONS, ME, view({ filter: { packages: ['p1'] } })))).toEqual(['a'])
+    expect(ids(itemsInView(items, modules, NO_TODAY, view({ filter: { packages: ['p1'] } })))).toEqual(['a'])
     // a known package beside an unknown one keeps only the known one
-    expect(ids(itemsInView(items, modules, NO_ACTIONS, ME, view({ filter: { packages: ['p2', 'gone'] } })))).toEqual(['b'])
+    expect(ids(itemsInView(items, modules, NO_TODAY, view({ filter: { packages: ['p2', 'gone'] } })))).toEqual(['b'])
   })
 
   it('tags filter', () => {
@@ -86,22 +88,29 @@ describe('itemsInView', () => {
       item({ id: 'c', tags: ['ui'] }),
       item({ id: 'd', tags: [] }),
     ]
-    expect(ids(itemsInView(items, [], NO_ACTIONS, ME, view({ filter: { tags: ['db'] } })))).toEqual(['a', 'b'])
+    expect(ids(itemsInView(items, [], NO_TODAY, view({ filter: { tags: ['db'] } })))).toEqual(['a', 'b'])
   })
 
   it('a view never shows done or dropped items', () => {
     const items = [item({ id: 'a', status: 'done' }), item({ id: 'b', status: 'dropped' }), item({ id: 'c' })]
-    expect(ids(itemsInView(items, [], NO_ACTIONS, ME, view()))).toEqual(['c'])
+    expect(ids(itemsInView(items, [], NO_TODAY, view()))).toEqual(['c'])
   })
 
   it('a closed item within the linger window draws in a view without tones and not in one with tones', () => {
     const now = Date.parse('2026-11-04T12:00:00Z')
     const closed = item({ id: 'c', status: 'done', closed_at: '2026-11-03T12:00:00Z', module_id: 'm1' })
     const old = item({ id: 'o', status: 'done', closed_at: '2026-10-20T12:00:00Z', module_id: 'm1' })
-    expect(itemsInView([closed, old], [module()], [], ME, null, now).map((i) => i.id)).toEqual(['c'])
-    expect(itemsInView([closed], [module()], [], ME, view({ filter: {} }), now).map((i) => i.id)).toEqual(['c'])
-    expect(itemsInView([closed], [module()], [], ME, view({ filter: { tones: ['stone'] } }), now)).toEqual([])
-    expect(itemsInView([closed], [module()], [], ME, view({ filter: { packages: ['p1'] } }), now).map((i) => i.id)).toEqual(['c'])
+    expect(itemsInView([closed, old], [module()], NO_TODAY, null, now).map((i) => i.id)).toEqual(['c'])
+    expect(itemsInView([closed], [module()], NO_TODAY, view({ filter: {} }), now).map((i) => i.id)).toEqual(['c'])
+    expect(itemsInView([closed], [module()], NO_TODAY, view({ filter: { tones: ['stone'] } }), now)).toEqual([])
+    expect(itemsInView([closed], [module()], NO_TODAY, view({ filter: { packages: ['p1'] } }), now).map((i) => i.id)).toEqual(['c'])
+  })
+
+  it('a view without the stone tone hides a snoozed card', () => {
+    const items = [item({ id: 's', status: 'waiting', waiting_on: OTHER }), item({ id: 'n', status: 'new' })]
+    const day: BoardToday = { ...NO_TODAY, snoozed: new Map([['s', { until: '2026-12-14', reason: null }]]) }
+    expect(ids(itemsInView(items, [], day, view({ filter: { tones: ['gold', 'lilac'] } })))).toEqual(['n'])
+    expect(ids(itemsInView(items, [], day, view({ filter: { tones: ['stone'] } })))).toEqual(['s'])
   })
 })
 
@@ -165,7 +174,7 @@ describe('viewCounts', () => {
       view({ id: 'db', filter: { tags: ['db'] } }),
       view({ id: 'none', filter: { tags: ['zzz'] } }),
     ]
-    const counts = viewCounts(views, items, modules, NO_ACTIONS, ME)
+    const counts = viewCounts(views, items, modules, { ...NO_TODAY, mine: new Set(['a']) })
     expect(counts.get('all')).toBe(3)
     expect(counts.get('p1')).toBe(2)
     expect(counts.get('coral')).toBe(1)

@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { formatStamp, formatStampShort } from '../../shared/lib/dateUtils'
 import { addComment } from '../lib/api'
 import { moduleTone } from '../lib/layout'
+import type { BoardToday } from '../lib/mine'
 import { moduleItems } from '../lib/panel'
 import { itemStatusLabel, itemTone } from '../lib/status'
 import type { BoardData, Item, Module } from '../lib/types'
@@ -12,15 +13,16 @@ type Props = {
   data: BoardData
   module: Module
   viewerId: string
+  day: BoardToday
   // Opens an item of this module in the panel.
   onSelectItem: (itemId: string) => void
 }
 
 // The panel of one module: its status line, open items, items done and items
 // dropped in the last 90 days under their own headings, and its comments.
-export function ModulePanel({ data, module, viewerId, onSelectItem }: Props) {
+export function ModulePanel({ data, module, viewerId, day, onSelectItem }: Props) {
   const { t } = useTranslation()
-  const tone = moduleTone(module, data.items, viewerId, data.participants)
+  const tone = moduleTone(module, data.items, viewerId, data.participants, day)
   const { open, done, dropped } = useMemo(() => moduleItems(data.items, module.id), [data.items, module.id])
   const comments = data.comments.filter((c) => c.module_id === module.id)
 
@@ -28,13 +30,13 @@ export function ModulePanel({ data, module, viewerId, onSelectItem }: Props) {
     <li key={item.id}>
       <button
         type="button"
-        className={`hg-mod-item hg-tone-${itemTone(item, viewerId, data.participants)}`}
+        className={`hg-mod-item hg-tone-${itemTone(item, viewerId, data.participants, day)}`}
         onClick={() => onSelectItem(item.id)}
       >
         <i aria-hidden="true" />
         <span className="hg-mod-item-title">{item.title}</span>
         <span className="hg-mod-item-st">
-          {itemStatusLabel(item, viewerId, data.participants)}
+          {itemStatusLabel(item, viewerId, data.participants, day)}
           {item.closed_at && `, ${formatStampShort(item.closed_at)}`}
         </span>
       </button>

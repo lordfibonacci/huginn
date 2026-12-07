@@ -1,4 +1,5 @@
 import { isActive, matches, type Filter } from './filters'
+import type { BoardToday } from './mine'
 import { freshChips, readAtOf, type UnreadKind, type UnreadSummary } from './reads'
 import { isRecent, type RecentHours } from './recent'
 import {
@@ -12,7 +13,8 @@ import {
   type Tone,
   type WireMode,
 } from './status'
-import type { Action, Comment, Item, Module, Participant, Read } from './types'
+import type { Snooze } from './snooze'
+import type { Comment, Item, Module, Participant, Read } from './types'
 
 // One card as the board and the list draw it. BoardPage computes these once,
 // so the two always agree on tone, label, visibility and the unread mark.
@@ -39,12 +41,15 @@ export type CardModel = {
   changedAt: number
   // True when changedAt is inside the viewer's window.
   recent: boolean
+  // The snooze of an open item that is snoozed today, else null.
+  snoozed: Snooze | null
 }
 
 export type CardContext = {
   viewerId: string
   participants: Participant[]
-  actions: Action[]
+  // The viewer's standing for the day (boardToday in lib/mine.ts).
+  day: BoardToday
   modules: Module[]
   unread: Map<string, UnreadSummary>
   filter: Filter
@@ -125,13 +130,13 @@ export function freshLine(summary: UnreadSummary, comment: { short: string; line
 // match it; the tone filter reads the bucket tone, as the counter pills do,
 // so a closed card (no bucket) matches no tone but still matches the rest.
 export function cardModels(items: Item[], ctx: CardContext): CardModel[] {
-  const { viewerId, participants, actions, unread, filter } = ctx
+  const { viewerId, participants, unread, filter } = ctx
   const packageOfModule = new Map(ctx.modules.map((m) => [m.id, m.package_id]))
   const nameOfModule = new Map(ctx.modules.map((m) => [m.id, m.name]))
   const filterOn = isActive(filter)
   return items.map((item) => {
-    const tone = itemTone(item, viewerId, participants)
-    const bucket = countBucket(item, actions, viewerId)
+    const tone = itemTone(item, viewerId, participants, ctx.day)
+    const bucket = countBucket(item, ctx.day)
     const packageId = item.module_id ? (packageOfModule.get(item.module_id) ?? null) : null
     const fresh = unread.get(item.id) ?? null
     const text = ctx.search.get(item.id) ?? ''
@@ -147,7 +152,7 @@ export function cardModels(items: Item[], ctx: CardContext): CardModel[] {
       item,
       tone,
       bucket,
-      label: itemStatusLabel(item, viewerId, participants),
+      label: itemStatusLabel(item, viewerId, participants, ctx.day),
       mode: wireMode(item, tone),
       visible,
       closed: !isOpen(item),
@@ -159,6 +164,7 @@ export function cardModels(items: Item[], ctx: CardContext): CardModel[] {
       freshComment: freshComment(ctx.comments, participants, item.id, viewerId, readAtOf(ctx.reads, item.id, viewerId)),
       changedAt,
       recent,
+      snoozed: isOpen(item) ? (ctx.day.snoozed.get(item.id) ?? null) : null,
     }
   })
 }

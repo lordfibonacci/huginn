@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { boardOrder, moduleAccent, moduleOpenCount, moduleTone, packLayout, planProgress } from './layout'
+import { NO_TODAY } from './mine'
 import type { Item, Module, Package, Participant, Plan } from './types'
 
 const pkg = (id: string, position: number): Package => ({
@@ -46,23 +47,29 @@ describe('moduleOpenCount', () => {
 describe('moduleTone', () => {
   const m = (color: string) => ({ id: 'm', color })
   it('is stone with no items and no tone color', () => {
-    expect(moduleTone(m('stone'), [], 'u1', people)).toBe('stone')
-    expect(moduleTone(m('#fff'), [], 'u1', people)).toBe('stone')
+    expect(moduleTone(m('stone'), [], 'u1', people, NO_TODAY)).toBe('stone')
+    expect(moduleTone(m('#fff'), [], 'u1', people, NO_TODAY)).toBe('stone')
   })
   it('skips parked and closed items and uses the first remaining', () => {
     const items = [item('1', 'm', 'parked'), item('2', 'm', 'done'), item('3', 'm', 'building')]
-    expect(moduleTone(m('stone'), items, 'u1', people)).toBe('teal')
+    expect(moduleTone(m('stone'), items, 'u1', people, NO_TODAY)).toBe('teal')
+  })
+  it('moduleTone skips a snoozed first item', () => {
+    const items = [item('1', 'm', 'new'), item('2', 'm', 'building')]
+    const day = { ...NO_TODAY, snoozed: new Map([['1', { until: '2026-12-14', reason: null }]]) }
+    expect(moduleTone(m('stone'), items, 'u1', people, day)).toBe('teal')
+    expect(moduleTone(m('coral'), [item('1', 'm', 'new')], 'u1', people, day)).toBe('coral')
   })
   it('an open item wins over the module color', () => {
-    expect(moduleTone(m('lilac'), [item('1', 'm', 'new')], 'u1', people)).toBe('gold')
+    expect(moduleTone(m('lilac'), [item('1', 'm', 'new')], 'u1', people, NO_TODAY)).toBe('gold')
   })
   it('falls back to the module color (ruling R27) with no open item that is not parked', () => {
-    expect(moduleTone(m('teal'), [], 'u1', people)).toBe('teal')
-    expect(moduleTone(m('coral'), [item('1', 'm', 'parked')], 'u1', people)).toBe('coral')
-    expect(moduleTone(m('gold'), [item('1', 'm', 'done')], 'u1', people)).toBe('gold')
+    expect(moduleTone(m('teal'), [], 'u1', people, NO_TODAY)).toBe('teal')
+    expect(moduleTone(m('coral'), [item('1', 'm', 'parked')], 'u1', people, NO_TODAY)).toBe('coral')
+    expect(moduleTone(m('gold'), [item('1', 'm', 'done')], 'u1', people, NO_TODAY)).toBe('gold')
   })
   it('is stone when only parked items remain and the color is not a tone', () => {
-    expect(moduleTone(m('purple'), [item('1', 'm', 'parked')], 'u1', people)).toBe('stone')
+    expect(moduleTone(m('purple'), [item('1', 'm', 'parked')], 'u1', people, NO_TODAY)).toBe('stone')
   })
 })
 

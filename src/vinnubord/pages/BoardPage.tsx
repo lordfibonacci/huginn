@@ -17,10 +17,12 @@ import type { Rect } from '../lib/geometry'
 import { writeLastProject } from '../lib/lastProject'
 import { boardOrder } from '../lib/layout'
 import { listRows } from '../lib/list'
+import { boardToday, NO_TODAY } from '../lib/mine'
 import { summarizeUnread } from '../lib/reads'
 import { lastChangeByItem } from '../lib/recent'
 import { searchIndex } from '../lib/search'
-import { countsFor, isOnBoard, mineActionsByItem } from '../lib/status'
+import { dayOf } from '../lib/snooze'
+import { countsFor, isOnBoard } from '../lib/status'
 import type { Item, View } from '../lib/types'
 import { itemsInView, viewCounts } from '../lib/views'
 import { DEFAULT_ZONE_COLOR, DEFAULT_ZONE_TITLE } from '../lib/zones'
@@ -162,11 +164,13 @@ export function BoardPage() {
   // never between renders of the same data, so the lingering closed cards and
   // every count agree.
   const now = useMemo(() => Date.now(), [data])
+  // The viewer's standing for the day: what is theirs now and what is snoozed.
+  const day = useMemo(() => (loaded ? boardToday(data, viewerId, dayOf(now)) : NO_TODAY), [loaded, data, viewerId, now])
   // The items the active view draws. Counters, menus and the board all read
   // these; the panel still finds its item in data.items, hidden or not.
   const visibleItems = useMemo(
-    () => (loaded ? itemsInView(data.items, data.modules, data.actions, viewerId, activeView.view, now) : []),
-    [loaded, data, viewerId, activeView.view, now],
+    () => (loaded ? itemsInView(data.items, data.modules, day, activeView.view, now) : []),
+    [loaded, data, day, activeView.view, now],
   )
   const unread = loaded ? data.unread : null
   const unreadByItem = useMemo(() => summarizeUnread(unread ?? []), [unread])
@@ -174,8 +178,8 @@ export function BoardPage() {
   // Last movement per item: one clock for the pill, the list sorts and the list row date.
   const changed = useMemo(() => (loaded ? lastChangeByItem(data) : new Map<string, number>()), [loaded, data])
   const counts = useMemo(
-    () => (loaded ? countsFor(visibleItems, data.actions, viewerId, new Set(unreadByItem.keys())) : null),
-    [loaded, data, visibleItems, viewerId, unreadByItem],
+    () => (loaded ? countsFor(visibleItems, day, new Set(unreadByItem.keys())) : null),
+    [loaded, visibleItems, day, unreadByItem],
   )
   // One model per drawn card, computed once so the board and the list agree.
   const cards = useMemo(
@@ -184,7 +188,7 @@ export function BoardPage() {
         ? cardModels(boardOrder(visibleItems), {
             viewerId,
             participants: data.participants,
-            actions: data.actions,
+            day,
             modules: data.modules,
             unread: unreadByItem,
             filter: filterApi.filter,
@@ -196,14 +200,11 @@ export function BoardPage() {
             recentHours: recentWindow.hours,
           })
         : [],
-    [loaded, data, visibleItems, viewerId, unreadByItem, filterApi.filter, search, now, changed, recentWindow.hours],
+    [loaded, data, visibleItems, viewerId, day, unreadByItem, filterApi.filter, search, now, changed, recentWindow.hours],
   )
   // The number on the "nýlega breytt" pill: every drawn card moved inside the window, filtered or not.
   const recentCount = useMemo(() => cards.filter((c) => c.recent).length, [cards])
-  const mineByItem = useMemo(
-    () => (loaded ? mineActionsByItem(data.actions, viewerId) : new Map<string, number>()),
-    [loaded, data, viewerId],
-  )
+  const mineByItem = day.mineCount
   const list = useMemo(
     () => (loaded ? listRows(cards, data.packages, data.modules, listPrefs.sort) : { rows: [], count: 0 }),
     [loaded, cards, data, listPrefs.sort],
@@ -224,8 +225,8 @@ export function BoardPage() {
   )
   const allTags = useMemo(() => (loaded ? tagCounts(data.items, new Set()) : []), [loaded, data])
   const perView = useMemo(
-    () => (loaded ? viewCounts(data.views, data.items, data.modules, data.actions, viewerId, now) : new Map<string, number>()),
-    [loaded, data, viewerId, now],
+    () => (loaded ? viewCounts(data.views, data.items, data.modules, day, now) : new Map<string, number>()),
+    [loaded, data, day, now],
   )
 
   // A package deleted while it is in the filter would keep the board dim with
@@ -458,6 +459,7 @@ export function BoardPage() {
         cards={cards}
         view={activeView.view}
         viewerId={user.id}
+        day={day}
         filter={filterApi.filter}
         selectedId={selectedId}
         onSelect={select}
@@ -514,6 +516,7 @@ export function BoardPage() {
             data={data}
             item={selectedItem}
             viewerId={user.id}
+            day={day}
             readerFile={readerFile}
             onReader={setReaderFileId}
           />
@@ -523,6 +526,7 @@ export function BoardPage() {
             data={data}
             module={openModuleRow}
             viewerId={user.id}
+            day={day}
             onSelectItem={pick}
           />
         ) : openZoneRow ? (

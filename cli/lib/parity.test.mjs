@@ -61,7 +61,7 @@ describe('status parity with the web', () => {
     for (const status of STATUSES) {
       for (const waiting_on of WAITING_ON) {
         const item = { id: 'i', status, waiting_on }
-        expect(toneOf(item, participants), `${status} ${waiting_on}`).toBe(web.itemTone(item, '', participants))
+        expect(toneOf(item, participants), `${status} ${waiting_on}`).toBe(web.itemTone(item, '', participants, { today: '', mine: new Set(), mineCount: new Map(), snoozed: new Map() }))
       }
     }
   })

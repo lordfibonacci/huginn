@@ -58,7 +58,8 @@ import {
   type Selection,
 } from '../lib/selection'
 import { settled, stepSpring, type Spring } from '../lib/spring'
-import { isOnBoard, mineActionsByItem } from '../lib/status'
+import type { BoardToday } from '../lib/mine'
+import { isOnBoard } from '../lib/status'
 import type { BoardData, Item, Plan, View } from '../lib/types'
 import { packPositionsOf, positionOf, positionsOf } from '../lib/views'
 import { clampZoneSize, zoneMembers, zonePositionsOf, zoneRect } from '../lib/zones'
@@ -96,6 +97,8 @@ type Props = {
   cards: CardModel[]
   view: View | null
   viewerId: string
+  // The viewer's standing for the day (boardToday): action counts per card.
+  day: BoardToday
   filter: Filter
   selectedId: string | null
   onSelect: (id: string | null) => void
@@ -182,6 +185,7 @@ export function Board({
   cards,
   view: activeView,
   viewerId,
+  day,
   filter,
   selectedId,
   onSelect,
@@ -248,7 +252,6 @@ export function Board({
     for (const a of data.actions) if (a.done_at === null) map.set(a.item_id, (map.get(a.item_id) ?? 0) + 1)
     return map
   }, [data.actions])
-  const mineByItem = useMemo(() => mineActionsByItem(data.actions, viewerId), [data.actions, viewerId])
 
   const filterOn = isActive(filter)
 
@@ -1298,6 +1301,7 @@ export function Board({
               items={items}
               viewerId={viewerId}
               participants={data.participants}
+              day={day}
               hotModuleIds={hotModuleIds}
               dimModuleIds={dimModuleIds}
               onOpenModule={onOpenModule}
@@ -1315,14 +1319,14 @@ export function Board({
               label={c.label}
               plans={plansByItem.get(c.item.id) ?? NO_PLANS}
               actionsOpen={openActionsByItem.get(c.item.id) ?? 0}
-              actionsMine={mineByItem.get(c.item.id) ?? 0}
+              actionsMine={day.mineCount.get(c.item.id) ?? 0}
               fileCount={filesByItem.get(c.item.id) ?? 0}
               mover={c.mover}
               fresh={c.fresh}
               freshComment={c.freshComment}
               moduleName={c.moduleName}
               showStamp={c.showStamp}
-              parked={c.item.status === 'parked'}
+              parked={c.item.status === 'parked' || c.snoozed !== null}
               closed={c.closed}
               pulse={c.mode === 'pulse'}
               selected={c.item.id === selectedId}

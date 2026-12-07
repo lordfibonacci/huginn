@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { formatStamp } from '../../shared/lib/dateUtils'
 import { addComment, markRead } from '../lib/api'
 import { latestForeignCommentAt } from '../lib/chat'
+import type { BoardToday } from '../lib/mine'
 import { fileCountsByItem } from '../lib/panel'
 import { isActionFresh, isFresh, latestForeignAt, readAtOf } from '../lib/reads'
 import type { ReaderMode } from '../lib/reader'
@@ -22,6 +23,7 @@ type Props = {
   data: BoardData
   item: Item
   viewerId: string
+  day: BoardToday
   // The md or txt file open in the reader, looked up live by the parent, or null.
   readerFile: FileRow | null
   // Opens the reader on a file id, or closes it with null.
@@ -35,7 +37,7 @@ const TABS: Tab[] = ['status', 'chat', 'files', 'questions', 'history']
 // render; the tab, drafts and scroll position are local state, so the parent
 // keys this component by item id and a realtime refetch keeps them. All tab
 // bodies stay mounted, so switching tabs keeps them too.
-export function ItemPanel({ data, item, viewerId, readerFile, onReader }: Props) {
+export function ItemPanel({ data, item, viewerId, day, readerFile, onReader }: Props) {
   // The viewer's read mark as it was when the panel opened. First hook, so it
   // reads before the mark effect writes; the parent keys the panel by item id,
   // so it runs once per opened item and the fresh marks survive the panel's
@@ -90,8 +92,8 @@ export function ItemPanel({ data, item, viewerId, readerFile, onReader }: Props)
     onReader(file.id)
   }
 
-  const tone = itemTone(item, viewerId, data.participants)
-  const label = itemStatusLabel(item, viewerId, data.participants)
+  const tone = itemTone(item, viewerId, data.participants, day)
+  const label = itemStatusLabel(item, viewerId, data.participants, day)
   const module = data.modules.find((m) => m.id === item.module_id) ?? null
   const files = data.files.filter((f) => f.item_id === item.id)
   const plans = data.plans.filter((p) => p.item_id === item.id)

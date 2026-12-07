@@ -1,3 +1,4 @@
+import type { BoardToday } from './mine'
 import { isOpen, isTone, itemTone, type Tone } from './status'
 import type { Item, Module, Package, Participant, Plan, PlanStatus } from './types'
 
@@ -17,16 +18,19 @@ export function moduleOpenCount(moduleId: string, items: Item[]): number {
   return items.filter((i) => i.module_id === moduleId && isOpen(i)).length
 }
 
-// Tone of the first open item that is not parked. Without one, the color the
+// Tone of the first open item that is neither parked nor snoozed. Without one, the color the
 // module was given in settings (ruling R27), or stone when that is not a tone.
 export function moduleTone(
   module: Pick<Module, 'id' | 'color'>,
   items: Item[],
   viewerId: string,
   participants: Participant[],
+  day: BoardToday,
 ): Tone {
-  const first = items.find((i) => i.module_id === module.id && isOpen(i) && i.status !== 'parked')
-  if (first) return itemTone(first, viewerId, participants)
+  const first = items.find(
+    (i) => i.module_id === module.id && isOpen(i) && i.status !== 'parked' && !day.snoozed.has(i.id),
+  )
+  if (first) return itemTone(first, viewerId, participants, day)
   return isTone(module.color) ? module.color : 'stone'
 }
 

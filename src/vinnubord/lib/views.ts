@@ -4,8 +4,9 @@
 // draws it and a view with tones does not.
 
 import { matches, parseFilter, prunePackages, type Filter } from './filters'
+import type { BoardToday } from './mine'
 import { BUCKET_TONE, TONES, countBucket, isOnBoard } from './status'
-import type { Action, Item, Module, View, ViewFilterJson, ViewPackPosition, ViewPosition } from './types'
+import type { Item, Module, View, ViewFilterJson, ViewPackPosition, ViewPosition } from './types'
 
 type Point = { x: number; y: number }
 
@@ -42,8 +43,7 @@ export function normalizeViewFilter(
 export function itemsInView(
   items: Item[],
   modules: Module[],
-  actions: Action[],
-  viewerId: string,
+  day: BoardToday,
   view: View | null,
   now = Date.now(),
 ): Item[] {
@@ -54,7 +54,7 @@ export function itemsInView(
   for (const pkg of packageOf.values()) if (pkg) known.add(pkg)
   const filter = prunePackages(viewFilterOf(view), known)
   return onBoard.filter((item) => {
-    const bucket = countBucket(item, actions, viewerId)
+    const bucket = countBucket(item, day)
     const packageId = item.module_id ? (packageOf.get(item.module_id) ?? null) : null
     return matches(item, { tone: bucket ? BUCKET_TONE[bucket] : null, packageId, unread: false, recent: false, text: '' }, filter)
   })
@@ -98,11 +98,10 @@ export function viewCounts(
   views: View[],
   items: Item[],
   modules: Module[],
-  actions: Action[],
-  viewerId: string,
+  day: BoardToday,
   now = Date.now(),
 ): Map<string, number> {
   const counts = new Map<string, number>()
-  for (const v of views) counts.set(v.id, itemsInView(items, modules, actions, viewerId, v, now).length)
+  for (const v of views) counts.set(v.id, itemsInView(items, modules, day, v, now).length)
   return counts
 }
