@@ -28,13 +28,14 @@
 | Task | Files | Size |
 | --- | --- | --- |
 | 1. Thread rows and the write | `src/vinnubord/lib/chat.ts`, `chat.test.ts`, `src/vinnubord/lib/api.ts` | S |
+| 1b. A question survives a reopen | `src/vinnubord/lib/thread.ts`, `thread.test.ts`, `cli/lib/thread.mjs` | S |
 | 2. The thread in the reader | `src/vinnubord/components/panel/ActionThread.tsx` (new), `ActionReader.tsx`, `src/vinnubord/components/ItemPanel.tsx`, `MinePanel.tsx` (two props), `src/vinnubord/vinnubord.css`, `en.json`, `is.json` | L |
 | 3. The group "Spurt, bíður Claude" | `src/vinnubord/components/MinePanel.tsx`, `en.json`, `is.json` | S |
 | 4. The walk and docs | `CLAUDE.md`, `docs/progress/28-spjall-f1.md` (new) | S |
 
 Task 2 is L by file count and cannot be split: the reader's two new required props break both of its callers in the same commit, and the styles and strings are used only by the new component, so a reviewer cannot judge any of them alone.
 
-Not a small task (a shared component on two routes of the panel). Full profile: a review after each task, a Fable review of the whole branch, a review of every fix round. Task 1 on Sonnet, Tasks 2 and 3 on Opus, Task 4 on Opus (it walks the preview). Reviews of Tasks 1 to 3 on Opus.
+Not a small task (a shared component on two routes of the panel). Full profile: a review after each task, a Fable review of the whole branch, a review of every fix round. Tasks 1 and 1b on Sonnet, Tasks 2 and 3 on Opus, Task 4 on Opus (it walks the preview). Reviews of Tasks 1 to 3 on Opus.
 
 ## Review Focus
 
@@ -100,6 +101,48 @@ Verification set: the two commands of Step 5. Nothing else.
 
 ---
 
+### Task 1b: A question survives a reopen
+
+Added 2026-12-07 after plan E1 was built: Heimir answered no to the action "Má ósvöruð spurning falla niður þegar handtak er opnað aftur?". Plan E1 built the rule that an action closed and opened again starts clean, which drops a question Claude had not answered. It must not: a question is never lost. The old reply mark still must not light again after a reopen. Spec section 6, "Opnað aftur", and decision 12.14.
+
+**Files:**
+- Modify: `src/vinnubord/lib/thread.ts`, `src/vinnubord/lib/thread.test.ts`, `cli/lib/thread.mjs`
+
+**Interfaces:**
+- Produces: `pendingAsks` and `askOf` look at the whole thread, whatever `reopened_at` is. `replyOf` keeps the cutoff for the mark. No signature changes.
+
+- [ ] **Step 1: Change the test first.** In `thread.test.ts`, the test "messages before reopened_at do not count" is replaced by:
+
+```ts
+  it('a reopen keeps an unanswered question and does not light an old reply again', () => {
+    const q = msg(H, { asks: true, created_at: '2026-12-07T08:00:00+00:00' })
+    const r = msg(C, { created_at: '2026-12-07T08:30:00+00:00' })
+    const reopened = { done_at: null, reopened_at: '2026-12-07T09:00:00+00:00' }
+    // asked before the close, never answered: it is Claude's again
+    expect(ids(askOf(reopened, [q], C))).toEqual([q.id])
+    // asked and answered before the close: nothing pending, and no mark
+    expect(askOf(reopened, [q, r], C)).toEqual([])
+    expect(replyOf(reopened, [q, r], C)).toBeNull()
+    // asked again after the reopen, then answered: the mark is back
+    const q2 = msg(H, { asks: true, created_at: '2026-12-07T09:30:00+00:00' })
+    expect(ids(askOf(reopened, [q, r, q2], C))).toEqual([q2.id])
+    const r2 = msg(C, { reply_to: q2.id, created_at: '2026-12-07T09:40:00+00:00' })
+    expect(replyOf(reopened, [q, r, q2, r2], C)?.id).toBe(r2.id)
+  })
+```
+
+- [ ] **Step 2: Run to see it fail.** `npx vitest run src/vinnubord/lib/thread.test.ts`. Expected: the first assertion fails.
+
+- [ ] **Step 3: `thread.ts` and `cli/lib/thread.mjs`, the same change in both.** In `pendingAsks` the loop runs over `thread`, not over `valid(action, thread)`; the `action` parameter stays in the signature (callers pass it) and is no longer read there. Its comment gains: `It looks at the whole thread: a question is never dropped by closing the action and opening it again (Heimir, 2026-12-07).` `replyOf` is not changed: it still reads `valid(action, thread)` for the mark and then asks `pendingAsks`. The comment above `valid` becomes: `The messages the reply mark looks at: the whole thread, or what was written after the action was last opened again, so an old answer does not light the mark a second time.`
+
+- [ ] **Step 4: Run.** `npx vitest run` (the parity test of the thread rules runs both copies on a reopened action, so it proves they still agree; if a test of `mine` pinned the old rule, change it to the new one and name it in the report) and `npx tsc -b`.
+
+- [ ] **Step 5: Commit.** `git commit -am "fix(vinnubord): an unanswered question survives closing and reopening the action"`
+
+Verification set: the two commands of Step 4. Nothing else.
+
+---
+
 ### Task 2: The thread in the reader
 
 **Files:**
@@ -156,6 +199,7 @@ What it renders, top to bottom, inside `<section className="hg-ar-thread">`:
   - Nothing at all (return `null`) when the action is closed (`action.done_at !== null`) and the thread is empty.
   - `<div className="hg-ar-label">` with `vinnubord.panel.act.threadHead`.
   - When the thread is not empty, `<div className="hg-chat">` with the rows of `threadRows(thread, participants, viewerId)`, in the markup `ChatTab` uses: a `day` row is `<div className="hg-chat-day">{formatDay(row.at)}</div>`; a message is `<div className={\`hg-msg hg-msg-${row.who}\`}>` with `<div className="hg-msg-body">` (the body through `linkParts`, links with `target="_blank" rel="noopener noreferrer"`) and `<div className="hg-msg-who">` holding the name (`vinnubord.chat.you` for the viewer), `, ` and `formatTime(row.at)` when there is a stamp, and, when `row.asks`, `<span className="hg-kind hg-kind-text">` with `vinnubord.panel.act.threadQuestion`.
+  - The button `threadAsk` is rendered only when the project has a service user (`serviceIdOf(participants) !== null`): without one nobody could answer, and the action would leave its owner's list for good. The note button stays.
   - When the action is open, `<div className="hg-ar-compose">`: the error of the last send (`<p className="hg-pn-error" role="alert">`), a `textarea` (`rows={2}`, `maxLength={THREAD_MAX}`, placeholder and `aria-label` `threadPlaceholder`), and `<div className="hg-ar-btns">` with two buttons: `hg-btn hg-btn-primary`, label `threadAsk`, sends with `asks: true`; `hg-btn`, label `threadNote`, sends with `asks: false`.
   - When the action is open and `waiting`, `<p className="hg-ar-asked">` with `threadAsked`, under the buttons.
 
@@ -238,7 +282,7 @@ values ('<project id>', '<id of the first action>', 'Á ég að senda úr hallo@
   - Spjall F1 (2026-12): the thread of an action in the reader, no migration. `ActionThread` shows the action's messages as chat bubbles under the text, with one field and two buttons: "Spyrja Claude" writes a question (`asks`), "Vista athugasemd" a note. While a question waits the bar reads "Spurt, bíður Claude" and the action sits in the folded group "Spurt, bíður Claude" of "Hjá þér núna" instead of the list. A closed action shows its thread without a field. See `docs/progress/28-spjall-f1.md`.
   ```
 
-  Add `docs/progress/28-spjall-f1.md` to the sentence that starts "Open items are listed in". In "Folder structure", add `ActionThread` beside `ActionReader` in the `components/panel/` comment.
+  Add `docs/progress/28-spjall-f1.md` to the sentence that starts "Open items are listed in". In "Key Patterns", in the bullet "Who owes an answer in an action is computed from its thread", replace the sentence about `reopened_at` with: `After a reopen (reopened_at) an old answer does not light the "Claude svaraði" mark again, but an unanswered question stays with Claude: pendingAsks reads the whole thread.` In "Folder structure", add `ActionThread` beside `ActionReader` in the `components/panel/` comment.
 
 - [ ] **Step 4: `docs/progress/28-spjall-f1.md`**, in the shape of `docs/progress/24-nuna-b.md`: what was built, reviews (filled in by the controller), what Heimir checks (the list in "Huginn writes" below), open items.
 

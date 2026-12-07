@@ -90,11 +90,11 @@ Nýtt `lib/thread.ts` á vefnum og `cli/lib/thread.mjs`, jafnræðispróf á mil
 - **Þráður handtaks:** skilaboð með `action_id` handtaksins, í röð eftir `created_at` og svo `id`.
 - **Spurning:** skilaboð í þræði með `asks` true frá þátttakanda sem er ekki þjónustunotandinn. `asks` á skilaboðum þjónustunotandans hefur enga merkingu.
 - **Svar Claude:** hver skilaboð þjónustunotandans í þræðinum.
-- **Gild skilaboð:** þegar `reopened_at` handtaksins er sett telja aðeins skilaboð sem eru skrifuð eftir þann tíma í reglunum hér fyrir neðan. Allur þráðurinn sést áfram. Handtak sem er lokað og opnað aftur byrjar því hreint: gömul spurning fer ekki aftur til Claude og gamalt svar kveikir ekki merki.
+- **Opnað aftur:** þegar `reopened_at` handtaksins er sett kveikja svör Claude frá því fyrir þann tíma ekki merkið "Claude svaraði" (`replyOf` lítur aðeins á skilaboð eftir þann tíma). Spurningar eru undanþegnar: ósvöruð spurning fellur aldrei niður, hún telst áfram hjá Claude eftir að handtakið er opnað aftur (`pendingAsks` lítur á allan þráðinn). Heimir ákvað þetta 7. desember 2026, eftir byggingu plans E1, sem hafði látið spurninguna falla niður. Allur þráðurinn sést áfram.
 - **Spurningu er svarað** þegar seinna í þræðinum er svar Claude sem annaðhvort ber `reply_to` á þá spurningu eða á yngri spurningu, eða ber ekkert `reply_to`. Svar sem bendir á eldri spurningu svarar ekki þeirri yngri. Spurning sem Heimir bætir við á meðan lota er að skrifa svar við þeirri fyrri stendur því ósvöruð þótt svarið lendi á eftir henni.
-- **Ósvaraðar spurningar** (`pendingAsks`): gildar spurningar í þræðinum sem er ekki svarað, elsta fyrst. Fallið lítur ekki á hvort handtakið er opið.
+- **Ósvaraðar spurningar** (`pendingAsks`): spurningar í þræðinum sem er ekki svarað, elsta fyrst. Fallið lítur ekki á hvort handtakið er opið.
 - **Handtak bíður Claude** (`askOf`): handtakið er opið (`done_at` er null) og `pendingAsks` er ekki tómt. Athugasemd (skilaboð með `asks` false) breytir engu, hvorki fyrir né eftir spurningu.
-- **Claude hefur svarað** (`replyOf`): handtakið er opið, bíður ekki Claude, meðal gildra skilaboða er spurning, og síðustu gildu skilaboðin sem eru annaðhvort spurning eða svar Claude eru svar Claude. Fallið skilar því svari. Merkið stendur þar til eigandinn spyr aftur eða lokar handtakinu.
+- **Claude hefur svarað** (`replyOf`): handtakið er opið, bíður ekki Claude, meðal skilaboða eftir `reopened_at` er spurning, og síðustu skilaboðin eftir þann tíma sem eru annaðhvort spurning eða svar Claude eru svar Claude. Fallið skilar því svari. Merkið stendur þar til eigandinn spyr aftur eða lokar handtakinu.
 - **Hjá þér núna** (`mineNow`), manneskja: opið handtak í eigu hennar sem bíður Claude er ekki lína. Það telst samt hennar, svo spjaldið fær ekki línu af gerðinni Spjald í staðinn.
 - **Hjá þér núna**, þjónustunotandinn: ein lína af nýju gerðinni `ask` fyrir hvert handtak sem bíður Claude, á hverju spjaldi sem er hvorki lokið né fellt niður. Frestun handtaks, frestun spjalds og Í bið fela hana ekki. Stofndagur línunnar er dagur elstu ósvöruðu spurningarinnar. Ef þjónustunotandinn á handtakið sjálfur kemur `ask` línan í stað handtakslínunnar.
 - **Röð:** handtak manneskju þar sem Claude hefur svarað raðast efst í Hjá þér núna, nýjasta svarið fyrst. Annað raðast eftir stofndegi eins og áður.
@@ -219,7 +219,7 @@ Röðin er E1, E2, G, F1, F2. E1 og E2 breyta engu sem Heimir sér. G fer út á
 11. Lota keyrir `pull --unanswered` líka í lotulokum fyrir spjöldin sem hún snerti.
 12. Í fastaust virkar þráðurinn og talningin, en verklag lota þar er ekki uppfært. Spurning þar bíður þar til lota í fastaust les `item.md` spjaldsins. Ef Heimir vill sama verklag þar er það ein lína í reglum þess repos, utan þessarar umferðar.
 13. Hámarkslengd skilaboða í handtaki er 4000 stafir.
-14. Handtak sem er lokað og opnað aftur byrjar hreint. Gömul spurning fer ekki aftur til Claude og gamalt svar kveikir ekki merkið "Claude svaraði". Þráðurinn sést allur áfram.
+14. Þegar handtak er lokað og opnað aftur kveikir gamalt svar ekki merkið "Claude svaraði". Ósvöruð spurning fellur hins vegar ekki niður: Heimir svaraði nei við því 7. desember 2026, svo hún fer aftur til Claude. Þráðurinn sést allur áfram.
 15. Svar Claude nefnir spurninguna sem það svarar. Ef Heimir bætir við spurningu á meðan lota skrifar svar við þeirri fyrri stendur sú nýja ósvöruð og handtakið er áfram hjá Claude.
 16. Lokað handtak með ósvaraða spurningu sýnir hana í "Svarað síðan síðast". Claude les hana en svarar ekki í þræði lokaðs handtaks.
 17. Frestað handtak sem spurt er í sést í hópnum "Spurt, bíður Claude", ekki í "Frestað". Svar Claude vekur það ekki, það kemur aftur á sínum degi.
