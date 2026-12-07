@@ -41,7 +41,7 @@ The first line is `comment reply` without `--to` on an action with no question; 
 - Task 2 (Sonnet build, Opus review): clean.
 - Task 3 (Sonnet build, Opus review): clean.
 - Task 4 (Sonnet build, Opus review): clean.
-- Final whole-branch review (Fable): ready to merge, nothing above Minor. One fix wave for the cheap Minor findings (`pull --for C` listed an action Claude owns twice, `--unanswered=` printed the whole board, a control character test for the mirror thread, stale comments, README and CLAUDE.md lines). Fix wave re-review (Fable): 
+- Final whole-branch review (Fable): ready to merge, nothing above Minor. One fix wave for the cheap Minor findings (`pull --for C` listed an action Claude owns twice, `--unanswered=` printed the whole board, a control character test for the mirror thread, stale comments, README and CLAUDE.md lines). Fix wave re-review (Fable): clean (one Minor left: a README sentence about the "ósvöruð spurning í þræði" mark sits later in its paragraph than planned).
 - Task 5 (docs) was read by the final review.
 
 ## What Heimir checks
