@@ -12,6 +12,9 @@ import {
   oneLine,
   participantByShort,
   statusMarkdown,
+  unanswered,
+  unansweredJson,
+  unansweredText,
   whoamiText,
 } from './lib/format.mjs'
 import { mineNow } from './lib/mine.mjs'
@@ -30,6 +33,7 @@ Skipanir:
   pull --all            Allt borðið, líka frestað og í bið, með fullum texta handtaka
   pull --for <short>    Listinn "Hjá þér núna" hjá þátttakanda, með fullum texta
   pull --brief          Ein lína: hve margt bíður hvers þátttakanda í dag
+  pull --unanswered     Aðeins það sem bíður svars Claude: spurningar í handtökum og ósvarað spjall
   sync [--out docs/huginn] [--dry-run]
                         Speglar opin verk og skrár þeirra í docs/huginn og skrifar STATUS.md
 
@@ -97,6 +101,7 @@ async function pull(argv, flags) {
     if (flags.brief !== undefined || flags.since !== undefined) throw new Error('--for fer ekki með --brief eða --since.')
     if (typeof flags.for !== 'string' || !flags.for.trim()) throw new Error('--for þarf skammstöfun þátttakanda, t.d. --for H.')
   }
+  if (flags.unanswered !== undefined && (flags.brief !== undefined || flags.since !== undefined || flags.for !== undefined || flags.all !== undefined)) throw new Error('--unanswered fer ekki með --brief, --since, --for eða --all.')
   const client = await getClient()
   const project = await getProject(client, slug)
   let data = await loadBoard(client, project.id)
@@ -109,6 +114,11 @@ async function pull(argv, flags) {
   if (flags.for !== undefined) {
     const who = participantByShort(data.participants, flags.for)
     out(flags.json ? mineNow(data, who.user_id, today) : mineText(data, data.participants, who.user_id, today), flags)
+    return
+  }
+  if (flags.unanswered) {
+    const u = unanswered(data)
+    out(flags.json ? unansweredJson(u) : unansweredText(u, data.participants), flags)
     return
   }
   if (flags.since) data = filterSince(data, flags.since)

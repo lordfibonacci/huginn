@@ -2,6 +2,7 @@ import { KIND_LABEL, actionParts, answerText } from './actions.mjs'
 import { STATUS_NAMES, isOpen, toneOf } from './status.mjs'
 import { boardToday, mineNow } from './mine.mjs'
 import { isSnoozed } from './snooze.mjs'
+import { askOf, serviceIdOf, threadsByAction } from './thread.mjs'
 
 // Readable output of the CLI. Everything here is deterministic: the same data and the same day give the same string byte for byte (ISO dates, stable sorts, the day is a parameter).
 
@@ -229,6 +230,87 @@ function waitingOrder(userIds, participants) {
   )
 }
 
+// What waits for an answer from the service user: pending questions in the
+// threads of open actions on open cards, and card chat (no action_id) whose
+// newest message is not the service user's. A pure function of data.
+export function unanswered(data) {
+  const items = data.items ?? []
+  const open = new Map(items.filter(isOpen).map((i) => [i.id, i]))
+  const comments = data.comments ?? []
+  const serviceId = serviceIdOf(data.participants ?? [])
+  const threads = threadsByAction(comments)
+  const asks = []
+  for (const action of data.actions ?? []) {
+    const item = open.get(action.item_id)
+    if (!item) continue
+    const pending = askOf(action, threads.get(action.id) ?? [], serviceId)
+    if (pending.length) asks.push({ item, action, asks: pending })
+  }
+  asks.sort((a, b) => stampValue(a.asks[0].created_at) - stampValue(b.asks[0].created_at) || byId(a.action, b.action))
+  const newest = new Map()
+  for (const c of comments) {
+    if (c.action_id || !open.has(c.item_id)) continue
+    const best = newest.get(c.item_id)
+    if (!best || stampValue(c.created_at) > stampValue(best.created_at) || (stampValue(c.created_at) === stampValue(best.created_at) && c.id > best.id)) {
+      newest.set(c.item_id, c)
+    }
+  }
+  const chat = [...newest.entries()]
+    .filter(([, comment]) => serviceId === null || comment.user_id !== serviceId)
+    .map(([itemId, comment]) => ({ item: open.get(itemId), comment }))
+    .sort((a, b) => stampValue(a.comment.created_at) - stampValue(b.comment.created_at) || byId(a.item, b.item))
+  return { asks, chat }
+}
+
+const messageJson = (c) => ({ id: c.id, user_id: c.user_id, created_at: c.created_at, body: c.body })
+
+export function unansweredJson(u) {
+  return {
+    asks: u.asks.map(({ item, action, asks }) => ({
+      item_id: item.id,
+      item_title: item.title,
+      action_id: action.id,
+      action_title: partsOf(action).title,
+      questions: asks.map(messageJson),
+    })),
+    chat: u.chat.map(({ item, comment }) => ({ item_id: item.id, item_title: item.title, comment: messageJson(comment) })),
+  }
+}
+
+// A body in full: its own lines, each made safe and indented, empty lines dropped.
+function bodyLines(text) {
+  return String(text ?? '')
+    .split(/\r\n?|\n/)
+    .map((l) => oneLine(l))
+    .filter(Boolean)
+    .map((l) => `    ${l}`)
+}
+
+export function unansweredText(u, participants) {
+  if (!u.asks.length && !u.chat.length) return 'Ósvarað: ekkert.'
+  const message = (word, c) => [
+    `  ${word} #${shortId(c.id)}, ${shortOf(c.user_id, participants)}, ${oneLine(iso(c.created_at))}:`,
+    ...bodyLines(c.body),
+  ]
+  const out = [`# Ósvarað (${u.asks.length + u.chat.length})`, '']
+  if (u.asks.length) {
+    out.push(`## Spurt í handtökum (${u.asks.length})`, '')
+    for (const { item, action, asks } of u.asks) {
+      out.push(`- Spjald: ${oneLine(item.title)} #${shortId(item.id)}`)
+      out.push(`  Handtak: ${oneLine(partsOf(action).title)} #${shortId(action.id)}`)
+      for (const q of asks) out.push(...message('Spurning', q))
+      out.push('')
+    }
+  }
+  if (u.chat.length) {
+    out.push(`## Ósvarað spjall á spjöldum (${u.chat.length})`, '')
+    for (const { item, comment } of u.chat) {
+      out.push(`- Spjald: ${oneLine(item.title)} #${shortId(item.id)}`, ...message('Skilaboð', comment), '')
+    }
+  }
+  return out.join('\n')
+}
+
 // pull --brief (ruling R26): for each participant the number of lines in
 // mineNow on the given day (active actions, open questions and waiting cards
 // with nothing of theirs on them), in the order statusMarkdown lists the
@@ -237,6 +319,7 @@ function waitingOrder(userIds, participants) {
 export function briefCounts(data, participants, today) {
   const board = boardOf(data)
   const answers = unhandledAnswers(data).length
+  const u = unanswered(data)
   const ids = waitingOrder(participants.map((p) => p.user_id), participants)
   return ids.map((userId) => {
     const p = participants.find((x) => x.user_id === userId)
@@ -245,19 +328,27 @@ export function briefCounts(data, participants, today) {
       display_name: p.display_name,
       count: mineNow(board, userId, today).length,
     }
-    if (p.is_service) entry.answers = answers
+    if (p.is_service) {
+      entry.answers = answers
+      entry.asks = u.asks.length
+      entry.chat = u.chat.length
+    }
     return entry
   })
 }
 
 // The one line the session start hook prints, e.g.
-// "Huginn: 2 bíða Claude (óunnin svör: 1), 1 bíða Árna, 0 bíða Heimis".
-// The bracket only when there are unhandled answers.
+// "Huginn: 5 bíða Claude (óunnin svör: 1, spurt: 2, ósvarað spjall: 1), 9 bíða Heimis".
+// The bracket holds only the parts above zero, in that order.
 export function briefLine(counts) {
   if (!counts.length) return 'Huginn: enginn þátttakandi.'
-  const parts = counts.map(({ short, display_name, count, answers }) => {
+  const parts = counts.map(({ short, display_name, count, answers, asks, chat }) => {
     const part = GENITIVE[short] ? `${count} bíða ${GENITIVE[short]}` : `${count} bíða: ${oneLine(display_name)}`
-    return answers > 0 ? `${part} (óunnin svör: ${answers})` : part
+    const extra = []
+    if (answers > 0) extra.push(`óunnin svör: ${answers}`)
+    if (asks > 0) extra.push(`spurt: ${asks}`)
+    if (chat > 0) extra.push(`ósvarað spjall: ${chat}`)
+    return extra.length ? `${part} (${extra.join(', ')})` : part
   })
   return `Huginn: ${parts.join(', ')}`
 }

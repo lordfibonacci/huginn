@@ -9,6 +9,9 @@ import {
   oneLine,
   participantByShort,
   statusMarkdown,
+  unanswered,
+  unansweredJson,
+  unansweredText,
   unhandledAnswers,
   whoamiText,
 } from './format.mjs'
@@ -514,7 +517,7 @@ describe('briefCounts and briefLine', () => {
     const closedWaiting = item('i13', 'done', { waiting_on: 'u-a', closed_at: '2026-10-30T10:00:00+00:00' })
     const d = board([...items, closedWaiting], { actions: [...actions, ...extra], questions })
     expect(briefCounts(d, participants, '2026-12-07')).toEqual([
-      { short: 'C', display_name: 'Claude', count: 3, answers: 1 },
+      { short: 'C', display_name: 'Claude', count: 3, answers: 1, asks: 0, chat: 0 },
       { short: 'Á', display_name: 'Árni', count: 2 },
       { short: 'H', display_name: 'Heimir', count: 2 },
       { short: 'X', display_name: 'Xena', count: 1 },
@@ -534,7 +537,7 @@ describe('briefCounts and briefLine', () => {
 
   it('briefLine is one deterministic line with genitive names and a fallback', () => {
     const counts = [
-      { short: 'C', display_name: 'Claude', count: 3, answers: 0 },
+      { short: 'C', display_name: 'Claude', count: 3, answers: 0, asks: 0, chat: 0 },
       { short: 'Á', display_name: 'Árni', count: 1 },
       { short: 'H', display_name: 'Heimir', count: 0 },
       { short: 'X', display_name: 'Xena' + String.fromCharCode(10) + 'Ný lína' + String.fromCharCode(27), count: 2 },
@@ -545,7 +548,7 @@ describe('briefCounts and briefLine', () => {
 
   it('briefLine shows unhandled answers in a bracket after the service user', () => {
     const counts = [
-      { short: 'C', display_name: 'Claude', count: 4, answers: 2 },
+      { short: 'C', display_name: 'Claude', count: 4, answers: 2, asks: 0, chat: 0 },
       { short: 'Á', display_name: 'Árni', count: 1 },
       { short: 'H', display_name: 'Heimir', count: 0 },
     ]
@@ -554,5 +557,162 @@ describe('briefCounts and briefLine', () => {
 
   it('briefLine on a project without participants', () => {
     expect(briefLine([])).toBe('Huginn: enginn þátttakandi.')
+  })
+})
+
+function comment(id, by, minute, extra = {}) {
+  return {
+    id, project_id: 'pr', item_id: 'i02', module_id: null, body: `Texti ${id}`, user_id: by,
+    created_at: `2026-12-07T10:${minute}:00+00:00`, action_id: null, asks: false, reply_to: null, ...extra,
+  }
+}
+
+describe('unanswered', () => {
+  const cards = [item('i02', 'waiting', { waiting_on: 'u-h' }), item('i03', 'parked'), item('i04', 'done')]
+  const acts = [
+    action('a1', { title: 'Senda prófpóst' }),
+    action('a2', { title: 'Lokað', done_at: '2026-12-07T11:00:00+00:00', done_by: 'u-h', handled_at: '2026-12-07T11:00:00+00:00' }),
+    action('a3', { item_id: 'i04', title: 'Á loknu spjaldi' }),
+  ]
+  const none = board(cards, { actions: acts })
+
+  it('nothing waiting is one line', () => {
+    expect(unansweredText(unanswered(none), participants)).toBe('Ósvarað: ekkert.')
+    expect(unansweredJson(unanswered(none))).toEqual({ asks: [], chat: [] })
+  })
+
+  it('lists a pending question with its ids, and skips closed actions and closed cards', () => {
+    const data = board(cards, {
+      actions: acts,
+      comments: [
+        comment('c1', 'u-h', '01', { action_id: 'a1', asks: true, body: 'Úr hallo@ eða mínu eigin?' }),
+        comment('c2', 'u-h', '02', { action_id: 'a2', asks: true }),
+        comment('c3', 'u-h', '03', { action_id: 'a3', item_id: 'i04', asks: true }),
+      ],
+    })
+    expect(unansweredText(unanswered(data), participants)).toBe(
+      [
+        '# Ósvarað (1)',
+        '',
+        '## Spurt í handtökum (1)',
+        '',
+        '- Spjald: Verk i02 #i02',
+        '  Handtak: Senda prófpóst #a1',
+        '  Spurning #c1, H, 2026-12-07T10:01:00.000Z:',
+        '    Úr hallo@ eða mínu eigin?',
+        '',
+      ].join('\n'),
+    )
+    expect(unansweredJson(unanswered(data))).toEqual({
+      asks: [
+        {
+          item_id: 'i02', item_title: 'Verk i02', action_id: 'a1', action_title: 'Senda prófpóst',
+          questions: [{ id: 'c1', user_id: 'u-h', created_at: '2026-12-07T10:01:00+00:00', body: 'Úr hallo@ eða mínu eigin?' }],
+        },
+      ],
+      chat: [],
+    })
+  })
+
+  it('an answered question is gone, a question after the answer is back', () => {
+    const asked = comment('c1', 'u-h', '01', { action_id: 'a1', asks: true })
+    const reply = comment('c2', 'u-c', '02', { action_id: 'a1', reply_to: 'c1' })
+    const again = comment('c3', 'u-h', '03', { action_id: 'a1', asks: true })
+    expect(unanswered(board(cards, { actions: acts, comments: [asked, reply] })).asks).toEqual([])
+    expect(unanswered(board(cards, { actions: acts, comments: [asked, reply, again] })).asks[0].asks.map((c) => c.id)).toEqual(['c3'])
+  })
+
+  it('lists card chat whose newest message is from a person, on parked cards too', () => {
+    const data = board(cards, {
+      actions: acts,
+      comments: [
+        comment('c1', 'u-c', '01'),
+        comment('c2', 'u-a', '02', { body: 'Hvað með þetta?' }),
+        comment('c3', 'u-h', '03', { item_id: 'i03', body: 'Geymt' }),
+        comment('c4', 'u-h', '04', { item_id: 'i04' }),
+      ],
+    })
+    expect(unansweredText(unanswered(data), participants)).toBe(
+      [
+        '# Ósvarað (2)',
+        '',
+        '## Ósvarað spjall á spjöldum (2)',
+        '',
+        '- Spjald: Verk i02 #i02',
+        '  Skilaboð #c2, Á, 2026-12-07T10:02:00.000Z:',
+        '    Hvað með þetta?',
+        '',
+        '- Spjald: Verk i03 #i03',
+        '  Skilaboð #c3, H, 2026-12-07T10:03:00.000Z:',
+        '    Geymt',
+        '',
+      ].join('\n'),
+    )
+  })
+
+  it('card chat answered by the service user is not listed', () => {
+    const data = board(cards, { actions: acts, comments: [comment('c1', 'u-h', '01'), comment('c2', 'u-c', '02')] })
+    expect(unanswered(data).chat).toEqual([])
+  })
+
+  it('an action message is not unanswered card chat', () => {
+    const data = board(cards, {
+      actions: acts,
+      comments: [comment('c1', 'u-c', '01'), comment('c2', 'u-h', '02', { action_id: 'a1' })],
+    })
+    expect(unanswered(data)).toEqual({ asks: [], chat: [] })
+  })
+
+  it('a question body keeps its lines and loses control characters', () => {
+    const data = board(cards, {
+      actions: acts,
+      comments: [comment('c1', 'u-h', '01', { action_id: 'a1', asks: true, body: 'Lína eitt\r\n\r\n# ekki fyrirsögn\u001b[31m\nLína þrjú' })],
+    })
+    expect(unansweredText(unanswered(data), participants).split('\n').slice(6, 9)).toEqual([
+      '  Spurning #c1, H, 2026-12-07T10:01:00.000Z:',
+      '    Lína eitt',
+      '    # ekki fyrirsögn[31m',
+    ])
+  })
+
+  it('two pending questions in one action print in time order', () => {
+    const data = board(cards, {
+      actions: acts,
+      comments: [
+        comment('c2', 'u-h', '05', { action_id: 'a1', asks: true, body: 'Seinni' }),
+        comment('c1', 'u-h', '01', { action_id: 'a1', asks: true, body: 'Fyrri' }),
+      ],
+    })
+    const lines = unansweredText(unanswered(data), participants).split('\n')
+    expect(lines.filter((l) => l.startsWith('  Spurning'))).toEqual([
+      '  Spurning #c1, H, 2026-12-07T10:01:00.000Z:',
+      '  Spurning #c2, H, 2026-12-07T10:05:00.000Z:',
+    ])
+  })
+})
+
+describe('briefLine with questions and chat', () => {
+  it('prints only the parts that are above zero, in a fixed order', () => {
+    const base = [{ short: 'C', display_name: 'Claude', count: 5 }, { short: 'H', display_name: 'Heimir', count: 9 }]
+    const withC = (extra) => [{ ...base[0], ...extra }, base[1]]
+    expect(briefLine(withC({ answers: 0, asks: 0, chat: 0 }))).toBe('Huginn: 5 bíða Claude, 9 bíða Heimis')
+    expect(briefLine(withC({ answers: 1, asks: 2, chat: 1 }))).toBe(
+      'Huginn: 5 bíða Claude (óunnin svör: 1, spurt: 2, ósvarað spjall: 1), 9 bíða Heimis',
+    )
+    expect(briefLine(withC({ answers: 0, asks: 2, chat: 0 }))).toBe('Huginn: 5 bíða Claude (spurt: 2), 9 bíða Heimis')
+    expect(briefLine(withC({ answers: 0, asks: 0, chat: 3 }))).toBe('Huginn: 5 bíða Claude (ósvarað spjall: 3), 9 bíða Heimis')
+  })
+
+  it('briefCounts gives the service user asks and chat, and counts an ask line', () => {
+    const cards = [item('i02', 'waiting', { waiting_on: 'u-h' })]
+    const data = board(cards, {
+      actions: [action('a1')],
+      comments: [comment('c1', 'u-h', '01', { action_id: 'a1', asks: true }), comment('c2', 'u-a', '02')],
+    })
+    const counts = briefCounts(data, participants, TODAY)
+    const c = counts.find((x) => x.short === 'C')
+    expect([c.count, c.answers, c.asks, c.chat]).toEqual([1, 0, 1, 1])
+    expect(counts.find((x) => x.short === 'H').count).toBe(0)
+    expect(counts.find((x) => x.short === 'H').asks).toBeUndefined()
   })
 })
