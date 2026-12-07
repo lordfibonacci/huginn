@@ -281,6 +281,11 @@ function hasAnswer(a) {
   return !a.cancelled && (a.kind === 'yesno' || a.kind === 'text')
 }
 
+// The answer as one line: a text answer alone, a yesno answer as answerText.
+function answerOf(a) {
+  return a.kind === 'text' ? oneLine(a.answer_text) : answerText(a, oneLine)
+}
+
 // Closed by a person and not yet handled by a session (migration 0018 sets
 // handled_at when the service user closes an action or it is cancelled).
 function unhandled(a) {
@@ -295,7 +300,7 @@ function snoozeText(until, reason) {
 
 // "- #a2, lokið 2026-10-31 af Árni (Á), svar: Nei, af því, óunnið: Má þetta standa?"
 function closedLine(a, participants) {
-  const answer = hasAnswer(a) ? `, svar: ${answerText(a, oneLine)}` : ''
+  const answer = hasAnswer(a) ? `, svar: ${answerOf(a)}` : ''
   const mark = unhandled(a) ? ', óunnið' : ''
   const text = clip(partsOf(a).title, CLOSED_LINE_MAX)
   return `- #${shortId(a.id)}, ${actionState(a)} ${day(a.done_at)} af ${person(a.done_by, participants)}${answer}${mark}${text ? `: ${text}` : ''}`
@@ -336,7 +341,7 @@ function actionBlock(a, participants, withPayload) {
     lines.push(`- Fellt niður: ${iso(a.done_at)}, af ${person(a.done_by, participants)}${reason ? `, ástæða: ${reason}` : ''}`)
   } else if (a.done_at) {
     lines.push(`- Lokið: ${iso(a.done_at)}, af ${person(a.done_by, participants)}`)
-    if (hasAnswer(a)) lines.push(`- Svar: ${answerText(a, oneLine)}`)
+    if (hasAnswer(a)) lines.push(`- Svar: ${answerOf(a)}`)
   }
   lines.push('')
   if (multiLine(a.body)) lines.push(multiLine(a.body), '')

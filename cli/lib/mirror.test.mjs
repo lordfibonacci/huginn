@@ -721,7 +721,7 @@ describe('kinds, answers and snooze in the mirror', () => {
     ]
     expect(closedLine(data, 'a2')).toBe('- #a2, lokið 2026-10-31 af Árni (Á), svar: Nei, af því: Má þetta standa?')
     expect(closedLine(data, 'a3')).toBe('- #a3, lokið 2026-10-31 af Árni (Á), svar: Nei, af því, óunnið: Má þetta standa?')
-    expect(closedLine(data, 'a4')).toBe('- #a4, lokið 2026-10-31 af Heimir (H), svar: Svar: Blár: Hvaða litur?')
+    expect(closedLine(data, 'a4')).toBe('- #a4, lokið 2026-10-31 af Heimir (H), svar: Blár: Hvaða litur?')
     expect(closedLine(data, 'a5')).toBe('- #a5, lokið 2026-10-31 af Heimir (H), óunnið: Keyra SQL')
     expect(closedLine(data, 'a6')).toBe('- #a6, lokið 2026-10-31 af Claude (C): Keyra SQL')
     expect(closedLine(data, 'a7')).toBe('- #a7, fellt niður 2026-10-31 af Claude (C): Hætt við')
@@ -742,7 +742,7 @@ describe('kinds, answers and snooze in the mirror', () => {
     ]
     const saga = sagaOf(data)
     expect(saga).toContain('- Lokið: 2026-10-31T09:00:00.000Z, af Árni (Á)\n- Svar: Já\n')
-    expect(saga).toContain('- Lokið: 2026-10-31T09:00:00.000Z, af Heimir (H)\n- Svar: Svar: Blár\n')
+    expect(saga).toContain('- Lokið: 2026-10-31T09:00:00.000Z, af Heimir (H)\n- Svar: Blár\n')
     const check = saga.slice(saga.indexOf('### Handtak #a5'))
     expect(check).toContain('- Lokið: 2026-10-31T09:00:00.000Z, af Heimir (H)\n\n')
     expect(check).not.toContain('- Svar:')
