@@ -137,6 +137,7 @@ const KIND_NONE = {
   action: 'neitt handtak',
   plan: 'neitt plan',
   file: 'neina skrá',
+  comment: 'nein skilaboð í þræðinum',
 }
 
 function uuidOf(hex) {
@@ -161,6 +162,19 @@ export function pickOne(rows, input, kind) {
   if (hits.length === 0) throw new Error(`Auðkennið ${input} passar ekki við ${KIND_NONE[kind] ?? 'neitt'} í verkefninu.`)
   if (hits.length > 1) throw new Error(`Auðkennið ${input} passar við fleiri en eitt atriði, gefðu lengra auðkenni.`)
   return hits[0]
+}
+
+// The question a reply of the service user names (reply_to), or null for a
+// plain message. pending are the unanswered questions of the action, oldest
+// first, thread is every message of it. A session must say which question it
+// read, so a question that arrived meanwhile is not answered by accident.
+export function replyTarget(pending, thread, to) {
+  if (to !== undefined) return pickOne(thread, to, 'comment').id
+  if (pending.length > 0) {
+    const ids = pending.map((q) => `#${String(q.id).slice(0, 8)}`).join(', ')
+    throw new Error(`Handtakið bíður svars. Gefðu --to með auðkenni yngstu spurningarinnar sem þú last: ${ids}.`)
+  }
+  return null
 }
 
 // ---------- uploads: copies of src/vinnubord/lib/upload.ts (ruling R3) ----------

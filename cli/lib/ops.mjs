@@ -23,6 +23,7 @@ const TABLE = {
   action: 'hg_actions',
   plan: 'hg_plans',
   file: 'hg_files',
+  comment: 'hg_comments',
 }
 
 function fail(message, error) {
@@ -289,6 +290,28 @@ export async function addComment(client, { projectId, itemId, userId, body }) {
     .select('*')
     .single()
   if (error || !data) fail('Gat ekki vistað athugasemdina', error)
+  return data
+}
+
+// Every message of one action, in time order.
+export async function listThread(client, actionId) {
+  const { data, error } = await client
+    .from('hg_comments')
+    .select('*')
+    .eq('action_id', actionId)
+    .order('created_at')
+    .order('id')
+  if (error) fail('Gat ekki sótt skilaboð handtaksins', error)
+  return data ?? []
+}
+
+export async function addActionComment(client, { projectId, actionId, itemId, userId, body, replyTo }) {
+  const { data, error } = await client
+    .from('hg_comments')
+    .insert({ project_id: projectId, item_id: itemId, action_id: actionId, body, user_id: userId, reply_to: replyTo ?? null })
+    .select('*')
+    .single()
+  if (error || !data) fail('Gat ekki vistað skilaboðin', error)
   return data
 }
 

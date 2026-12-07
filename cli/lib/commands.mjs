@@ -7,6 +7,7 @@ import { oneLine, shortId } from './format.mjs'
 import {
   ackAction,
   addAction,
+  addActionComment,
   addComment,
   addPlan,
   addRuling,
@@ -19,6 +20,7 @@ import {
   findById,
   listModules,
   listParticipants,
+  listThread,
   markActionDone,
   openWork,
   pushBundle,
@@ -36,6 +38,7 @@ import {
 } from './ops.mjs'
 import { dayOf } from './snooze.mjs'
 import { PLAN_NAMES, STATUS_NAMES } from './status.mjs'
+import { pendingAsks, serviceIdOf } from './thread.mjs'
 import {
   CREATE_STATUSES,
   PLAN_STATUSES,
@@ -56,6 +59,7 @@ import {
   placeItemInZone,
   resolveModule,
   resolveShort,
+  replyTarget,
   resolveZone,
   statusPatch,
   validateUpload,
@@ -643,6 +647,28 @@ const WRITE = {
         const item = await findById(client, 'item', project.id, itemId)
         const c = await addComment(client, { projectId: project.id, itemId: item.id, userId: user.id, body })
         return { json: { ok: true, id: c.id }, text: `Athugasemd skráð #${shortId(c.id)} á verk #${shortId(item.id)}.` }
+      },
+    },
+    reply: {
+      usage: 'comment reply <aid> --body ".." [--to <cid>]',
+      args: 1,
+      spec: { body: 'value', to: 'value' },
+      async run(flags, [aid]) {
+        const body = need(flags, 'body')
+        const { client, user, project } = await context(flags)
+        const a = await findById(client, 'action', project.id, aid)
+        const [thread, participants] = await Promise.all([listThread(client, a.id), listParticipants(client, project.id)])
+        const serviceId = serviceIdOf(participants)
+        const replyTo = replyTarget(pendingAsks(a, thread, serviceId), thread, flags.to)
+        const c = await addActionComment(client, {
+          projectId: project.id, actionId: a.id, itemId: a.item_id, userId: user.id, body, replyTo,
+        })
+        const left = pendingAsks(a, [...thread, c], serviceId).map((q) => q.id)
+        const still = left.length ? ` Enn ósvarað í þræðinum: ${left.map((id) => `#${shortId(id)}`).join(', ')}.` : ''
+        return {
+          json: { ok: true, id: c.id, pending: left },
+          text: `Svar skráð #${shortId(c.id)} í handtak #${shortId(a.id)}.${still}`,
+        }
       },
     },
   },

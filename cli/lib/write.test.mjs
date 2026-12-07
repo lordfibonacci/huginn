@@ -10,6 +10,7 @@ import {
   itemInZone,
   mimeFor,
   normalizeTag,
+  replyTarget,
   normalizeReason,
   normalizeTitle,
   parseDay,
@@ -645,5 +646,30 @@ describe('doneFields', () => {
     expect(() => doneFields({ kind: 'text' }, {})).toThrow('Þetta handtak biður um svar: gefðu --text "..".')
     expect(() => doneFields({ kind: 'text' }, { text: '  ' })).toThrow('Þetta handtak biður um svar: gefðu --text "..".')
     expect(doneFields({ kind: 'text' }, { text: 'Advania' })).toEqual({ answer_text: 'Advania' })
+  })
+})
+
+describe('replyTarget', () => {
+  const q = (id) => ({ id })
+  const thread = [q('aaaaaaaa-0000-4000-8000-000000000001'), q('bbbbbbbb-0000-4000-8000-000000000002')]
+
+  it('no question pending and no --to: a plain message', () => {
+    expect(replyTarget([], thread, undefined)).toBeNull()
+  })
+
+  it('refuses without --to while a question is pending', () => {
+    expect(() => replyTarget([thread[0], thread[1]], thread, undefined)).toThrow(
+      'Handtakið bíður svars. Gefðu --to með auðkenni yngstu spurningarinnar sem þú last: #aaaaaaaa, #bbbbbbbb.',
+    )
+  })
+
+  it('--to takes a prefix of a message in the thread', () => {
+    expect(replyTarget([thread[0]], thread, 'aaaaaaaa')).toBe('aaaaaaaa-0000-4000-8000-000000000001')
+  })
+
+  it('--to that is not in the thread is refused', () => {
+    expect(() => replyTarget([thread[0]], thread, 'cccccccc')).toThrow(
+      'Auðkennið cccccccc passar ekki við nein skilaboð í þræðinum í verkefninu.',
+    )
   })
 })
