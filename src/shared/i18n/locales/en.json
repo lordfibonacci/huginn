@@ -388,7 +388,14 @@
         "itemSnooze": "Snooze the card",
         "park": "On hold, no day",
         "itemSnoozedBy": "Every action on the card is snoozed.",
-        "openItem": "Open the card"
+        "openItem": "Open the card",
+        "askedState": "Asked, waiting on Claude",
+        "threadAsk": "Ask Claude",
+        "threadAsked": "The question is with Claude. The action comes back to your list when he has answered.",
+        "threadHead": "Chat about the action",
+        "threadNote": "Save note",
+        "threadPlaceholder": "Question or note",
+        "threadQuestion": "Question"
       }
     },
     "history": {

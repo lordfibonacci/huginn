@@ -402,6 +402,8 @@
   --hg-ar-big-size: 15.5px;
   --hg-ar-note-h: 76px;
   --hg-ar-closed-max: min(36vh, 320px);
+  --hg-ar-thread-gap: 12px;
+  --hg-ar-thread-chip-gap: 6px;
   --hg-snooze-w: 250px;
   --hg-snooze-pad: 6px;
   --hg-snooze-gap: 8px;
@@ -1299,11 +1301,11 @@
 .hg-ar-advice p { color: var(--hg-ink); }
 .hg-ar-answer { flex: none; padding: var(--hg-ar-answer-pad); padding-bottom: calc(var(--hg-ar-answer-pad-bottom) + var(--hg-safe-bottom)); border-top: 1px solid var(--hg-line); background: var(--hg-surface-2); }
 .hg-ar-answer .hg-ar-label { margin-top: 0; }
-.hg-ar-answer textarea {
+.hg-ar-answer textarea, .hg-ar-compose textarea {
   width: 100%; min-height: var(--hg-ar-note-h); margin: 0 0 var(--hg-ar-answer-gap); padding: var(--hg-field-pad); border-radius: var(--hg-radius-field);
   border: 1px solid var(--hg-line); background: var(--hg-surface); color: var(--hg-ink); font: inherit; font-size: var(--hg-fs-field); line-height: 1.45; resize: vertical;
 }
-.hg-ar-answer textarea:focus { outline: none; border-color: var(--hg-teal); }
+.hg-ar-answer textarea:focus, .hg-ar-compose textarea:focus { outline: none; border-color: var(--hg-teal); }
 .hg-ar-btns { display: flex; flex-wrap: wrap; align-items: center; gap: var(--hg-ar-answer-gap); }
 .hg-ar-spacer { flex: 1; }
 .hg-btn-big { min-height: var(--hg-ar-big-h); min-width: var(--hg-ar-big-w); padding: var(--hg-ar-big-pad); font-size: var(--hg-ar-big-size); font-weight: 800; }
@@ -1314,6 +1316,14 @@
    so Breyta svari and Næsta handtak stay on screen. Not on .hg-ar-answer, which would clip
    the upward Fresta menu. */
 .hg-ar-closed { min-width: 0; max-height: var(--hg-ar-closed-max); overflow: auto; overscroll-behavior: contain; overflow-wrap: anywhere; white-space: pre-line; }
+
+/* ---------- The thread of an action, in the reader ---------- */
+.hg-ar-thread { max-width: var(--hg-ar-measure); }
+.hg-ar-thread .hg-chat { margin: 0 0 var(--hg-ar-thread-gap); }
+.hg-ar-thread .hg-msg-body { overflow-wrap: anywhere; white-space: pre-line; }
+.hg-ar-thread .hg-msg-who .hg-kind { margin-left: var(--hg-ar-thread-chip-gap); }
+.hg-ar-compose .hg-pn-error { margin: 0 0 var(--hg-ar-answer-gap); }
+.hg-ar-asked { margin: var(--hg-ar-answer-gap) 0 0; color: var(--hg-ink-3); font-size: var(--hg-pn-small-size); }
 
 .hg-snooze { position: relative; }
 .hg-snooze > summary { display: inline-flex; align-items: center; list-style: none; }

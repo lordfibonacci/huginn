@@ -156,6 +156,8 @@ export function MinePanel({ data, viewerId, day, now, reading, onRead, onOpenIte
         action={openAction}
         item={openItem}
         participants={data.participants}
+        comments={data.comments}
+        viewerId={viewerId}
         today={day.today}
         sequence={lines.flatMap((l) => (l.kind === 'action' ? [l.action.id] : []))}
         onGo={(id) => onRead({ kind: 'action', id })}

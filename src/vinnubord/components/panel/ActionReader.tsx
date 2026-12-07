@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useState } from 'react'
+import { Fragment, useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { formatStamp, formatStampShort } from '../../../shared/lib/dateUtils'
 import { useAsyncAction } from '../../hooks/useAsyncAction'
@@ -6,14 +6,18 @@ import { actionParts, answerView, answerWords, paragraphs } from '../../lib/acti
 import { answerAction, markActionDone, snoozeAction, wakeAction, wakeItem } from '../../lib/api'
 import { linkParts } from '../../lib/chat'
 import { readerSnooze, snoozeDay } from '../../lib/snooze'
-import type { Action, Item, Participant } from '../../lib/types'
+import { askOf, serviceIdOf, threadsByAction } from '../../lib/thread'
+import type { Action, Comment, Item, Participant } from '../../lib/types'
 import { CopyButton } from '../CopyButton'
+import { ActionThread } from './ActionThread'
 import { SnoozeMenu } from './SnoozeMenu'
 
 type Props = {
   action: Action
   item: Item
   participants: Participant[]
+  comments: Comment[] // every comment on the board; the action's thread is picked here
+  viewerId: string
   today: string
   sequence: string[] // ids of the actions "Næsta handtak" walks, in order
   onGo: (actionId: string) => void
@@ -47,7 +51,7 @@ export function Text({ text }: { text: string }) {
 // One action, read, answered and snoozed. It takes the panel's place like the file
 // reader. The action is looked up live by the parent, so an answer, a snooze or a
 // cancel by someone else shows here on the next refetch.
-export function ActionReader({ action, item, participants, today, sequence, onGo, onBack, onOpenItem, backLabel }: Props) {
+export function ActionReader({ action, item, participants, comments, viewerId, today, sequence, onGo, onBack, onOpenItem, backLabel }: Props) {
   const { t } = useTranslation()
   const { busy, error, run } = useAsyncAction()
   const [noteOpen, setNoteOpen] = useState(false)
@@ -66,16 +70,21 @@ export function ActionReader({ action, item, participants, today, sequence, onGo
   const back = backLabel ?? act('back')
 
   const closed = action.done_at !== null || action.cancelled
+  const serviceId = serviceIdOf(participants)
+  const thread = useMemo(() => threadsByAction(comments).get(action.id) ?? [], [comments, action.id])
+  const waiting = askOf(action, thread, serviceId).length > 0
   // The card's own snooze wins over the action's (spec 6), in the bar and the answer area.
   const snooze = readerSnooze(action, item, today)
   const index = sequence.indexOf(action.id)
   const where = closed
     ? act('closedState')
-    : snooze
-      ? act('snoozedState', { day: snoozeDay(snooze.until) })
-      : index !== -1
-        ? act('position', { index: index + 1, total: sequence.length })
-        : ''
+    : waiting
+      ? act('askedState')
+      : snooze
+        ? act('snoozedState', { day: snoozeDay(snooze.until) })
+        : index !== -1
+          ? act('position', { index: index + 1, total: sequence.length })
+          : ''
 
   // Whenever the action turns closed or open again the fields clear and the lock lifts,
   // so "Breyta svari" opens it with empty, live fields. Also on reopen, in case the
@@ -283,6 +292,7 @@ export function ActionReader({ action, item, participants, today, sequence, onGo
             <CopyButton text={action.payload} what={t('vinnubord.panel.copyOf.payload')} />
           </div>
         )}
+        <ActionThread action={action} item={item} thread={thread} participants={participants} viewerId={viewerId} waiting={waiting} />
       </div>
       <div className="hg-ar-answer">
         {error && (

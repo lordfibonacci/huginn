@@ -235,6 +235,8 @@ export function ItemPanel({ data, item, viewerId, day, readerFile, onReader, rea
           action={readerAction}
           item={item}
           participants={data.participants}
+          comments={data.comments}
+          viewerId={viewerId}
           today={day.today}
           sequence={groupActions(data.actions.filter((a) => a.item_id === item.id), day.today).active.map((a) => a.id)}
           onGo={onActionReader}
