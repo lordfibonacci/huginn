@@ -12,7 +12,7 @@ Data and rules only. Nothing can be clicked yet: the buttons come in plans B and
 - `src/vinnubord/lib/actions.ts`: title, body and advice of an action.
 - `countBucket(item, day)` in `status.ts`: `mine` for a card in `day.mine`, `parked` for a snoozed card, otherwise by status.
 - Card tone: a snoozed card is stone with "Frestað til". Coral, the "hjá þér" pill and the chip on the card all read `day.mine` through `boardToday`. A build ruling: every open card in the viewer's `day.mine` is coral, not only waiting cards, because spec 6 says the coral tone and the pill follow `mineNow` lines and no other rule.
-- Database side: a person's answer hands the card to the service user when they have nothing else open on it (`answer_moves_item`), and new work (an action, a question, a plan entering a new status) wakes a snoozed card.
+- Database side: a person's answer hands a card that is waiting on them to the service user when they have nothing else open on it (`answer_moves_item`), and new work (an action, a question, a plan entering building or done) wakes a snoozed card.
 
 780 vitest tests, `npm run build` green, `npm run smoke:hg` printed `ok 16/16`.
 
@@ -27,14 +27,26 @@ The person branch of `hg_action_answered` is covered by the self rolling back pr
 - Task 1 (migration), Opus: approved. Two Minor edge cases carried to the final review: a title or advice edit on a closed action logs `action.updated` without a stamp (unreachable today), and an action inserted already closed by a person never hands the card over (no path does that).
 - Task 2 (rules), Sonnet: approved. One Minor: `actionParts` strips the Ráðlegging paragraph before counting paragraphs, so a body of one heading plus an advice paragraph gives the same text as title and body.
 - Task 3 (board), Opus: approved with one Important against spec 6 (coral only on waiting cards), fixed in one round (bc50447) and re-reviewed clean. One Minor: the label "Bíður þín" reads `waiting_on` while the tone reads `day.mine`, which can disagree in a rare edge.
-- Task 4 (docs): no review of its own, read by the final review.
-- Final review of the branch, Fable: pending (the controller fills this in).
+- Task 4 (docs), Sonnet: clean.
+- Final review of the branch, Fable: ready to merge with fixes, docs only Important (what Heimir sees) plus minors; fixed in one wave, re-reviewed.
 
-## What Heimir checks
+## What Heimir sees
 
-Nothing. There is no visible change until plan B, except that a snoozed card would show stone with "Frestað til".
+Two things change for him without any new button.
+
+- The hand over is live on metta since the apply (12:56 UTC 2026-12-07) and works with today's check box: `markActionDone` in `src/vinnubord/lib/api.ts` closes the action as the person, so when Heimir ticks his last open action on a card that waits on him, `hg_action_answered` moves the card to "Svarað, bíður Claude". Unticking does not move it back. Spec 13.2 lists this as a decision he has not seen specifically.
+- After the merge coral follows `mineNow`. Counted on live metta for Heimir: the "hjá þér" pill stays 35, coral cards go from 33 to 35 (two cards that wait on someone else and carry his open action turn coral). A card with only a question to him would join the pill, a parked card with his action would leave it (none today).
+
+A snoozed card would also show stone with "Frestað til", but nothing can snooze one until plan B.
 
 ## Open
 
 1. The two Minor edge cases of Task 1, the Minor of Task 2 and the Minor of Task 3 above, unless the final review fixes them.
 2. Plan A2 (CLI) is next.
+3. O1, plan B: the search index (`src/vinnubord/lib/search.ts`) reads only the action body; once sessions write title and advice, an action's heading is not searchable. One line plus a test.
+4. O2, plan B: the label "Bíður þín" reads `waiting_on` while the tone reads `day.mine`, and from the merge a coral card can read "Bíður Árni" (two cards on metta today). Decide the label rule where plan B adds the back mark to cards.
+5. O3, plan B: the day comes from the per load clock; a board left visible and focused over midnight with no data change keeps yesterday's snoozes until the next change.
+6. O4, next migration: rename `hg_actions_answered_trg` to `hg_actions_move_ball_trg` so it fires after `hg_actions_log_event_trg` (history shows `item.status` before `action.done` today; 0003 named the question trigger that way on purpose). Not worth a 0018b alone.
+7. O5, plan B (next smoke change): scenario 16 does not assert the question wake, the plan wake, park or close clearing a snooze, or `hg_unread` skipping the four kinds.
+8. O6, live residue: the Task 3 board check left two history events (`item.snoozed`, `item.woken`, actor C, 2026-12-07 13:07 UTC) on card 45e5863b "Kennsla: Áhættumat". Never unread; the history tab shows them as other kinds until plan B names them. Deleting them is a delete on the live DB and needs Heimir's go; harmless if left.
+9. Kept earlier minors that can wait: m1, m2 (no plan needs them), m3 (plan B reader handles title equal to body), m4 (cosmetic).
