@@ -211,10 +211,13 @@ export const REASON_MAX = 80
 
 // A snooze day: 'YYYY-MM-DD', a real day and later than today (both UTC days).
 export function parseDay(text, today) {
+  const shaped = typeof text === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(text)
+  // Month 00 or 13 and day 32 give an Invalid Date, which toISOString refuses.
+  const d = shaped ? new Date(`${text}T00:00:00Z`) : null
   const ok =
-    typeof text === 'string' &&
-    /^\d{4}-\d{2}-\d{2}$/.test(text) &&
-    new Date(`${text}T00:00:00Z`).toISOString().slice(0, 10) === text &&
+    shaped &&
+    !Number.isNaN(d.getTime()) &&
+    d.toISOString().slice(0, 10) === text &&
     text > today
   if (!ok) throw new Error(`Dagurinn þarf að vera seinna en í dag (${today}), á forminu ÁÁÁÁ-MM-DD.`)
   return text

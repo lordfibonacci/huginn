@@ -601,7 +601,7 @@ describe('parseDay', () => {
   const T = '2026-12-07'
   it('takes a later day', () => expect(parseDay('2026-12-08', T)).toBe('2026-12-08'))
   it('refuses today, an earlier day, a wrong shape and a day that does not exist', () => {
-    for (const bad of ['2026-12-07', '2026-12-01', '14.12.2026', '2026-2-3', '2026-02-30', '', true]) {
+    for (const bad of ['2026-12-07', '2026-12-01', '14.12.2026', '2026-2-3', '2026-02-30', '2026-13-01', '2026-12-32', '2026-00-10', '', true]) {
       expect(() => parseDay(bad, T)).toThrow('Dagurinn þarf að vera seinna en í dag (2026-12-07), á forminu ÁÁÁÁ-MM-DD.')
     }
   })
