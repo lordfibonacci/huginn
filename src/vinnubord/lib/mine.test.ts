@@ -341,9 +341,9 @@ describe('the thread in the mine list', () => {
       [item()],
       [action({ id: 'a1', created_at: '2026-12-01' }), action({ id: 'a2', created_at: '2026-12-02' })],
       [],
-      [ask('a1', ME, '01'), ask('a2', ME, '01'), reply('a2', '05'), reply('a1', '09')],
+      [ask('a1', ME, '01'), ask('a2', ME, '01'), reply('a1', '05'), reply('a2', '09')],
     )
-    expect(mineNow(b, ME, T).map((l) => (l.kind === 'action' ? l.action.id : ''))).toEqual(['a1', 'a2'])
+    expect(mineNow(b, ME, T).map((l) => (l.kind === 'action' ? l.action.id : ''))).toEqual(['a2', 'a1'])
   })
   it('mineSnoozed leaves out a snoozed action that waits on Claude', () => {
     const b = asked({}, [action({ snoozed_until: '2026-12-20' })])

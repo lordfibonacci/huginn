@@ -133,6 +133,7 @@ describe('snooze, mine and action parts parity with the web', () => {
     'ME open': [act('a1', ME)],
     'ME snoozed': [act('a1', ME, { snoozed_until: '2026-12-10', snooze_reason: 'bíða' })],
     'ME snoozed, OTHER open': [act('a1', ME, { snoozed_until: '2026-12-10' }), act('a22', OTHER)],
+    'ME open, ME open': [act('a1', ME), act('a22', ME)],
     'ME snoozed, ME done': [act('a1', ME, { snoozed_until: '2026-12-10' }), act('a22', ME, { done_at: '2026-12-06T10:00:00Z' })],
   }
   const cm = (id, user_id, minute, extra = {}) => ({
@@ -142,6 +143,10 @@ describe('snooze, mine and action parts parity with the web', () => {
     none: [],
     asked: [cm('c1', ME, '01', { asks: true })],
     answered: [cm('c1', ME, '01', { asks: true }), cm('c2', C, '02', { reply_to: 'c1' })],
+    'two answered': [
+      cm('c1', ME, '01', { asks: true }), cm('c2', C, '09', { reply_to: 'c1' }),
+      cm('c3', ME, '01', { asks: true, action_id: 'a22' }), cm('c4', C, '05', { reply_to: 'c3', action_id: 'a22' }),
+    ],
   }
   const boards = []
   for (const status of ['waiting', 'building', 'parked', 'done'])
@@ -158,7 +163,11 @@ describe('snooze, mine and action parts parity with the web', () => {
             boards.push({ label: `${status} ${waiting_on} ${snoozed_until} ${setName} ${asked} ${threadName}`, board: { items: [item], actions, questions, comments, participants: PEOPLE } })
           }
 
-  const ids = (lines) => lines.map((l) => ({ kind: l.kind, id: l.kind === 'action' || l.kind === 'ask' ? l.action.id : l.kind === 'question' ? l.question.id : l.item.id }))
+  const ids = (lines) => lines.map((l) => ({ kind: l.kind, id: l.kind === 'action' || l.kind === 'ask' ? l.action.id : l.kind === 'question' ? l.question.id : l.item.id,
+    at: l.at,
+    reply: l.kind === 'action' ? (l.reply?.id ?? null) : null,
+    asks: l.kind === 'ask' ? l.asks.map((c) => c.id) : null,
+  }))
   const flat = (t) => ({
     mine: [...t.mine].sort(),
     mineCount: [...t.mineCount.entries()].sort(),
@@ -167,7 +176,7 @@ describe('snooze, mine and action parts parity with the web', () => {
   })
 
   it('itemSnooze, mineNow and boardToday agree on every board and viewer', () => {
-    expect(boards.length).toBe(480)
+    expect(boards.length).toBe(768)
     for (const { label, board } of boards) {
       expect(cliSnooze.itemSnooze(board.items[0], board.actions, board.questions, TODAY), label).toEqual(
         webSnooze.itemSnooze(board.items[0], board.actions, board.questions, TODAY),
