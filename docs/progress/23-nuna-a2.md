@@ -15,11 +15,17 @@ Núna A1 put the data and the rules in the database and the web (snooze days, ac
 - `sync` warns about a card the service user created that waits on a person with no action or question to them (not snoozed), and about a parked card with an open action or unanswered question. A dry run on metta gave 32 warnings: 1 long description, 31 cards waiting on nobody's action (21 on Heimir, 10 on Árni), 0 parked.
 - `cli/README.md` and `CLAUDE.md` describe all of it, the README mirror section included after the final review fixes.
 
-822 vitest tests (49 files), `npm run build` green.
+825 vitest tests (49 files), `npm run build` green.
 
 ## Reviews
 
-Reviews of Tasks 1 to 4 and the final whole-branch review are recorded by the controller on the Huginn card and in the merge notes; this doc is filled in with them at merge time.
+- Task 1 (Sonnet build, Opus review): clean.
+- Task 2 (Opus build, Opus review): one fix round. `parseDay` threw an English `RangeError` for month 00 or 13 and day 32; it now refuses them with the Icelandic sentence.
+- Task 3 (Opus build, Opus review): clean.
+- Task 4 (Opus build, Opus review): a text answer printed as "svar: Svar: Blár" (fixed before review), and `partsOf` and the unhandled rule were copied into the mirror (now shared from `format.mjs`).
+- Task 5 (docs) was read by the final review.
+- Final whole-branch review (Fable): with fixes. `item.md` printed a snooze day that had passed (now only while the snooze is live, the same day `STATUS.md` uses), `pull --for` was case sensitive (now ignores case like `--owner`), the README mirror section was stale, a few doc slips, a pinned "Í byggingu" group, and a doubled full stop in the Svarað line. The fix wave was re-reviewed by Fable: clean.
+- Deferred by ruling: the Svarað line strips a trailing `?` from a text answer, so a counter question reads as a statement there (the full answer is intact in `item.md`, `saga.md` and `--json`).
 
 ## What Heimir checks
 
