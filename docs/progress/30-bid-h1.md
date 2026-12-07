@@ -7,11 +7,11 @@ Plan: `docs/superpowers/plans/2026-12-07-bid-h1-utanadkomandi.md`. Spec: `docs/s
 A snooze that shows. One new column, `hg_items.waits_for`, turns a card snooze into a wait on someone outside Huginn. The day, the wake triggers, "Komið aftur" and the silence are the snooze machinery of 0018, unchanged.
 
 - Migration `0020_hg_item_waits_for`: `hg_items.waits_for` (text, null; trimmed, not empty, at most 80 characters). `hg_items_snooze` clears the name with the snooze and the reason, `hg_touch_updated_at` keeps it silent, `hg_log_event` puts `waits_for` on `item.snoozed`. `npm run smoke:hg` scenario 18 covers it.
-- Rules (`src/vinnubord/lib/snooze.ts`, `status.ts`, `mine.ts`, `history.ts` and the CLI copies, pinned by `cli/lib/parity.test.mjs`): the name has a meaning only while the card is snoozed by its own day. Such a card is lilac, counts with "Bíða annarra", is on nobody's "Hjá þér núna" and reads "Bíður: <nafn>, gá aftur <dagur>". A plain snooze stays stone with "Frestað til". A card snoozed because all its actions are snoozed never waits on an outsider. On the day the card is an ordinary card again with "Komið aftur", and its Staða tab says "Komið aftur. Beðið var eftir <nafn>." until it is snoozed again or moves. Saga reads "setti spjaldið í bið eftir <nafn> til <dagur>".
+- Rules (`src/vinnubord/lib/snooze.ts`, `status.ts`, `history.ts` and the CLI copies, pinned by `cli/lib/parity.test.mjs`): the name has a meaning only while the card is snoozed by its own day. Such a card is lilac, counts with "Bíða annarra", is on nobody's "Hjá þér núna" and reads "Bíður: <nafn>, gá aftur <dagur>". A plain snooze stays stone with "Frestað til". A card snoozed because all its actions are snoozed never waits on an outsider. On the day the card is an ordinary card again with "Komið aftur". Its Staða tab says "Komið aftur. Beðið var eftir <nafn>." for the two days "Komið aftur" lasts, then "Beðið var eftir <nafn>." until it is snoozed again or moves (a change of status or waiting on, a new action or a plan move clears the snooze and the name with it). Saga reads "setti spjaldið í bið eftir <nafn> til <dagur>".
 - Board: a waiting card is drawn solid and lilac, not dashed and faded like a parked or plainly snoozed card.
 - Web: "Bíður utanaðkomandi" beside "Fresta spjaldi" on the Staða tab (`SnoozeMenu` with `who`: the name field comes first and the day buttons stay disabled until it has text). `snoozeItem` and `wakeItem` in `src/vinnubord/lib/api.ts` write `waits_for` every time, null for a plain snooze and on wake.
 - CLI: `huginn item snooze <id> --until <dagur> --waits-for "<nafn>"`; `pull` lists such a card under `## Bíður utanaðkomandi` (after the participant groups, before "Tilbúið til byggingar"), and `item.md` names the wait. `cli/lib/ops.mjs` writes `waits_for` on every card snooze and wake.
-- Layout (Task 5): the two menus stood stacked, so `vinnubord.css` puts them in one row that wraps on a narrow panel (`--hg-snooze-pair-gap`, `.hg-pn-sec:has(> .hg-snooze)`; the first menu opens from its left edge so it stays inside the panel).
+- Layout (Task 5): the two menus stood stacked, so `vinnubord.css` puts them in one row that wraps on a narrow panel (`--hg-snooze-pair-gap`, `.hg-pn-sec:has(> .hg-snooze)`). After the final review both menus hang from the section and open from its left edge under the row, so neither leaves a 360 px panel, and they share one `details` name, so opening one closes the other.
 
 954 vitest tests, `npm run build` green, `npm run smoke:hg` printed `ok 18/18`.
 
@@ -52,14 +52,14 @@ Both menus can be open at once. Opened together they overlap: the second menu co
 ## What Heimir checks
 
 1. On a real card that waits on someone outside (Brynja: tilboð first): Staða, "Bíður utanaðkomandi", type the name, pick a day. The card stays lilac on the board, the "bíða annarra" pill counts it, and it leaves "Hjá þér núna".
-2. The two menus side by side on the phone and the iPad, and whether he minds that both can be open at once.
+2. The two menus side by side on the phone and the iPad: opening one closes the other, and each opens fully inside the panel.
 3. On the day: the card reads "Komið aftur", and the Staða tab says who it waited on.
-4. The four decisions of spec 6 he has not seen specifically: the name is free text, not a list of parties; the wait is silent (no unread for others, it shows in Saga); a wait is only on a card, not on an action; on the day the name stays as "Beðið var eftir ..." until the card is snoozed again or moves.
+4. The four decisions of spec 6 he has not seen specifically: the name is free text, not a list of parties; the wait is silent (no unread for others, it shows in Saga); a wait is only on a card, not on an action; on the day the Staða tab reads "Komið aftur. Beðið var eftir ..." for two days and then "Beðið var eftir ..." until the card is snoozed again or moves (a change of status, a new action or a plan move).
 
 ## Open
 
-1. Both snooze menus on the Staða tab can be open at once and then overlap. A fix makes them exclusive (for example the same `name` on the two `details`); for the final review to decide.
-2. The minors carried to the final fix wave: the `itemLine` doc comment in `cli/lib/format.mjs` is stale (the `waitsFor` form); `format.test.mjs` does not assert "Bíður utanaðkomandi" before "Frestað"; the comment rewrap in `SnoozeMenu.tsx`. From Task 1: the insert path keeps `waits_for` without `snoozed_until` (as `snooze_reason`, no writer inserts one), and a change of only `waits_for` on the same day logs no event.
+1. Done in the final fix wave: the two snooze menus are exclusive (one `details` name), the `itemLine` doc comment, the group order assertion in `format.test.mjs` and the comment rewrap in `SnoozeMenu.tsx`.
+2. From Task 1, left as they are: the insert path keeps `waits_for` without `snoozed_until` (as `snooze_reason`, no writer inserts one), and a change of only `waits_for` on the same day logs no event.
 3. Left as cosmetic: a long line in `cli/lib/mirror.mjs`, a redundant `oneLine` in `cli/lib/commands.mjs`.
-4. At the merge: copy the worktree's `src/shared/i18n/locales/.is.cache.json` (with the five verbatim values) to the main checkout, so `npm run translate` there keeps them.
+4. At the merge: copy the worktree's `src/shared/i18n/locales/.is.cache.json` (with the six verbatim values, `waitWas` included) to the main checkout, so `npm run translate` there keeps them.
 5. Live residue: the walk left history events on the dropped scratch card `e933b50d`. Never unread for anyone else; harmless if left.
