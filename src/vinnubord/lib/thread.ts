@@ -70,8 +70,10 @@ export function askOf(
 }
 
 // The service user's answer the owner has not reacted to: the action is open,
-// nothing is pending, a question was asked, and the last question or answer in
-// the thread is an answer. It stands until the owner asks again or closes.
+// nothing is pending, a question was asked, and the last question or answer is
+// an answer. The mark reads only the messages after reopened_at (valid), while
+// pending reads the whole thread (pendingAsks): a question asked before a reopen
+// and answered after it lights no mark. It stands until the owner asks again or closes.
 export function replyOf(
   action: Pick<Action, 'done_at' | 'reopened_at'>,
   thread: Comment[],

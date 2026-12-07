@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { formatDay, formatTime } from '../../../shared/lib/dateUtils'
 import { useAsyncAction } from '../../hooks/useAsyncAction'
@@ -51,6 +51,15 @@ export function ActionThread({ action, item, thread, participants, viewerId, wai
   // On a phone the field sits in the scrolling column; keep it on screen.
   const reveal = () => composeRef.current?.scrollIntoView?.({ block: 'nearest' })
 
+  // The row of a send arrives with the refetch and pushes the block down:
+  // bring it back into view once, for the viewer's own send only.
+  const revealOnRow = useRef(false)
+  useEffect(() => {
+    if (!revealOnRow.current) return
+    revealOnRow.current = false
+    composeRef.current?.scrollIntoView?.({ block: 'nearest' })
+  }, [thread.length])
+
   const send = async (asks: boolean) => {
     if (!body || busy) return
     const sent = body
@@ -60,6 +69,7 @@ export function ActionThread({ action, item, thread, participants, viewerId, wai
     // Clear only what was sent: text typed while it was on the way stays.
     if (ok) {
       setDraft((d) => (d.trim() === sent ? '' : d))
+      revealOnRow.current = true
       reveal()
     }
   }

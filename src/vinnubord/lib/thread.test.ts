@@ -110,6 +110,15 @@ describe('thread rules', () => {
     expect(replyOf(reopened, [q, r, q2, r2], C)?.id).toBe(r2.id)
   })
 
+  // Kept literal from spec 6 until Heimir answers action 453edc82; plan F2 decides.
+  it('a question asked before a reopen and answered after it lights no mark', () => {
+    const q = msg(H, { asks: true, created_at: '2026-12-07T08:00:00+00:00' })
+    const r = msg(C, { reply_to: q.id, created_at: '2026-12-07T09:30:00+00:00' })
+    const reopened = { done_at: null, reopened_at: '2026-12-07T09:00:00+00:00' }
+    expect(askOf(reopened, [q, r], C)).toEqual([])
+    expect(replyOf(reopened, [q, r], C)).toBeNull()
+  })
+
   it('the reply mark goes when the owner asks again', () => {
     const q = msg(H, { asks: true })
     const r = msg(C)
