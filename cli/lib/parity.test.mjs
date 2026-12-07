@@ -74,6 +74,18 @@ describe('status parity with the web', () => {
     }
   })
 
+  it('toneOf is gold for an asked open item that is not snoozed, in the CLI and on the web', () => {
+    const asked = new Set(['i'])
+    for (const status of STATUSES.filter((s) => isOpen({ status: s }) && s !== 'parked')) {
+      for (const waiting_on of WAITING_ON) {
+        const item = { id: 'i', status, waiting_on }
+        const label = `${status} ${waiting_on}`
+        expect(toneOf(item, participants, null, asked), label).toBe('gold')
+        expect(web.itemTone(item, '', participants, { today: '', mine: new Set(), mineCount: new Map(), snoozed: new Map(), asked }), label).toBe('gold')
+      }
+    }
+  })
+
   it('toneOf is stone for a snoozed open item, in the CLI and on the web', () => {
     const snoozed = new Map([['i', { until: '2026-12-20', reason: null }]])
     for (const status of STATUSES.filter((s) => isOpen({ status: s }))) {

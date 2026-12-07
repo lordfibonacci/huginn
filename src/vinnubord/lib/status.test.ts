@@ -208,3 +208,25 @@ describe('itemStatusLabel without someone to wait on', () => {
     expect(itemStatusLabel(item({ status: 'waiting', waiting_on: null }), ME, participants, day())).toBe('Bíður ákvörðunar')
   })
 })
+
+describe('an asked card', () => {
+  const waitingOther = () => item({ status: 'waiting', waiting_on: OTHER })
+  it('an asked card is gold and reads Bíður Claude, spurt í handtaki', () => {
+    const d = day({ asked: new Set(['i1']) })
+    expect(itemTone(waitingOther(), ME, participants, d)).toBe('gold')
+    expect(itemStatusLabel(waitingOther(), ME, participants, d)).toBe('Bíður Claude, spurt í handtaki')
+  })
+  it("the viewer's own line wins over asked", () => {
+    const d = day({ asked: new Set(['i1']), mine: new Set(['i1']) })
+    expect(itemTone(waitingOther(), ME, participants, d)).toBe('coral')
+    expect(itemStatusLabel(waitingOther(), ME, participants, d)).toBe('Bíður Árni')
+  })
+  it('a snoozed card stays stone and reads Frestað', () => {
+    const d = day({ asked: new Set(['i1']), snoozed: SNOOZED.snoozed })
+    expect(itemTone(waitingOther(), ME, participants, d)).toBe('stone')
+    expect(itemStatusLabel(waitingOther(), ME, participants, d)).toMatch(/^Frestað til/)
+  })
+  it('countBucket does not change', () => {
+    expect(countBucket(waitingOther(), day({ asked: new Set(['i1']) }))).toBe('others')
+  })
+})

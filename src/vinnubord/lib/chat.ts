@@ -7,6 +7,12 @@ export type ChatRow =
   | { type: 'new'; key: 'new' }
   | { type: 'message'; key: string; id: string; who: ChatWho; short: string; name: string; body: string; at: string | null; fresh: boolean }
 
+// The chat of a card: the comments on the item that belong to no action.
+// Messages in an action show in that action's reader and in Saga.
+export function cardChat(comments: Comment[], itemId: string): Comment[] {
+  return comments.filter((c) => c.item_id === itemId && c.action_id === null)
+}
+
 // Comments on one item in time order, with a day row whenever the local day
 // changes and one "new" row before the first fresh message. A comment without
 // a stamp sorts first and gets no day row. The day row carries the first
@@ -19,8 +25,7 @@ export function chatRows(
   fresh: (at: string | null, by: string | null) => boolean,
 ): ChatRow[] {
   const byUser = new Map(participants.map((p) => [p.user_id, p]))
-  const mine = comments
-    .filter((c) => c.item_id === itemId)
+  const mine = cardChat(comments, itemId)
     .sort((a, b) => {
       if (a.created_at === b.created_at) return 0
       if (a.created_at === null) return -1
@@ -64,8 +69,8 @@ export function chatRows(
 // Newest stamp of a comment on the item written by someone other than the viewer.
 export function latestForeignCommentAt(comments: Comment[], itemId: string, viewerId: string): string | null {
   let latest: string | null = null
-  for (const c of comments) {
-    if (c.item_id !== itemId || c.user_id === viewerId || c.created_at === null) continue
+  for (const c of cardChat(comments, itemId)) {
+    if (c.user_id === viewerId || c.created_at === null) continue
     if (latest === null || c.created_at > latest) latest = c.created_at
   }
   return latest

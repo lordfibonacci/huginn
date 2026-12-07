@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { formatStamp } from '../../shared/lib/dateUtils'
 import { groupActions } from '../lib/actions'
 import { addComment, markRead } from '../lib/api'
-import { latestForeignCommentAt } from '../lib/chat'
+import { cardChat, latestForeignCommentAt } from '../lib/chat'
 import type { BoardToday } from '../lib/mine'
 import { fileCountsByItem } from '../lib/panel'
 import { isActionFresh, isFresh, latestForeignAt, readAtOf } from '../lib/reads'
@@ -74,7 +74,7 @@ export function ItemPanel({ data, item, viewerId, day, readerFile, onReader, rea
   // that arrives while another tab is open lights it again; one that arrives
   // while the chat is open does not.
   const [chatSeen, setChatSeen] = useState(false)
-  const comments = data.comments.filter((c) => c.item_id === itemId)
+  const comments = cardChat(data.comments, itemId)
   const foreignCommentAt = latestForeignCommentAt(data.comments, itemId, viewerId)
   useEffect(() => {
     if (tab !== 'chat' && fresh(foreignCommentAt, null)) setChatSeen(false)

@@ -37,11 +37,14 @@ function isServiceUser(userId: string | null, participants: Participant[]): bool
 // An open parked or snoozed item is stone (spec 6: Í bið hides everything on
 // the card), same order as countBucket. Any other open item is coral when the
 // viewer has a line on it now (day.mine), whatever its status or waiting_on,
-// so the card color agrees with the mine pill. The viewer is already in day,
+// so the card color agrees with the mine pill. An open card whose owner has asked
+// in every action they could act on reads as waiting on Claude (day.asked,
+// lib/mine.ts), after stone and coral. The viewer is already in day,
 // so _viewerId is kept only for the shared call shape with itemStatusLabel.
 export function itemTone(item: Item, _viewerId: string, participants: Participant[], day: BoardToday): Tone {
   if (isOpen(item) && (item.status === 'parked' || day.snoozed.has(item.id))) return 'stone'
   if (isOpen(item) && day.mine.has(item.id)) return 'coral'
+  if (isOpen(item) && day.asked.has(item.id)) return 'gold'
   switch (item.status) {
     case 'new':
       return 'gold'
@@ -59,10 +62,13 @@ export function itemTone(item: Item, _viewerId: string, participants: Participan
 // Status labels are hard coded Icelandic (ruling R5), not routed through i18n.
 // A waiting item with nobody to wait on reads 'Bíður ákvörðunar', the same
 // heading the CLI prints in cli/lib/format.mjs. An open snoozed item reads
-// the day it comes back.
+// the day it comes back. An open card whose owner has asked in every action they
+// could act on reads as waiting on Claude (day.asked, lib/mine.ts), after stone
+// and coral.
 export function itemStatusLabel(item: Item, viewerId: string, participants: Participant[], day: BoardToday): string {
   const snooze = isOpen(item) ? day.snoozed.get(item.id) : undefined
   if (snooze) return `Frestað til ${snoozeDay(snooze.until)}`
+  if (isOpen(item) && day.asked.has(item.id) && !day.mine.has(item.id)) return 'Bíður Claude, spurt í handtaki'
   switch (item.status) {
     case 'new': {
       const creator = participants.find((p) => p.user_id === item.created_by)

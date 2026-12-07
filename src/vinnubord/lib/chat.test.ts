@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { chatRows, latestForeignCommentAt, linkParts } from './chat'
+import { cardChat, chatRows, latestForeignCommentAt, linkParts } from './chat'
 import { formatDay, formatTime } from '../../shared/lib/dateUtils'
 import type { Comment, Participant } from './types'
 
@@ -102,5 +102,15 @@ describe('linkParts', () => {
   })
   it('a bare scheme with nothing after it is text', () => {
     expect(linkParts('https://.')).toEqual([{ text: 'https://.' }])
+  })
+})
+
+describe('cardChat', () => {
+  it('action messages are not card chat', () => {
+    const inAction = { ...c('2', 'a', '2026-11-03T10:00:00Z'), action_id: 'a' }
+    const comments = [c('1', 'a', '2026-11-01T10:00:00Z'), inAction, c('3', 'c', '2026-11-02T10:00:00Z')]
+    expect(cardChat(comments, 'i1').map((x) => x.id)).toEqual(['1', '3'])
+    expect(chatRows(comments, ps, 'i1', 'me', never).filter((r) => r.type === 'message')).toHaveLength(2)
+    expect(latestForeignCommentAt(comments, 'i1', 'me')).toBe('2026-11-02T10:00:00Z')
   })
 })
