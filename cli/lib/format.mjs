@@ -6,7 +6,7 @@ import { isSnoozed } from './snooze.mjs'
 // Readable output of the CLI. Everything here is deterministic: the same data and the same day give the same string byte for byte (ISO dates, stable sorts, the day is a parameter).
 
 // Genitive names for the "Bíður <X>" headings, keyed by participant short.
-const GENITIVE = { C: 'Claude', H: 'Heimis', Á: 'Árna' }
+export const GENITIVE = { C: 'Claude', H: 'Heimis', Á: 'Árna' }
 
 // Dative names for the "Hjá <X> núna" heading of pull --for.
 const DATIVE = { C: 'Claude', H: 'Heimi', Á: 'Árna' }

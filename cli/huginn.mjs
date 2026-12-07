@@ -15,7 +15,7 @@ import {
   whoamiText,
 } from './lib/format.mjs'
 import { mineNow } from './lib/mine.mjs'
-import { bodyWarnings, mirrorTargets, planMirror } from './lib/mirror.mjs'
+import { boardWarnings, bodyWarnings, mirrorTargets, planMirror } from './lib/mirror.mjs'
 import { downloadFile } from './lib/ops.mjs'
 import { dayOf } from './lib/snooze.mjs'
 import { executeMirror, listFolders, readExisting, syncReport } from './lib/sync.mjs'
@@ -135,7 +135,7 @@ async function sync(argv, globalFlags) {
   const targets = mirrorTargets(data, now, folders)
   const plan = planMirror(data, readExisting(outDir, targets), { now, folders })
   const result = await executeMirror(outDir, plan, { download: (path) => downloadFile(client, path), dryRun })
-  result.warnings.push(...bodyWarnings(data, now))
+  result.warnings.push(...bodyWarnings(data, now), ...boardWarnings(data, dayOf(now)))
 
   // Failed entries are listed and the run ends with exit code 1, after
   // everything else, STATUS.md included, has been written.

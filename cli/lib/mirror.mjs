@@ -1,5 +1,7 @@
 import { createHash } from 'node:crypto'
-import { oneLine, shortId, statusMarkdown } from './format.mjs'
+import { KIND_LABEL, actionParts, answerText } from './actions.mjs'
+import { GENITIVE, oneLine, shortId, statusMarkdown } from './format.mjs'
+import { dayOf, itemSnooze } from './snooze.mjs'
 import { PLAN_NAMES, STATUS_NAMES, isOpen } from './status.mjs'
 
 // Pure side of huginn sync: which items and files go into docs/huginn, under
@@ -158,6 +160,36 @@ export function bodyWarnings(data, now) {
     )
 }
 
+// Cards that break the rule of the board: a person waited on always has an
+// action or a question on the card. A waiting card the service user created
+// that waits on a person with neither is warned about, unless it is snoozed. A
+// card a person created is theirs to leave as they like. A parked card carries
+// nothing open. Sorted by the creation of the card, then id.
+export function boardWarnings(data, today) {
+  const participants = data.participants ?? []
+  const actions = data.actions ?? []
+  const questions = data.questions ?? []
+  const service = participants.find((p) => p.is_service)
+  const openActions = (item) => actions.filter((a) => a.item_id === item.id && !a.done_at)
+  const openQuestions = (item) => questions.filter((q) => q.item_id === item.id && (q.answer === null || q.answer === undefined))
+  const card = (item) => `Spjaldið "${oneLine(item.title)}" #${shortId(item.id)}`
+  const out = []
+  for (const item of [...(data.items ?? [])].sort(byCreated)) {
+    if (item.status === 'waiting' && item.waiting_on) {
+      const p = participants.find((x) => x.user_id === item.waiting_on)
+      if (!p || p.is_service || !service || item.created_by !== service.user_id) continue
+      if (openActions(item).some((a) => a.owner === p.user_id)) continue
+      if (openQuestions(item).some((q) => q.asked_to === p.user_id)) continue
+      if (itemSnooze(item, actions, questions, today) !== null) continue
+      const name = GENITIVE[p.short] ?? oneLine(p.display_name)
+      out.push(`${card(item)} bíður ${name} án handtaks eða spurningar til hans. Skrifaðu handtak eða færðu spjaldið.`)
+    } else if (item.status === 'parked' && (openActions(item).length || openQuestions(item).length)) {
+      out.push(`${card(item)} er í bið en ber opið handtak eða ósvaraða spurningu.`)
+    }
+  }
+  return out
+}
+
 // The last segment uploads produce: a uuid, an underscore, then
 // storageSafeName(name), which only keeps A-Z, a-z, 0-9, dot, underscore and
 // dash (src/vinnubord/lib/upload.ts and its copy in write.mjs).
@@ -239,6 +271,36 @@ function actionState(a) {
   return a.cancelled ? 'fellt niður' : a.done_at ? 'lokið' : 'opið'
 }
 
+// actionParts with the columns a row from an older database may lack.
+function partsOf(a) {
+  return actionParts({ ...a, body: a.body ?? '', title: a.title ?? null, advice: a.advice ?? null })
+}
+
+// yesno and text actions carry an answer once closed, check actions do not.
+function hasAnswer(a) {
+  return !a.cancelled && (a.kind === 'yesno' || a.kind === 'text')
+}
+
+// Closed by a person and not yet handled by a session (migration 0018 sets
+// handled_at when the service user closes an action or it is cancelled).
+function unhandled(a) {
+  return Boolean(a.done_at) && !a.cancelled && a.handled_at === null
+}
+
+// "2026-12-14, Bíður RV", the reason only when there is one.
+function snoozeText(until, reason) {
+  const why = oneLine(reason)
+  return `${oneLine(until)}${why ? `, ${why}` : ''}`
+}
+
+// "- #a2, lokið 2026-10-31 af Árni (Á), svar: Nei, af því, óunnið: Má þetta standa?"
+function closedLine(a, participants) {
+  const answer = hasAnswer(a) ? `, svar: ${answerText(a, oneLine)}` : ''
+  const mark = unhandled(a) ? ', óunnið' : ''
+  const text = clip(partsOf(a).title, CLOSED_LINE_MAX)
+  return `- #${shortId(a.id)}, ${actionState(a)} ${day(a.done_at)} af ${person(a.done_by, participants)}${answer}${mark}${text ? `: ${text}` : ''}`
+}
+
 // A plan with its rulings: an open plan in item.md, a done one in saga.md.
 function planBlock(plan, rulings) {
   const lines = [`### ${oneLine(plan.name)}`, '', `- Staða: ${PLAN_NAMES[plan.status] ?? oneLine(plan.status)}`]
@@ -264,6 +326,9 @@ function planBlock(plan, rulings) {
 function actionBlock(a, participants, withPayload) {
   const lines = [`### Handtak #${shortId(a.id)}, ${actionState(a)}`, '']
   lines.push(`- Eigandi: ${person(a.owner, participants)}`)
+  if (a.kind && a.kind !== 'check') lines.push(`- Gerð: ${KIND_LABEL[a.kind] ?? oneLine(a.kind)}`)
+  if (oneLine(a.title)) lines.push(`- Fyrirsögn: ${oneLine(a.title)}`)
+  if (!a.done_at && a.snoozed_until) lines.push(`- Frestað til: ${snoozeText(a.snoozed_until, a.snooze_reason)}`)
   if (a.created_at) lines.push(`- Stofnað: ${iso(a.created_at)}`)
   if (a.updated_at) lines.push(`- Breytt: ${iso(a.updated_at)}, af ${person(a.updated_by, participants)}`)
   if (a.cancelled) {
@@ -271,9 +336,11 @@ function actionBlock(a, participants, withPayload) {
     lines.push(`- Fellt niður: ${iso(a.done_at)}, af ${person(a.done_by, participants)}${reason ? `, ástæða: ${reason}` : ''}`)
   } else if (a.done_at) {
     lines.push(`- Lokið: ${iso(a.done_at)}, af ${person(a.done_by, participants)}`)
+    if (hasAnswer(a)) lines.push(`- Svar: ${answerText(a, oneLine)}`)
   }
   lines.push('')
   if (multiLine(a.body)) lines.push(multiLine(a.body), '')
+  if (oneLine(a.advice)) lines.push(`Ráðlegging: ${multiLine(a.advice)}`, '')
   const payload = multiLine(a.payload)
   if (payload && withPayload) lines.push(fenced(a.payload), '')
   if (payload && !withPayload) lines.push(`Kóði: ${payload.length} stafir, ekki speglaður. Hann er í Huginn (huginn pull --json, actions, payload).`, '')
@@ -289,6 +356,7 @@ export function renderItemMd(item, plans, actions, questions, rulings, participa
   const lines = [`# ${oneLine(item.title)}`, '']
   const meta = [`Auðkenni: ${oneLine(item.id)}`, `Staða: ${STATUS_NAMES[item.status] ?? oneLine(item.status)}`]
   if (item.status === 'waiting' && item.waiting_on) meta.push(`Bíður eftir: ${person(item.waiting_on, participants)}`)
+  if (item.snoozed_until) meta.push(`Frestað til: ${snoozeText(item.snoozed_until, item.snooze_reason)}`)
   if (module) meta.push(`Módúll: ${oneLine(module.name)} (${oneLine(module.slug)})`)
   const tags = (item.tags ?? []).map(oneLine).filter(Boolean)
   if (tags.length) meta.push(`Merki: ${tags.join(', ')}`)
@@ -332,10 +400,7 @@ export function renderItemMd(item, plans, actions, questions, rulings, participa
     for (const a of openActions) lines.push(...actionBlock(a, participants, true))
     if (closedActions.length) {
       lines.push(`Lokin handtök, fullur texti er í ${HISTORY_FILE}:`, '')
-      for (const a of closedActions) {
-        const text = clip(a.body, CLOSED_LINE_MAX)
-        lines.push(`- #${shortId(a.id)}, ${actionState(a)} ${day(a.done_at)} af ${person(a.done_by, participants)}${text ? `: ${text}` : ''}`)
-      }
+      for (const a of closedActions) lines.push(closedLine(a, participants))
       lines.push('')
     }
   }
@@ -483,7 +548,8 @@ export function mirrorTargets(data, now, folders = []) {
     claimed.add(slug)
     targets.push(...itemTargets(item, data, slug, false))
   }
-  targets.push({ path: STATUS_FILE, kind: 'md', source: STATUS_FILE, content: statusMarkdown(data, data.participants ?? []) })
+  const status = statusMarkdown(data, data.participants ?? [], { today: dayOf(now), all: true })
+  targets.push({ path: STATUS_FILE, kind: 'md', source: STATUS_FILE, content: status })
   return targets
 }
 

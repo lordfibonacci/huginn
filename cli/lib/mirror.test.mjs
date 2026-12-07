@@ -7,6 +7,7 @@ import {
   BAD_STORAGE_PATH,
   BODY_WARN_CHARS,
   MIRROR_MAX_BYTES,
+  boardWarnings,
   bodyWarnings,
   itemSlug,
   itemsToMirror,
@@ -20,6 +21,7 @@ import {
 } from './mirror.mjs'
 import { executeMirror, listFolders, readExisting, resolveInside, syncReport } from './sync.mjs'
 import { storageSafeName } from './write.mjs'
+import { statusMarkdown } from './format.mjs'
 
 const NOW = Date.parse('2026-10-31T12:00:00Z')
 const MB = 1024 * 1024
@@ -588,7 +590,7 @@ describe('saga.md', () => {
 
   it('cuts by code points so an emoji is never split', () => {
     const data = fullBoard()
-    data.actions[0].body = 'x'.repeat(139) + '😀' + 'yyyy'
+    data.actions[0].title = 'x'.repeat(139) + '😀' + 'yyyy'
     const line = renderFull(data).md.split('\n').find((l) => l.startsWith('- #c2000000'))
     expect(line.endsWith('x'.repeat(139) + '😀...')).toBe(true)
     expect(line).not.toMatch(/[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/)
@@ -601,9 +603,9 @@ describe('saga.md', () => {
     expect(line).toBe('- #c2000000, lokið 2026-10-06 af Heimir (H)')
   })
 
-  it('cuts a long closed action to 140 characters on one line', () => {
+  it('cuts a long closed action title to 140 characters on one line', () => {
     const data = fullBoard()
-    data.actions[0].body = 'Lína eitt\n' + 'x'.repeat(200)
+    data.actions[0].title = 'Lína eitt\n' + 'x'.repeat(200)
     const line = renderFull(data).md.split('\n').find((l) => l.startsWith('- #c2000000'))
     expect(line).toBe('- #c2000000, lokið 2026-10-06 af Heimir (H): Lína eitt ' + 'x'.repeat(130) + '...')
   })
@@ -649,6 +651,185 @@ describe('saga.md', () => {
       actions: [{ id: 'c9000000-x', item_id: 'i1', body: 'Gert', owner: 'u-h', payload: null, done_at: '2026-10-06T00:00:00Z', done_by: 'u-h', created_at: '2026-10-03T00:00:00Z' }],
     })
     expect(planMirror(data, new Map(), { now: NOW, folders: ['verk-i1-i1'] }).map((e) => e.path)).toEqual(['verk-i1-i1/item.md', 'verk-i1-i1/saga.md', 'STATUS.md'])
+  })
+})
+
+describe('kinds, answers and snooze in the mirror', () => {
+  const sagaOf = (data) => mirrorTargets(data, NOW).find((t) => t.source === 'saga.md').content
+  const DONE = '2026-10-31T09:00:00Z'
+  function action(id, extra = {}) {
+    return {
+      id,
+      item_id: ITEM_ID,
+      body: 'Texti handtaksins',
+      title: null,
+      advice: null,
+      kind: 'check',
+      answer: null,
+      answer_text: null,
+      owner: 'u-h',
+      payload: null,
+      done_at: null,
+      done_by: null,
+      cancelled: false,
+      cancel_reason: null,
+      handled_at: null,
+      snoozed_until: null,
+      snooze_reason: null,
+      created_at: '2026-10-10T00:00:00Z',
+      ...extra,
+    }
+  }
+  function closedLine(data, id) {
+    return renderFull(data).md.split('\n').find((l) => l.startsWith(`- #${id}`))
+  }
+
+  it('gives an open action its kind, title, snooze and advice', () => {
+    const data = fullBoard()
+    data.actions = [
+      action('a1', {
+        kind: 'yesno',
+        title: 'Má þetta standa?',
+        body: 'Útgáfa B er tilbúin.',
+        advice: 'Já, B er betri.',
+        snoozed_until: '2026-12-14',
+        snooze_reason: 'Bíður\nRV',
+      }),
+    ]
+    expect(renderFull(data).md).toContain(
+      '### Handtak #a1, opið\n\n- Eigandi: Heimir (H)\n- Gerð: Já eða nei\n- Fyrirsögn: Má þetta standa?\n- Frestað til: 2026-12-14, Bíður RV\n- Stofnað: 2026-10-10T00:00:00.000Z\n\nÚtgáfa B er tilbúin.\n\nRáðlegging: Já, B er betri.\n',
+    )
+  })
+
+  it('gives a check action no kind line, a legacy action no title line, and a snooze without reason no comma', () => {
+    const data = fullBoard()
+    data.actions = [action('a1', { snoozed_until: '2026-12-14' })]
+    expect(renderFull(data).md).toContain(
+      '### Handtak #a1, opið\n\n- Eigandi: Heimir (H)\n- Frestað til: 2026-12-14\n- Stofnað: 2026-10-10T00:00:00.000Z\n\nTexti handtaksins\n\n## Spurningar',
+    )
+  })
+
+  it('writes the answer on a closed line and marks one a person closed and no session handled', () => {
+    const data = fullBoard()
+    data.actions = [
+      action('a2', { kind: 'yesno', title: 'Má þetta standa?', answer: 'no', answer_text: 'af því', done_at: DONE, done_by: 'u-a', handled_at: '2026-10-31T10:00:00Z' }),
+      action('a3', { kind: 'yesno', title: 'Má þetta standa?', answer: 'no', answer_text: 'af\nþví', done_at: DONE, done_by: 'u-a' }),
+      action('a4', { kind: 'text', title: 'Hvaða litur?', answer_text: 'Blár', done_at: DONE, done_by: 'u-h', handled_at: DONE }),
+      action('a5', { title: 'Keyra SQL', done_at: DONE, done_by: 'u-h' }),
+      action('a6', { title: 'Keyra SQL', done_at: DONE, done_by: 'u-c', handled_at: DONE }),
+      action('a7', { kind: 'yesno', title: 'Hætt við', done_at: DONE, done_by: 'u-c', cancelled: true }),
+    ]
+    expect(closedLine(data, 'a2')).toBe('- #a2, lokið 2026-10-31 af Árni (Á), svar: Nei, af því: Má þetta standa?')
+    expect(closedLine(data, 'a3')).toBe('- #a3, lokið 2026-10-31 af Árni (Á), svar: Nei, af því, óunnið: Má þetta standa?')
+    expect(closedLine(data, 'a4')).toBe('- #a4, lokið 2026-10-31 af Heimir (H), svar: Svar: Blár: Hvaða litur?')
+    expect(closedLine(data, 'a5')).toBe('- #a5, lokið 2026-10-31 af Heimir (H), óunnið: Keyra SQL')
+    expect(closedLine(data, 'a6')).toBe('- #a6, lokið 2026-10-31 af Claude (C): Keyra SQL')
+    expect(closedLine(data, 'a7')).toBe('- #a7, fellt niður 2026-10-31 af Claude (C): Hætt við')
+  })
+
+  it('clips the closed line to the title of a legacy action, not its whole body', () => {
+    const data = fullBoard()
+    data.actions = [action('a8', { body: 'Samþykkja útgáfu\n\nLengri texti sem á ekki heima í línunni.', done_at: DONE, done_by: 'u-h', handled_at: DONE })]
+    expect(closedLine(data, 'a8')).toBe('- #a8, lokið 2026-10-31 af Heimir (H): Samþykkja útgáfu')
+  })
+
+  it('keeps the answer of yesno and text actions in saga.md, after the done line', () => {
+    const data = fullBoard()
+    data.actions = [
+      action('a2', { kind: 'yesno', title: 'Má þetta standa?', answer: 'yes', done_at: DONE, done_by: 'u-a' }),
+      action('a4', { kind: 'text', title: 'Hvaða litur?', answer_text: 'Blár', done_at: DONE, done_by: 'u-h' }),
+      action('a5', { title: 'Keyra SQL', done_at: DONE, done_by: 'u-h' }),
+    ]
+    const saga = sagaOf(data)
+    expect(saga).toContain('- Lokið: 2026-10-31T09:00:00.000Z, af Árni (Á)\n- Svar: Já\n')
+    expect(saga).toContain('- Lokið: 2026-10-31T09:00:00.000Z, af Heimir (H)\n- Svar: Svar: Blár\n')
+    const check = saga.slice(saga.indexOf('### Handtak #a5'))
+    expect(check).toContain('- Lokið: 2026-10-31T09:00:00.000Z, af Heimir (H)\n\n')
+    expect(check).not.toContain('- Svar:')
+  })
+
+  it('shows the snooze of the item after Bíður eftir, or after Staða when it waits on nobody', () => {
+    const data = fullBoard()
+    data.items[0].snoozed_until = '2026-12-14'
+    data.items[0].snooze_reason = 'Bíður RV'
+    expect(renderFull(data).md).toContain('- Bíður eftir: Heimir (H)\n- Frestað til: 2026-12-14, Bíður RV\n- Módúll:')
+    const alone = board([item('i1', { snoozed_until: '2026-12-14', snooze_reason: null })])
+    const md = mirrorTargets(alone, NOW).find((t) => t.source === 'item.md').content
+    expect(md).toContain('- Staða: Nýtt\n- Frestað til: 2026-12-14\n- Stofnað:')
+    expect(renderFull(fullBoard()).md).not.toContain('Frestað til')
+  })
+
+  it('writes STATUS.md as pull --all does on the day of now', () => {
+    const data = board([item('i1', { status: 'parked' }), item('i2', { snoozed_until: '2026-12-14' })])
+    const status = mirrorTargets(data, NOW).find((t) => t.source === 'STATUS.md').content
+    expect(status).toBe(statusMarkdown(data, participants, { today: '2026-10-31', all: true }))
+    expect(status).toContain('## Í bið\n- ')
+    expect(status).toContain('## Frestað\n- ')
+  })
+})
+
+describe('boardWarnings', () => {
+  const waiting = (id, extra = {}) => item(id, { status: 'waiting', waiting_on: 'u-h', created_by: 'u-c', ...extra })
+  const open = (id, itemId, owner, extra = {}) => ({ id, item_id: itemId, body: 'x', owner, done_at: null, snoozed_until: null, created_at: '2026-10-02T00:00:00Z', ...extra })
+  const question = (id, itemId, to, answer = null) => ({ id, item_id: itemId, body: '?', asked_by: 'u-c', asked_to: to, answer, created_at: '2026-10-02T00:00:00Z' })
+  const NOBODY = 'Spjaldið "Verk i04" #i04 bíður Heimis án handtaks eða spurningar til hans. Skrifaðu handtak eða færðu spjaldið.'
+  const PARKED = 'Spjaldið "Verk i05" #i05 er í bið en ber opið handtak eða ósvaraða spurningu.'
+
+  it('warns about a card Claude left waiting on a person with nothing of theirs on it', () => {
+    const data = board([waiting('i04')], {
+      actions: [open('a1', 'i04', 'u-c'), open('a2', 'i04', 'u-h', { done_at: '2026-10-20T00:00:00Z' })],
+      questions: [question('q1', 'i04', 'u-a'), question('q2', 'i04', 'u-h', 'Já')],
+    })
+    expect(boardWarnings(data, '2026-10-31')).toEqual([NOBODY])
+  })
+
+  it('names another participant by display name', () => {
+    const P = { id: 'p-r', user_id: 'u-r', short: 'RV', display_name: 'Rúnar\nV', is_service: false, project_id: 'pr' }
+    const data = board([waiting('i04', { waiting_on: 'u-r' })], { participants: [...participants, P] })
+    expect(boardWarnings(data, '2026-10-31')).toEqual([
+      'Spjaldið "Verk i04" #i04 bíður Rúnar V án handtaks eða spurningar til hans. Skrifaðu handtak eða færðu spjaldið.',
+    ])
+  })
+
+  it('is quiet when the person has an open action or question, created the card, the card is snoozed or waits on Claude', () => {
+    const today = '2026-10-31'
+    expect(boardWarnings(board([waiting('i04')], { actions: [open('a1', 'i04', 'u-h')] }), today)).toEqual([])
+    expect(boardWarnings(board([waiting('i04')], { questions: [question('q1', 'i04', 'u-h')] }), today)).toEqual([])
+    expect(boardWarnings(board([waiting('i04', { created_by: 'u-h' })]), today)).toEqual([])
+    expect(boardWarnings(board([waiting('i04', { snoozed_until: '2026-11-02' })]), today)).toEqual([])
+    expect(boardWarnings(board([waiting('i04', { waiting_on: 'u-c' })]), today)).toEqual([])
+    expect(boardWarnings(board([waiting('i04', { waiting_on: null })]), today)).toEqual([])
+    expect(boardWarnings(board([waiting('i04', { waiting_on: 'u-unknown' })]), today)).toEqual([])
+    // A snooze that has run out does not hide the card.
+    expect(boardWarnings(board([waiting('i04', { snoozed_until: '2026-10-31' })]), today)).toEqual([NOBODY])
+  })
+
+  it('warns about a parked card that carries an open action or an unanswered question', () => {
+    const today = '2026-10-31'
+    const parked = (id) => item(id, { status: 'parked' })
+    expect(boardWarnings(board([parked('i05')], { actions: [open('a1', 'i05', 'u-h')] }), today)).toEqual([PARKED])
+    expect(boardWarnings(board([parked('i05')], { questions: [question('q1', 'i05', 'u-h')] }), today)).toEqual([PARKED])
+    expect(
+      boardWarnings(
+        board([parked('i05')], {
+          actions: [open('a1', 'i05', 'u-h', { done_at: '2026-10-20T00:00:00Z' })],
+          questions: [question('q1', 'i05', 'u-h', 'Nei')],
+        }),
+        today,
+      ),
+    ).toEqual([])
+  })
+
+  it('sorts by the creation of the card, then id', () => {
+    const data = board(
+      [
+        item('i05', { status: 'parked', created_at: '2026-10-03T00:00:00Z' }),
+        waiting('i04', { created_at: '2026-10-05T00:00:00Z' }),
+        waiting('i03', { created_at: '2026-10-03T00:00:00Z' }),
+      ],
+      { actions: [open('a1', 'i05', 'u-h')] },
+    )
+    expect(boardWarnings(data, '2026-10-31').map((w) => w.match(/#(i\d+)/)[1])).toEqual(['i03', 'i05', 'i04'])
   })
 })
 
