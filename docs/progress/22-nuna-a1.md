@@ -10,11 +10,11 @@ Data and rules only. Nothing can be clicked yet: the buttons come in plans B and
 - `src/vinnubord/lib/snooze.ts`: the snooze day rules and `itemSnooze`, the computed snoozed card (it waits on someone who owns an open action on it, every open action on it is snoozed, no question is open). Never stored.
 - `src/vinnubord/lib/mine.ts`: `mineNow` (the viewer's active actions, open questions and cards that wait on them with nothing of theirs on them) and `boardToday`, which computes the rules once per board load. No rule reads the clock: the day is passed in.
 - `src/vinnubord/lib/actions.ts`: title, body and advice of an action.
-- `countBucket(item, day)` in `status.ts`: `mine` for a card in `day.mine`, `parked` for a snoozed card, otherwise by status.
+- `countBucket(item, day)` in `status.ts`: `null` for a closed card, `parked` for a parked or snoozed open card, then `mine` for a card in `day.mine`, otherwise by status.
 - Card tone: a snoozed card is stone with "Frestað til". Coral, the "hjá þér" pill and the chip on the card all read `day.mine` through `boardToday`. A build ruling: every open card in the viewer's `day.mine` is coral, not only waiting cards, because spec 6 says the coral tone and the pill follow `mineNow` lines and no other rule.
 - Database side: a person's answer hands a card that is waiting on them to the service user when they have nothing else open on it (`answer_moves_item`), and new work (an action, a question, a plan entering building or done) wakes a snoozed card.
 
-780 vitest tests, `npm run build` green, `npm run smoke:hg` printed `ok 16/16`.
+781 vitest tests, `npm run build` green, `npm run smoke:hg` printed `ok 16/16`.
 
 ## The migration
 
@@ -41,7 +41,7 @@ A snoozed card would also show stone with "Frestað til", but nothing can snooze
 
 ## Open
 
-1. The two Minor edge cases of Task 1, the Minor of Task 2 and the Minor of Task 3 above, unless the final review fixes them.
+1. The final review triaged the task review minors above: the ones it fixed are done, the rest are listed below.
 2. Plan A2 (CLI) is next.
 3. O1, plan B: the search index (`src/vinnubord/lib/search.ts`) reads only the action body; once sessions write title and advice, an action's heading is not searchable. One line plus a test.
 4. O2, plan B: the label "Bíður þín" reads `waiting_on` while the tone reads `day.mine`, and from the merge a coral card can read "Bíður Árni" (two cards on metta today). Decide the label rule where plan B adds the back mark to cards.
@@ -49,4 +49,4 @@ A snoozed card would also show stone with "Frestað til", but nothing can snooze
 6. O4, next migration: rename `hg_actions_answered_trg` to `hg_actions_move_ball_trg` so it fires after `hg_actions_log_event_trg` (history shows `item.status` before `action.done` today; 0003 named the question trigger that way on purpose). Not worth a 0018b alone.
 7. O5, plan B (next smoke change): scenario 16 does not assert the question wake, the plan wake, park or close clearing a snooze, or `hg_unread` skipping the four kinds.
 8. O6, live residue: the Task 3 board check left two history events (`item.snoozed`, `item.woken`, actor C, 2026-12-07 13:07 UTC) on card 45e5863b "Kennsla: Áhættumat". Never unread; the history tab shows them as other kinds until plan B names them. Deleting them is a delete on the live DB and needs Heimir's go; harmless if left.
-9. Kept earlier minors that can wait: m1, m2 (no plan needs them), m3 (plan B reader handles title equal to body), m4 (cosmetic).
+9. Kept earlier minors that can wait: (a) a title or advice edit on a closed action logs `action.updated` without moving `updated_at` (unreachable, no path edits a closed action); (b) an action inserted already closed by a person never hands the card over (no path does that); (c) `actionParts` strips the Ráðlegging paragraph before counting paragraphs, so a heading plus an advice paragraph gives the same text as title and body (plan B's reader leaves the body out when it equals the title); (d) a cosmetic indent in the factory lines of `recent.test.ts` and `panel.test.ts`.
