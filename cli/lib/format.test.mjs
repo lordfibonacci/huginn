@@ -820,6 +820,16 @@ describe('questions in pull', () => {
     )
   })
 
+  it('pull --for the service user: an asked action it owns is in the list, not repeated in the footer', () => {
+    const d = board([cards[0]], {
+      actions: [action('a1', { title: 'Senda prófpóst', owner: 'u-c' })],
+      comments: [coms[0]],
+    })
+    const out = mineText(d, participants, 'u-c', TODAY)
+    expect(out).toContain('Spurt í handtaki: Senda prófpóst #a1')
+    expect(out).not.toContain('## Spurt, bíður Claude')
+  })
+
   it('the footer shows without lines, and names a snooze', () => {
     const d = board([cards[0]], {
       actions: [{ ...acts[0], snoozed_until: '2026-12-20' }],

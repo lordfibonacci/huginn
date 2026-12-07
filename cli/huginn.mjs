@@ -97,6 +97,7 @@ async function pull(argv, flags) {
   if (flags.brief !== undefined && flags.brief !== true) throw new Error('--brief tekur ekkert gildi.')
   if (flags.brief && flags.since !== undefined) throw new Error('--brief og --since fara ekki saman.')
   if (flags.all !== undefined && flags.all !== true) throw new Error('--all tekur ekkert gildi.')
+  if (flags.unanswered !== undefined && flags.unanswered !== true) throw new Error('--unanswered tekur ekkert gildi.')
   if (flags.for !== undefined) {
     if (flags.brief !== undefined || flags.since !== undefined) throw new Error('--for fer ekki með --brief eða --since.')
     if (typeof flags.for !== 'string' || !flags.for.trim()) throw new Error('--for þarf skammstöfun þátttakanda, t.d. --for H.')

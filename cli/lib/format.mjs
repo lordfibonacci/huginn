@@ -59,7 +59,8 @@ function snoozeText(until, reason, word) {
 
 // "[tone] titill, staða, hver, hvenær #id". Who is the participant a waiting item
 // waits on, otherwise the creator. When is updated_at. With a snooze ({ until,
-// reason }) the status reads "Frestað til ..." and the tone is stone.
+// reason }) the status reads "Frestað til ..." and the tone is stone. With asked
+// (and no snooze) the card reads "bíður <service user>, spurt í handtaki".
 export function itemLine(item, participants, snooze = null, asked = false) {
   const isAsked = asked && !snooze
   const who = isAsked
@@ -93,8 +94,9 @@ function kindPart(action) {
   return action.kind && action.kind !== 'check' ? `, ${KIND_LABEL[action.kind] ?? oneLine(action.kind)}` : ''
 }
 
-// Default view: owner, kind and title. With all: the snooze, the whole text,
-// the advice and the edit mark too.
+// Default view: owner, kind, the mark (spurt when a question is pending, Claude
+// svaraði when the service user has answered) and title. With all: the snooze,
+// the whole text, the advice and the edit mark too.
 function actionLine(action, participants, all, today, threads, serviceId) {
   const parts = partsOf(action)
   const thread = threads.get(action.id) ?? []
@@ -191,6 +193,7 @@ export function mineText(data, participants, userId, today) {
   const lines = mineNow(board, userId, today)
   const out = [`# Hjá ${name} núna (${lines.length})`, '']
   const footer = () => {
+    if (userId === serviceIdOf(board.participants)) return
     const asked = mineAsked(board, userId)
     if (!asked.length) return
     out.push(`## Spurt, bíður Claude (${asked.length})`)
@@ -347,7 +350,8 @@ export function unansweredText(u, participants) {
 // mineNow on the given day (active actions, open questions and waiting cards
 // with nothing of theirs on them), in the order statusMarkdown lists the
 // "Bíður <X>" groups. Every participant is listed, zero included. The service
-// user's entry also carries answers, the number of unhandled answers.
+// user's entry also carries answers (the number of unhandled answers), asks (the
+// actions with a pending question) and chat (cards with unanswered chat).
 export function briefCounts(data, participants, today) {
   const board = boardOf(data)
   const answers = unhandledAnswers(data).length

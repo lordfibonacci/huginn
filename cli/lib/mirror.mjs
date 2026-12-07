@@ -288,7 +288,7 @@ function snoozeText(until, reason) {
   return `${oneLine(until)}${why ? `, ${why}` : ''}`
 }
 
-// "- #a2, lokið 2026-10-31 af Árni (Á), svar: Nei, af því, óunnið: Má þetta standa?"
+// "- #a2, lokið 2026-10-31 af Árni (Á), svar: Nei, af því, óunnið, ósvöruð spurning í þræði: Má þetta standa?"
 function closedLine(a, participants, thread = [], serviceId = null) {
   const answer = hasAnswer(a) ? `, svar: ${answerOf(a)}` : ''
   const asked = isUnhandled(a) && pendingAsks(a, thread, serviceId).length > 0 ? ', ósvöruð spurning í þræði' : ''

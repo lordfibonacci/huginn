@@ -595,6 +595,14 @@ describe('the thread of an action', () => {
     expect(md).not.toMatch(/^ +$/m)
   })
 
+  it('a thread message loses control characters and keeps its lines', () => {
+    const data = threadBoard()
+    data.comments.push(msg('c7', { action_id: AID, user_id: 'u-c', body: 'Fyrst\u001b[31m\r\nAnnað', created_at: '2026-12-07T10:05:00Z' }))
+    const md = itemMd(data)
+    expect(md).not.toContain('\u001b')
+    expect(md).toContain('Claude (C): Fyrst[31m\n  Annað\n')
+  })
+
   it('saga.md carries the thread of a closed action', () => {
     const data = threadBoard()
     data.comments.push(msg('c5', { action_id: DID, body: 'Gert.', user_id: 'u-c', created_at: '2026-12-06T10:00:00Z' }))
