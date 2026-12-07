@@ -78,13 +78,17 @@ function ActionRow({ action, group, today, owner, closer, isNew, onRead }: RowPr
     <li className={`hg-act${quiet ? ' hg-act-quiet' : ''}${cancelled ? ' hg-act-cancelled' : ''}${isNew ? ' hg-fresh' : ''}`}>
       <div className="hg-act-row">
         {action.kind === 'check' && !cancelled && (
-          <input
-            type="checkbox"
-            checked={done}
-            disabled={busy}
-            onChange={() => void toggle()}
-            aria-label={t('vinnubord.panel.actionDone', { body: parts.title })}
-          />
+          // The label gives the 22 px box a 44 px target, so a near miss on a phone
+          // does not open the reader instead.
+          <label className="hg-act-check">
+            <input
+              type="checkbox"
+              checked={done}
+              disabled={busy}
+              onChange={() => void toggle()}
+              aria-label={t('vinnubord.panel.actionDone', { body: parts.title })}
+            />
+          </label>
         )}
         <button
           type="button"
