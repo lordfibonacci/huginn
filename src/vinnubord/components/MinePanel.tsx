@@ -2,9 +2,9 @@ import { useEffect, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { formatStampShort } from '../../shared/lib/dateUtils'
 import { actionParts, answerView, answerWords } from '../lib/actions'
-import { mineDone, mineNow, mineSnoozed, type BoardToday, type MineLine } from '../lib/mine'
-import { snoozeDay } from '../lib/snooze'
-import type { Action, BoardData, Item } from '../lib/types'
+import { mineAsked, mineDone, mineNow, mineSnoozed, type BoardToday, type MineLine } from '../lib/mine'
+import { isSnoozed, snoozeDay } from '../lib/snooze'
+import type { Action, BoardData, Comment, Item } from '../lib/types'
 import { ActionCheck, useActionDone } from './panel/ActionList'
 import { ActionReader } from './panel/ActionReader'
 import { QuestionReader } from './panel/QuestionReader'
@@ -42,6 +42,7 @@ function nextOf(lines: MineLine[], id: string): MineOpen {
 export function MinePanel({ data, viewerId, day, now, reading, onRead, onOpenItem }: Props) {
   const { t } = useTranslation()
   const lines = mineNow(data, viewerId, day.today)
+  const asked = mineAsked(data, viewerId)
   const later = mineSnoozed(data, viewerId, day.today)
   const done = mineDone(data, viewerId, now)
 
@@ -99,6 +100,35 @@ export function MinePanel({ data, viewerId, day, now, reading, onRead, onOpenIte
       return <CheckRow key={`${l.kind}:${id}`} action={l.action} {...props} />
     }
     return <Row key={`${l.kind}:${id}`} {...props} />
+  }
+
+  // An action that waits on Claude: when it was asked, the card, and the day it
+  // comes back when it is also snoozed.
+  const askedRow = (a: { action: Action; item: Item; asks: Comment[] }) => {
+    const stamp = a.asks[0].created_at
+    const back = isSnoozed(a.action.snoozed_until, day.today) ? a.action.snoozed_until : null
+    return (
+      <Row
+        key={`asked:${a.action.id}`}
+        quiet
+        short={short}
+        name={name}
+        title={actionParts(a.action).title}
+        meta={
+          <>
+            {stamp && `${t('vinnubord.mine.askedSet', { when: formatStampShort(stamp) })} · `}
+            {a.item.title}
+            {back && (
+              <>
+                {' · '}
+                <span className="hg-back-day">{t('vinnubord.panel.act.backOn', { day: snoozeDay(back) })}</span>
+              </>
+            )}
+          </>
+        }
+        onClick={() => onRead({ kind: 'action', id: a.action.id })}
+      />
+    )
   }
 
   const snoozedRow = (s: { action: Action; item: Item; until: string; reason: string | null }) => {
@@ -188,6 +218,12 @@ export function MinePanel({ data, viewerId, day, now, reading, onRead, onOpenIte
         </header>
         <div className="hg-mine-body hg-pn-body">
           {lines.length > 0 ? <ul className="hg-pn-list">{lines.map(row)}</ul> : <p className="hg-mine-empty">{t('vinnubord.mine.empty')}</p>}
+          {asked.length > 0 && (
+            <details className="hg-details">
+              <summary>{t('vinnubord.mine.asked', { count: asked.length })}</summary>
+              <ul className="hg-pn-list">{asked.map(askedRow)}</ul>
+            </details>
+          )}
           {later.length > 0 && (
             <details className="hg-details">
               <summary>{t('vinnubord.mine.snoozed', { count: later.length })}</summary>

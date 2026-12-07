@@ -458,11 +458,13 @@
       "empty": "No item matches"
     },
     "mine": {
+      "asked": "Asked, waiting on Claude ({{count}})",
+      "askedSet": "asked {{when}}",
       "button": "With you now ({{count}})",
       "label": "With you now",
       "count_one": "{{count}} action",
       "count_other": "{{count}} actions",
-      "lead": "What only you can answer or do. Snoozed and done are folded below.",
+      "lead": "What only you can answer or do. Asked, snoozed and done are folded below.",
       "empty": "Nothing waits on you now.",
       "snoozed": "Snoozed ({{count}})",
       "done": "Dealt with in the last 7 days ({{count}})",
