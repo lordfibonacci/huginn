@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { addDays, dayOf, isBack, isSnoozed, itemSnooze, snoozeChoices, snoozeDay } from './snooze'
+import { addDays, dayOf, isBack, isSnoozed, itemSnooze, readerSnooze, snoozeChoices, snoozeDay } from './snooze'
 import type { Action, Item, Question } from './types'
 
 const ME = 'u-me'
@@ -103,5 +103,27 @@ describe('snoozeChoices', () => {
     ])
     expect(snoozeChoices('2027-01-31')[2].until).toBe('2027-02-28')
     expect(addDays('2026-12-31', 1)).toBe('2027-01-01')
+  })
+})
+
+describe('readerSnooze', () => {
+  const later = '2026-12-14'
+  const card = '2026-12-20'
+  it('the card snooze wins when both are snoozed', () => {
+    const a = action({ snoozed_until: later, snooze_reason: 'handtak' })
+    const i = item({ snoozed_until: card, snooze_reason: 'spjald' })
+    expect(readerSnooze(a, i, T)).toEqual({ on: 'item', until: card, reason: 'spjald' })
+  })
+  it('the card snooze shows for an action that is not snoozed', () => {
+    expect(readerSnooze(action(), item({ snoozed_until: card }), T)).toEqual({ on: 'item', until: card, reason: null })
+  })
+  it('the action snooze shows when the card snooze is not active', () => {
+    const a = action({ snoozed_until: later, snooze_reason: 'handtak' })
+    expect(readerSnooze(a, item({ snoozed_until: T }), T)).toEqual({ on: 'action', until: later, reason: 'handtak' })
+  })
+  it('null when neither is active or the action is closed', () => {
+    expect(readerSnooze(action({ snoozed_until: T }), item(), T)).toBeNull()
+    expect(readerSnooze(action({ done_at: '2026-12-07T10:00:00Z', snoozed_until: later }), item({ snoozed_until: card }), T)).toBeNull()
+    expect(readerSnooze(action({ cancelled: true }), item({ snoozed_until: card }), T)).toBeNull()
   })
 })

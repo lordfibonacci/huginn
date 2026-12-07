@@ -39,6 +39,22 @@ export function itemSnooze(item: Item, actions: Action[], questions: Question[],
   return { until: first.snoozed_until as string, reason: first.snooze_reason }
 }
 
+export type ReaderSnooze = Snooze & { on: 'item' | 'action' }
+
+// The snooze the action reader shows for an open action. The card's own snooze wins
+// (spec 6: "Taka spjaldið upp núna" instead), even when the action is snoozed too;
+// only then does the action's own snooze show. Null when closed or neither is snoozed.
+export function readerSnooze(
+  action: Pick<Action, 'done_at' | 'cancelled' | 'snoozed_until' | 'snooze_reason'>,
+  item: Pick<Item, 'snoozed_until' | 'snooze_reason'>,
+  today: string,
+): ReaderSnooze | null {
+  if (action.done_at !== null || action.cancelled) return null
+  if (isSnoozed(item.snoozed_until, today)) return { on: 'item', until: item.snoozed_until as string, reason: item.snooze_reason }
+  if (isSnoozed(action.snoozed_until, today)) return { on: 'action', until: action.snoozed_until as string, reason: action.snooze_reason }
+  return null
+}
+
 // UTC day arithmetic on 'YYYY-MM-DD'.
 export function addDays(day: string, n: number): string {
   return dayOf(Date.parse(`${day}T00:00:00Z`) + n * 86400000)

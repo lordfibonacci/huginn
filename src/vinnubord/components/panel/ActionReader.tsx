@@ -5,7 +5,7 @@ import { useAsyncAction } from '../../hooks/useAsyncAction'
 import { actionParts, answerView, answerWords, paragraphs } from '../../lib/actions'
 import { answerAction, markActionDone, snoozeAction, wakeAction, wakeItem } from '../../lib/api'
 import { linkParts } from '../../lib/chat'
-import { isSnoozed, snoozeDay } from '../../lib/snooze'
+import { readerSnooze, snoozeDay } from '../../lib/snooze'
 import type { Action, Item, Participant } from '../../lib/types'
 import { CopyButton } from '../CopyButton'
 import { SnoozeMenu } from './SnoozeMenu'
@@ -62,13 +62,13 @@ export function ActionReader({ action, item, participants, today, sequence, onGo
   const back = backLabel ?? act('back')
 
   const closed = action.done_at !== null || action.cancelled
-  const snoozed = !closed && isSnoozed(action.snoozed_until, today)
-  const itemSnoozed = !closed && !snoozed && isSnoozed(item.snoozed_until, today)
+  // The card's own snooze wins over the action's (spec 6), in the bar and the answer area.
+  const snooze = readerSnooze(action, item, today)
   const index = sequence.indexOf(action.id)
   const where = closed
     ? act('closedState')
-    : snoozed
-      ? act('snoozedState', { day: snoozeDay(action.snoozed_until as string) })
+    : snooze
+      ? act('snoozedState', { day: snoozeDay(snooze.until) })
       : index !== -1
         ? act('position', { index: index + 1, total: sequence.length })
         : ''
@@ -133,15 +133,15 @@ export function ActionReader({ action, item, participants, today, sequence, onGo
         </div>
       </>
     )
-  } else if (snoozed || itemSnoozed) {
-    const until = (snoozed ? action.snoozed_until : item.snoozed_until) as string
-    const reason = (snoozed ? action.snooze_reason : item.snooze_reason)?.trim() ?? ''
+  } else if (snooze) {
+    const onAction = snooze.on === 'action'
+    const reason = snooze.reason?.trim() ?? ''
     answerArea = (
       <>
         <div className="hg-ar-label">{act('snoozedHead')}</div>
         <div className="hg-ar-btns">
           <span className="hg-ar-when">
-            <span className="hg-back-day">{act('backOn', { day: snoozeDay(until) })}</span>
+            <span className="hg-back-day">{act('backOn', { day: snoozeDay(snooze.until) })}</span>
             {reason !== '' && `, ${reason}`}
           </span>
           <span className="hg-ar-spacer" />
@@ -149,9 +149,9 @@ export function ActionReader({ action, item, participants, today, sequence, onGo
             type="button"
             className="hg-btn"
             disabled={busy}
-            onClick={() => void run(() => (snoozed ? wakeAction(action.id) : wakeItem(item.id)))}
+            onClick={() => void run(() => (onAction ? wakeAction(action.id) : wakeItem(item.id)))}
           >
-            {snoozed ? act('wake') : act('wakeItem')}
+            {onAction ? act('wake') : act('wakeItem')}
           </button>
         </div>
       </>
