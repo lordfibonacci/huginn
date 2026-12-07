@@ -139,6 +139,7 @@ export type Action = {
   snooze_reason: string | null
   handled_at: string | null
   handled_by: string | null
+  reopened_at: string | null
 }
 
 export type Ruling = {
@@ -160,6 +161,9 @@ export type Comment = {
   module_id: string | null
   body: string
   user_id: string
+  action_id: string | null
+  asks: boolean
+  reply_to: string | null
 }
 
 export type Event = {

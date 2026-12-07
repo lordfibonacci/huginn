@@ -12,7 +12,7 @@ const ps: Participant[] = [
   { id: 'p3', created_at: null, project_id: 'pr', user_id: 'c', display_name: 'Claude', short: 'C', is_service: true },
 ]
 const c = (id: string, user: string, at: string, body = id): Comment =>
-  ({ id, created_at: at, project_id: 'pr', item_id: 'i1', module_id: null, body, user_id: user })
+  ({ id, created_at: at, project_id: 'pr', item_id: 'i1', module_id: null, body, user_id: user, action_id: null, asks: false, reply_to: null })
 const never = () => false
 
 describe('chatRows', () => {

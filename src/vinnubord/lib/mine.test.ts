@@ -20,7 +20,7 @@ function action(over: Partial<Action> = {}): Action {
     id: 'a1', created_at: '2026-12-02', project_id: 'pr', item_id: 'i1', body: 'x', owner: ME, created_by: null, payload: null,
     done_at: null, done_by: null, updated_at: null, updated_by: null, cancelled: false, cancel_reason: null,
     title: null, advice: null, kind: 'check', answer: null, answer_text: null, snoozed_until: null, snooze_reason: null,
-    handled_at: null, handled_by: null, ...over,
+    handled_at: null, handled_by: null, reopened_at: null, ...over,
   }
 }
 

@@ -41,7 +41,7 @@ function act(over: Partial<Action> = {}): Action {
     id: `a${n}`, created_at: '2026-12-01T00:00:00Z', project_id: 'p', item_id: 'i1', body: 'b', owner: 'u',
     created_by: null, payload: null, done_at: null, done_by: null, updated_at: null, updated_by: null,
     cancelled: false, cancel_reason: null, title: null, advice: null, kind: 'check', answer: null,
-    answer_text: null, snoozed_until: null, snooze_reason: null, handled_at: null, handled_by: null, ...over,
+    answer_text: null, snoozed_until: null, snooze_reason: null, handled_at: null, handled_by: null, reopened_at: null, ...over,
   }
 }
 

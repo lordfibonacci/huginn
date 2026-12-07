@@ -11,7 +11,7 @@ function item(over: Partial<Item> = {}): Item {
   }
 }
 const comment = (over: Partial<Comment>): Comment => ({
-  id: 'c', created_at: null, project_id: 'pr', item_id: 'i1', module_id: null, body: 'x', user_id: 'u', ...over,
+  id: 'c', created_at: null, project_id: 'pr', item_id: 'i1', module_id: null, body: 'x', user_id: 'u', action_id: null, asks: false, reply_to: null, ...over,
 })
 const file = (over: Partial<FileRow>): FileRow => ({
   id: 'f', created_at: null, project_id: 'pr', item_id: 'i1', name: 'a.md', storage_path: 'p', size: 1, mime: null,
@@ -25,7 +25,7 @@ const action = (over: Partial<Action>): Action => ({
   id: 'a', created_at: null, project_id: 'pr', item_id: 'i1', body: 'x', owner: 'u', created_by: null, payload: null,
   done_at: null, done_by: null, updated_at: null, updated_by: null, cancelled: false, cancel_reason: null,
     title: null, advice: null, kind: 'check', answer: null, answer_text: null, snoozed_until: null, snooze_reason: null,
-    handled_at: null, handled_by: null, ...over,
+    handled_at: null, handled_by: null, reopened_at: null, ...over,
 })
 const plan = (over: Partial<Plan>): Plan => ({
   id: 'pl', created_at: null, project_id: 'pr', item_id: 'i1', name: 'P', path: null, status: 'todo', position: 0,

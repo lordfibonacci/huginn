@@ -9,6 +9,8 @@ import * as webActions from '../../src/vinnubord/lib/actions.ts'
 import * as cliSnooze from './snooze.mjs'
 import * as cliMine from './mine.mjs'
 import * as cliActions from './actions.mjs'
+import * as webThread from '../../src/vinnubord/lib/thread.ts'
+import * as cliThread from './thread.mjs'
 import { readFileSync } from 'node:fs'
 import * as webUpload from '../../src/vinnubord/lib/upload.ts'
 import * as webTags from '../../src/vinnubord/lib/tags.ts'
@@ -171,6 +173,49 @@ describe('snooze, mine and action parts parity with the web', () => {
       { title: 'T', body: 'x\n\nRáðlegging: gamalt', advice: 'nýtt' },
     ]
     for (const c of cases) expect(cliActions.actionParts(c), c.body).toEqual(webActions.actionParts(c))
+  })
+})
+
+describe('thread parity with the web', () => {
+  const C = 'u-c'
+  const H = 'u-h'
+  const m = (id, user_id, minute, extra = {}) => ({
+    id, user_id, created_at: `2026-12-07T10:${minute}:00+00:00`, action_id: 'a', asks: false, reply_to: null, ...extra,
+  })
+  const THREADS = {
+    empty: [],
+    note: [m('c1', H, '01')],
+    ask: [m('c1', H, '01', { asks: true })],
+    'ask, reply': [m('c1', H, '01', { asks: true }), m('c2', C, '02', { reply_to: 'c1' })],
+    'ask, ask, reply to first': [m('c1', H, '01', { asks: true }), m('c2', H, '02', { asks: true }), m('c3', C, '03', { reply_to: 'c1' })],
+    'ask, ask, reply to second': [m('c1', H, '01', { asks: true }), m('c2', H, '02', { asks: true }), m('c3', C, '03', { reply_to: 'c2' })],
+    'ask, bare reply, ask': [m('c1', H, '01', { asks: true }), m('c2', C, '02'), m('c3', H, '03', { asks: true })],
+    'service asks': [m('c1', C, '01', { asks: true })],
+    'reply only': [m('c1', C, '01')],
+  }
+  const ACTIONS = [
+    { done_at: null, reopened_at: null },
+    { done_at: '2026-12-07T11:00:00+00:00', reopened_at: null },
+    { done_at: null, reopened_at: '2026-12-07T10:01:30+00:00' },
+  ]
+
+  it('THREAD_MAX and serviceIdOf agree', () => {
+    expect(cliThread.THREAD_MAX).toBe(webThread.THREAD_MAX)
+    for (const list of [[], [{ user_id: H, is_service: false }], [{ user_id: H, is_service: false }, { user_id: C, is_service: true }]])
+      expect(cliThread.serviceIdOf(list)).toBe(webThread.serviceIdOf(list))
+  })
+
+  it('threadsByAction, pendingAsks, askOf and replyOf agree on every thread, action and service user', () => {
+    const all = Object.values(THREADS).flat().map((c, i) => ({ ...c, action_id: i % 2 ? 'a' : 'b' }))
+    expect([...cliThread.threadsByAction(all).entries()]).toEqual([...webThread.threadsByAction(all).entries()])
+    for (const [name, thread] of Object.entries(THREADS))
+      for (const action of ACTIONS)
+        for (const service of [C, null]) {
+          const label = `${name} ${JSON.stringify(action)} ${service}`
+          expect(cliThread.pendingAsks(action, thread, service), label).toEqual(webThread.pendingAsks(action, thread, service))
+          expect(cliThread.askOf(action, thread, service), label).toEqual(webThread.askOf(action, thread, service))
+          expect(cliThread.replyOf(action, thread, service), label).toEqual(webThread.replyOf(action, thread, service))
+        }
   })
 })
 

@@ -7,7 +7,7 @@ function ev(id: string, at: string | null, kind: string, data: Record<string, un
 }
 
 function cm(id: string, at: string | null, body: string, itemId: string | null = 'i1'): Comment {
-  return { id, created_at: at, project_id: 'p', item_id: itemId, module_id: null, body, user_id: 'u2' }
+  return { id, created_at: at, project_id: 'p', item_id: itemId, module_id: null, body, user_id: 'u2', action_id: null, asks: false, reply_to: null }
 }
 
 describe('itemHistory', () => {

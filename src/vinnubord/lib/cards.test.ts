@@ -147,7 +147,7 @@ describe('cardModels', () => {
   it('moduleName, showStamp and freshComment come from the context', () => {
     const now = Date.parse('2026-11-03T12:00:00Z')
     const ctx: CardContext = { ...base, modules: [module({ id: 'm1', name: 'Viðhald' })], comments: [
-      { id: 'c', created_at: '2026-11-03T10:00:00Z', project_id: 'pr', item_id: 'i1', module_id: null, body: 'Hæ', user_id: 'arni' },
+      { id: 'c', created_at: '2026-11-03T10:00:00Z', project_id: 'pr', item_id: 'i1', module_id: null, body: 'Hæ', user_id: 'arni', action_id: null, asks: false, reply_to: null },
     ], reads: [], now, participants: [...participants, participant({ user_id: 'arni', short: 'Á' })] }
     const [m] = cardModels([item({ module_id: 'm1', updated_at: '2026-11-01T00:00:00Z' })], ctx)
     expect(m.moduleName).toBe('Viðhald')
@@ -178,7 +178,7 @@ describe('firstLine', () => {
 describe('freshComment', () => {
   const ps = [participant({ user_id: 'me', short: 'H' }), participant({ user_id: 'a', short: 'Á' })]
   const c = (id: string, user: string, at: string, body = 'x') =>
-    ({ id, created_at: at, project_id: 'pr', item_id: 'i1', module_id: null, body, user_id: user })
+    ({ id, created_at: at, project_id: 'pr', item_id: 'i1', module_id: null, body, user_id: user, action_id: null, asks: false, reply_to: null })
   it('newest foreign comment after the read mark wins', () => {
     const cs = [c('1', 'a', '2026-11-01T10:00:00Z', 'gamalt'), c('2', 'a', '2026-11-03T10:00:00Z', 'nýtt\nlína 2')]
     expect(freshComment(cs, ps, 'i1', 'me', '2026-11-02T00:00:00Z')).toEqual({ short: 'Á', line: 'nýtt' })
