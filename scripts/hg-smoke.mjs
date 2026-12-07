@@ -3,7 +3,7 @@ import { createClient } from '@supabase/supabase-js'
 import { putFile, setFileNote } from '../cli/lib/ops.mjs'
 import { loadBoard } from '../cli/lib/client.mjs'
 
-const TOTAL = 15
+const TOTAL = 16
 
 class Fail extends Error {}
 const must = (r, what) => {
@@ -648,6 +648,80 @@ try {
     }
     const ids15 = new Set(board15.rulings.map((r) => r.id))
     expect(ids15.size === board15.rulings.length, `loadBoard gave ${board15.rulings.length - ids15.size} rulings twice`)
+    passed++
+    scenario = '16 snooze and answers'
+    // The signed in user is the service user, so every close here is the service user's own.
+    expect(me === claude.user_id, 'the smoke user is not the service user')
+    const item16 = must(
+      await sb.from('hg_items').insert({ project_id: projectId, title: 'smoke 16', status: 'waiting', waiting_on: heimir.user_id, created_by: me }).select('id').single(),
+      'insert item 16',
+    )
+    extraItems.push(item16.id)
+    const events16 = async () =>
+      must(await sb.from('hg_events').select('kind, data').eq('item_id', item16.id).order('created_at'), 'events 16')
+    const readItem16 = async () =>
+      must(await sb.from('hg_items').select('status, waiting_on, updated_at, updated_by, snoozed_until, snooze_reason').eq('id', item16.id).single(), 'read item 16')
+    const readAct16 = async (id) =>
+      must(await sb.from('hg_actions').select('done_at, answer, answer_text, handled_at, handled_by, snoozed_until, snooze_reason, updated_at').eq('id', id).single(), 'read action 16')
+    // a: a yes/no action cannot close without an answer
+    const a16 = must(
+      await sb.from('hg_actions').insert({ project_id: projectId, item_id: item16.id, kind: 'yesno', title: 'Má þetta standa?', body: 'b', owner: heimir.user_id }).select('id').single(),
+      'insert action 16',
+    )
+    const noAnswer = await sb.from('hg_actions').update({ done_at: new Date().toISOString() }).eq('id', a16.id)
+    expect(noAnswer.error && noAnswer.error.message.includes('hg_actions_closed_answer_check'), `close without answer: ${noAnswer.error?.message ?? 'no error'}`)
+    // b: closing with an answer keeps it, the service user's close counts as handled, action.done carries the answer
+    must(
+      await sb.from('hg_actions').update({ done_at: new Date().toISOString(), answer: 'yes', answer_text: 'með fyrirvara' }).eq('id', a16.id),
+      'close with answer',
+    )
+    const b16 = await readAct16(a16.id)
+    expect(b16.answer === 'yes' && b16.answer_text === 'með fyrirvara' && b16.handled_at !== null && b16.snoozed_until === null, `closed action ${JSON.stringify(b16)}`)
+    const done16 = (await events16()).filter((e) => e.kind === 'action.done').at(-1)
+    expect(done16 && done16.data.answer === 'yes' && done16.data.answer_text === 'með fyrirvara', `action.done event ${JSON.stringify(done16)}`)
+    // c: the service user's own close never moves the card
+    expect((await readItem16()).waiting_on === heimir.user_id, 'the service user close moved the card')
+    // c2: the answer on a closed action is frozen
+    must(await sb.from('hg_actions').update({ answer: 'no' }).eq('id', a16.id), 'rewrite answer')
+    expect((await readAct16(a16.id)).answer === 'yes', 'the answer of a closed action changed')
+    // d: reopening clears the answer and the handled stamp
+    must(await sb.from('hg_actions').update({ done_at: null }).eq('id', a16.id), 'reopen action 16')
+    const d16 = await readAct16(a16.id)
+    expect(d16.answer === null && d16.answer_text === null && d16.handled_at === null, `reopened action ${JSON.stringify(d16)}`)
+    // e: a title edit stamps updated_at and logs action.updated with fields ['title']
+    must(await sb.from('hg_actions').update({ title: 'Ný fyrirsögn' }).eq('id', a16.id), 'edit title')
+    expect((await readAct16(a16.id)).updated_at !== null, 'title edit left updated_at null')
+    const upd16 = (await events16()).filter((e) => e.kind === 'action.updated').at(-1)
+    expect(upd16 && JSON.stringify(upd16.data.fields) === JSON.stringify(['title']), `action.updated event ${JSON.stringify(upd16)}`)
+    // f: a card snooze is silent (updated_at and updated_by unchanged) and logs item.snoozed
+    const f16before = await readItem16()
+    must(await sb.from('hg_items').update({ snoozed_until: '2099-01-01', snooze_reason: 'Bíður RV' }).eq('id', item16.id), 'snooze item 16')
+    const f16 = await readItem16()
+    expect(f16.updated_at === f16before.updated_at && f16.updated_by === f16before.updated_by, `card snooze moved the stamp ${JSON.stringify(f16before)} to ${JSON.stringify(f16)}`)
+    expect(f16.snoozed_until === '2099-01-01', `snoozed_until ${f16.snoozed_until}`)
+    const sn16 = (await events16()).filter((e) => e.kind === 'item.snoozed')
+    expect(sn16.length === 1 && sn16[0].data.until === '2099-01-01' && sn16[0].data.reason === 'Bíður RV', `item.snoozed events ${JSON.stringify(sn16)}`)
+    // g: a snoozed new action does not wake the card and logs no action.snoozed; an open one wakes it
+    const g16 = must(
+      await sb.from('hg_actions').insert({ project_id: projectId, item_id: item16.id, body: 'later', owner: heimir.user_id, snoozed_until: '2099-01-01' }).select('id').single(),
+      'insert snoozed action',
+    )
+    expect((await readItem16()).snoozed_until === '2099-01-01', 'a snoozed action woke the card')
+    expect((await events16()).filter((e) => e.kind === 'action.snoozed').length === 0, 'an insert logged action.snoozed')
+    must(await sb.from('hg_actions').insert({ project_id: projectId, item_id: item16.id, body: 'now', owner: heimir.user_id }).select('id').single(), 'insert open action')
+    const g16item = await readItem16()
+    expect(g16item.snoozed_until === null && g16item.snooze_reason === null, `an open action did not wake the card ${JSON.stringify(g16item)}`)
+    expect((await events16()).filter((e) => e.kind === 'item.woken').length === 1, 'item.woken missing after the wake')
+    // h: moving the card clears its snooze
+    must(await sb.from('hg_items').update({ snoozed_until: '2099-01-01', snooze_reason: 'aftur' }).eq('id', item16.id), 'snooze item 16 again')
+    must(await sb.from('hg_items').update({ waiting_on: arni.user_id }).eq('id', item16.id), 'move item 16')
+    expect((await readItem16()).snoozed_until === null, 'a move kept the card snooze')
+    // i: waking an action logs action.woken, and the reason never outlives the snooze
+    must(await sb.from('hg_actions').update({ snoozed_until: null }).eq('id', g16.id), 'wake action')
+    expect((await events16()).filter((e) => e.kind === 'action.woken').length === 1, 'action.woken missing')
+    must(await sb.from('hg_actions').update({ snoozed_until: '2099-02-01', snooze_reason: 'x' }).eq('id', g16.id), 'snooze action')
+    must(await sb.from('hg_actions').update({ snoozed_until: null }).eq('id', g16.id), 'wake action again')
+    expect((await readAct16(g16.id)).snooze_reason === null, 'snooze_reason outlived the snooze')
     passed++
   } finally {
     // runs even on failure so nothing is left behind
