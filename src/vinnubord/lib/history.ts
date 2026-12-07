@@ -1,3 +1,4 @@
+import { snoozeDay } from './snooze'
 import { PLAN_STATUS_NAMES, STATUS_NAMES } from './status'
 import type { Comment, Event, ItemStatus, PlanStatus } from './types'
 
@@ -84,6 +85,21 @@ export function describeEvent(event: Event, nameOf: (userId: string | null) => s
       return line('itemUpdated', {}, fieldsOf(data.fields))
     case 'action.updated':
       return line('actionUpdated', {}, fieldsOf(data.fields))
+    case 'action.done': {
+      if (data.answer === 'yes') return line('actionAnswered', { answer: 'Já' })
+      if (data.answer === 'no') return line('actionAnswered', { answer: 'Nei' })
+      if (str(data.answer_text)) return line('actionAnsweredText')
+      return line('actionDone')
+    }
+    case 'action.snoozed':
+    case 'item.snoozed': {
+      const until = str(data.until)
+      return line(event.kind === 'action.snoozed' ? 'actionSnoozed' : 'itemSnoozed', until ? { day: snoozeDay(until) } : {})
+    }
+    case 'action.woken':
+      return line('actionWoken')
+    case 'item.woken':
+      return line('itemWoken')
     case 'plan.status':
       return line('planStatus', { to: planStatusName(data.to) })
     case 'file.added':

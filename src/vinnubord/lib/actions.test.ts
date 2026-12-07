@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
-import { actionParts } from './actions'
+import { actionParts, answerView, groupActions, paragraphs } from './actions'
+import type { Action } from './types'
 
 describe('actionParts', () => {
   it('a title wins', () => {
@@ -29,5 +30,65 @@ describe('actionParts', () => {
   })
   it('an explicit advice column beats an advice paragraph', () => {
     expect(actionParts({ title: 'T', body: 'x\n\nRáðlegging: gamalt', advice: 'nýtt' }).advice).toBe('nýtt')
+  })
+})
+
+let n = 0
+function act(over: Partial<Action> = {}): Action {
+  n += 1
+  return {
+    id: `a${n}`, created_at: '2026-12-01T00:00:00Z', project_id: 'p', item_id: 'i1', body: 'b', owner: 'u',
+    created_by: null, payload: null, done_at: null, done_by: null, updated_at: null, updated_by: null,
+    cancelled: false, cancel_reason: null, title: null, advice: null, kind: 'check', answer: null,
+    answer_text: null, snoozed_until: null, snooze_reason: null, handled_at: null, handled_by: null, ...over,
+  }
+}
+
+describe('groupActions', () => {
+  const today = '2026-12-07'
+  it('splits active, snoozed and closed', () => {
+    const open = act({ id: 'open' })
+    const today1 = act({ id: 'today', snoozed_until: today })
+    const later = act({ id: 'later', snoozed_until: '2026-12-08' })
+    const done = act({ id: 'done', done_at: '2026-12-02T00:00:00Z' })
+    const cancelled = act({ id: 'cancelled', cancelled: true })
+    const g = groupActions([open, today1, later, done, cancelled], today)
+    expect(g.active.map((a) => a.id)).toEqual(['open', 'today'])
+    expect(g.snoozed.map((a) => a.id)).toEqual(['later'])
+    expect(g.closed.map((a) => a.id)).toEqual(['cancelled', 'done'])
+  })
+  it('each group is oldest first, ties by id', () => {
+    const a = act({ id: 'b', created_at: '2026-12-02T00:00:00Z' })
+    const b = act({ id: 'c', created_at: '2026-12-01T00:00:00Z' })
+    const c = act({ id: 'a', created_at: '2026-12-02T00:00:00Z' })
+    expect(groupActions([a, b, c], today).active.map((x) => x.id)).toEqual(['c', 'a', 'b'])
+  })
+})
+
+describe('answerView', () => {
+  const closed = { done_at: '2026-12-02T00:00:00Z' }
+  it('yes with a note', () => {
+    expect(answerView(act({ ...closed, kind: 'yesno', answer: 'yes', answer_text: 'með fyrirvara' }))).toEqual({ tone: 'yes', note: 'með fyrirvara' })
+  })
+  it('no without a note', () => {
+    expect(answerView(act({ ...closed, kind: 'yesno', answer: 'no' }))).toEqual({ tone: 'no', note: '' })
+  })
+  it('text', () => {
+    expect(answerView(act({ ...closed, kind: 'text', answer_text: 'Advania' }))).toEqual({ tone: 'text', note: 'Advania' })
+  })
+  it('a closed check is done', () => {
+    expect(answerView(act({ ...closed }))).toEqual({ tone: 'done', note: '' })
+  })
+  it('cancelled carries the reason', () => {
+    expect(answerView(act({ cancelled: true, done_at: null, cancel_reason: 'planið breyttist' }))).toEqual({ tone: 'cancelled', note: 'planið breyttist' })
+  })
+  it('open is null', () => {
+    expect(answerView(act({ kind: 'yesno' }))).toBeNull()
+  })
+})
+
+describe('paragraphs', () => {
+  it('splits on blank lines, trims, drops empty', () => {
+    expect(paragraphs('a\r\n\r\n b \n\n\n')).toEqual(['a', 'b'])
   })
 })

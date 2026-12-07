@@ -38,3 +38,25 @@ export function itemSnooze(item: Item, actions: Action[], questions: Question[],
   const first = open.reduce((a, b) => ((b.snoozed_until as string) < (a.snoozed_until as string) ? b : a))
   return { until: first.snoozed_until as string, reason: first.snooze_reason }
 }
+
+// UTC day arithmetic on 'YYYY-MM-DD'.
+export function addDays(day: string, n: number): string {
+  return dayOf(Date.parse(`${day}T00:00:00Z`) + n * 86400000)
+}
+
+export type SnoozeChoice = { key: 'tomorrow' | 'week' | 'month'; until: string }
+
+// Same day next month, clamped to that month's last day.
+function nextMonth(day: string): string {
+  const [y, m, d] = day.split('-').map(Number)
+  const last = new Date(Date.UTC(y, m + 1, 0)).getUTCDate()
+  return dayOf(Date.UTC(y, m, Math.min(d, last)))
+}
+
+export function snoozeChoices(today: string): SnoozeChoice[] {
+  return [
+    { key: 'tomorrow', until: addDays(today, 1) },
+    { key: 'week', until: addDays(today, 7) },
+    { key: 'month', until: nextMonth(today) },
+  ]
+}

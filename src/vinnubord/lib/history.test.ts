@@ -110,3 +110,23 @@ describe('describeEvent', () => {
     expect(describeEvent(ev('e', null, 'item.updated', { fields: 'x' }), nameOf).fields).toEqual([])
   })
 })
+
+describe('describeEvent, answers and snoozes', () => {
+  const nameOf = () => 'x'
+  it('action.done with an answer', () => {
+    expect(describeEvent(ev('e', null, 'action.done', { answer: 'yes' }), nameOf)).toMatchObject({ key: 'actionAnswered', params: { answer: 'Já' } })
+    expect(describeEvent(ev('e', null, 'action.done', { answer: 'no' }), nameOf)).toMatchObject({ key: 'actionAnswered', params: { answer: 'Nei' } })
+  })
+  it('action.done with only text', () => {
+    expect(describeEvent(ev('e', null, 'action.done', { answer_text: 'Advania' }), nameOf).key).toBe('actionAnsweredText')
+  })
+  it('action.done with no data stays actionDone', () => {
+    expect(describeEvent(ev('e', null, 'action.done', {}), nameOf).key).toBe('actionDone')
+  })
+  it('snooze and wake', () => {
+    expect(describeEvent(ev('e', null, 'action.snoozed', { until: '2026-12-14' }), nameOf)).toMatchObject({ key: 'actionSnoozed', params: { day: '14. des.' } })
+    expect(describeEvent(ev('e', null, 'item.snoozed', { until: '2026-12-14' }), nameOf)).toMatchObject({ key: 'itemSnoozed', params: { day: '14. des.' } })
+    expect(describeEvent(ev('e', null, 'action.woken'), nameOf)).toMatchObject({ key: 'actionWoken', params: {} })
+    expect(describeEvent(ev('e', null, 'item.woken'), nameOf)).toMatchObject({ key: 'itemWoken', params: {} })
+  })
+})

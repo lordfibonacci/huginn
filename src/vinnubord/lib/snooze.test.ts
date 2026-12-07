@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { dayOf, isBack, isSnoozed, itemSnooze, snoozeDay } from './snooze'
+import { addDays, dayOf, isBack, isSnoozed, itemSnooze, snoozeChoices, snoozeDay } from './snooze'
 import type { Action, Item, Question } from './types'
 
 const ME = 'u-me'
@@ -91,5 +91,17 @@ describe('itemSnooze', () => {
   })
   it('status building gives none', () => {
     expect(itemSnooze(item({ status: 'building' }), two(), [], T)).toBeNull()
+  })
+})
+
+describe('snoozeChoices', () => {
+  it('snoozeChoices', () => {
+    expect(snoozeChoices('2026-12-07')).toEqual([
+      { key: 'tomorrow', until: '2026-12-08' },
+      { key: 'week', until: '2026-12-14' },
+      { key: 'month', until: '2027-01-07' },
+    ])
+    expect(snoozeChoices('2027-01-31')[2].until).toBe('2027-02-28')
+    expect(addDays('2026-12-31', 1)).toBe('2027-01-01')
   })
 })

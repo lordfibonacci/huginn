@@ -427,6 +427,46 @@ export async function markActionDone(id: string, done: boolean): Promise<void> {
   if (error) fail('Gat ekki uppfært aðgerðina.', error)
 }
 
+export async function answerAction(id: string, answer: { answer?: 'yes' | 'no'; text?: string }): Promise<void> {
+  const userId = await currentUserId()
+  const { error } = await supabase
+    .from('hg_actions')
+    .update({
+      done_at: new Date().toISOString(),
+      done_by: userId,
+      answer: answer.answer ?? null,
+      answer_text: answer.text?.trim() || null,
+    })
+    .eq('id', id)
+    .is('done_at', null)
+  if (error) fail('Gat ekki vistað svarið.', error)
+}
+
+export async function snoozeAction(id: string, until: string, reason: string | null): Promise<void> {
+  const { error } = await supabase
+    .from('hg_actions')
+    .update({ snoozed_until: until, snooze_reason: reason })
+    .eq('id', id)
+    .is('done_at', null)
+  if (error) fail('Gat ekki frestað handtakinu.', error)
+}
+
+export async function wakeAction(id: string): Promise<void> {
+  const { error } = await supabase.from('hg_actions').update({ snoozed_until: null, snooze_reason: null }).eq('id', id)
+  if (error) fail('Gat ekki tekið handtakið upp.', error)
+}
+
+// A snooze is silent: no updated_by.
+export async function snoozeItem(id: string, until: string, reason: string | null): Promise<void> {
+  const { error } = await supabase.from('hg_items').update({ snoozed_until: until, snooze_reason: reason }).eq('id', id)
+  if (error) fail('Gat ekki frestað spjaldinu.', error)
+}
+
+export async function wakeItem(id: string): Promise<void> {
+  const { error } = await supabase.from('hg_items').update({ snoozed_until: null, snooze_reason: null }).eq('id', id)
+  if (error) fail('Gat ekki tekið spjaldið upp.', error)
+}
+
 // read_at is stamped by the database (hg_reads_stamp_trg, migration 0006), so
 // a device clock behind the server cannot write a mark older than the change.
 export async function markRead(itemId: string): Promise<void> {
