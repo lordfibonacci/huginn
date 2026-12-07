@@ -28,8 +28,8 @@ export function threadsByAction(comments) {
   return out
 }
 
-// The messages the rules look at: the whole thread, or what was written after
-// the action was last opened again. The reader still shows all of it.
+// The messages the reply mark looks at: the whole thread, or what was written after
+// the action was last opened again, so an old answer does not light the mark a second time.
 function valid(action, thread) {
   if (!action.reopened_at) return thread
   const from = Date.parse(action.reopened_at)
@@ -40,9 +40,11 @@ function valid(action, thread) {
 // with asks by anyone but the service user. A message of the service user
 // answers the question its reply_to names and every older one, or every
 // question before it when it names none. It does not look at done_at.
+// It looks at the whole thread: a question is never dropped by closing the action
+// and opening it again (Heimir, 2026-12-07).
 export function pendingAsks(action, thread, serviceId) {
   let pending = []
-  for (const c of valid(action, thread)) {
+  for (const c of thread) {
     if (serviceId !== null && c.user_id === serviceId) {
       if (c.reply_to === null) pending = []
       else {

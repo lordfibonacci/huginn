@@ -94,14 +94,20 @@ describe('thread rules', () => {
     expect(ids(pendingAsks(closed, [q], C))).toEqual([q.id])
   })
 
-  it('messages before reopened_at do not count', () => {
+  it('a reopen keeps an unanswered question and does not light an old reply again', () => {
     const q = msg(H, { asks: true, created_at: '2026-12-07T08:00:00+00:00' })
     const r = msg(C, { created_at: '2026-12-07T08:30:00+00:00' })
     const reopened = { done_at: null, reopened_at: '2026-12-07T09:00:00+00:00' }
-    expect(askOf(reopened, [q], C)).toEqual([])
+    // asked before the close, never answered: it is Claude's again
+    expect(ids(askOf(reopened, [q], C))).toEqual([q.id])
+    // asked and answered before the close: nothing pending, and no mark
+    expect(askOf(reopened, [q, r], C)).toEqual([])
     expect(replyOf(reopened, [q, r], C)).toBeNull()
+    // asked again after the reopen, then answered: the mark is back
     const q2 = msg(H, { asks: true, created_at: '2026-12-07T09:30:00+00:00' })
     expect(ids(askOf(reopened, [q, r, q2], C))).toEqual([q2.id])
+    const r2 = msg(C, { reply_to: q2.id, created_at: '2026-12-07T09:40:00+00:00' })
+    expect(replyOf(reopened, [q, r, q2, r2], C)?.id).toBe(r2.id)
   })
 
   it('the reply mark goes when the owner asks again', () => {
