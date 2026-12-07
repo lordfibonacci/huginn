@@ -5,10 +5,12 @@ import { updateItem } from '../../lib/api'
 import { buildContinuationPrompt, resumeCommand } from '../../lib/continuation'
 import { statusPatch } from '../../lib/panel'
 import { STATUS_NAMES, type Tone } from '../../lib/status'
+import type { BoardToday } from '../../lib/mine'
 import type { BoardData, Item, ItemStatus, Module } from '../../lib/types'
 import { CopyButton, useCopy } from '../CopyButton'
 import { Markdown } from '../Markdown'
 import { ActionList } from './ActionList'
+import { ItemSnooze } from './ItemSnooze'
 import { PlanList } from './PlanList'
 
 type Props = {
@@ -19,13 +21,15 @@ type Props = {
   label: string
   fresh: (createdAt: string | null, author: string | null) => boolean
   freshActions: number
+  day: BoardToday
+  onReadAction: (id: string) => void
 }
 
 const STATUSES = Object.keys(STATUS_NAMES) as ItemStatus[]
 
 // "Staða": where we are, actions, the next step with its prompt, "Halda áfram",
-// plans with rulings, the description, the status control and the source.
-export function StatusTab({ data, item, module, tone, label, fresh, freshActions }: Props) {
+// plans with rulings, the description, card snooze, the status control and the source.
+export function StatusTab({ data, item, module, tone, label, fresh, freshActions, day, onReadAction }: Props) {
   const { t } = useTranslation()
   const plans = data.plans.filter((p) => p.item_id === item.id)
   const planIds = new Set(plans.map((p) => p.id))
@@ -53,7 +57,13 @@ export function StatusTab({ data, item, module, tone, label, fresh, freshActions
               ? t('vinnubord.panel.actionsWithNew', { count: freshActions })
               : t('vinnubord.panel.actions')}
           </h3>
-          <ActionList actions={actions} participants={data.participants} fresh={fresh} />
+          <ActionList
+            actions={actions}
+            participants={data.participants}
+            today={day.today}
+            fresh={fresh}
+            onRead={onReadAction}
+          />
         </section>
       )}
 
@@ -90,6 +100,8 @@ export function StatusTab({ data, item, module, tone, label, fresh, freshActions
           <Markdown source={item.body} />
         </section>
       )}
+
+      <ItemSnooze item={item} day={day} />
 
       <StatusControl key={item.id} data={data} item={item} />
 

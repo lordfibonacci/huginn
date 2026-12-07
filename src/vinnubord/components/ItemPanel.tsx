@@ -167,6 +167,8 @@ export function ItemPanel({ data, item, viewerId, day, readerFile, onReader }: P
               label={label}
               fresh={fresh}
               freshActions={freshActions}
+              day={day}
+              onReadAction={() => {}}
             />
           </div>
           <div role="tabpanel" id="hg-tabpanel-chat" aria-labelledby="hg-tab-chat" hidden={tab !== 'chat'}>

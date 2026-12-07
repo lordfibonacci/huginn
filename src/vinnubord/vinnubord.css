@@ -1280,7 +1280,7 @@
 .hg-ar-when { color: var(--hg-ink-3); font-size: var(--hg-pn-small-size); }
 
 .hg-snooze { position: relative; }
-.hg-snooze > summary { list-style: none; }
+.hg-snooze > summary { display: inline-flex; align-items: center; list-style: none; }
 .hg-snooze > summary::-webkit-details-marker { display: none; }
 .hg-snooze-menu {
   position: absolute; right: 0; top: calc(100% + var(--hg-snooze-gap)); z-index: var(--hg-snooze-z); width: var(--hg-snooze-w); padding: var(--hg-snooze-pad);
