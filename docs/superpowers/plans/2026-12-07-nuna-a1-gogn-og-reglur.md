@@ -771,8 +771,9 @@ After the Fable review of `git diff main...HEAD` is clean (and every fix round r
 
 ## Huginn writes (the controller, not an implementer)
 
-There is no `.huginn-project` file in this repo, so every command carries `--project metta`. The plan row id is in the build prompt.
+There is no `.huginn-project` file in this repo, so every command carries `--project metta`. The plan row id is `f4640ccc`.
 
-- At the start: `node cli/huginn.mjs plan set <plan id> --project metta --status building`.
-- After the merge: `node cli/huginn.mjs file add 03a9bf9a docs/progress/22-nuna-a1.md --project metta --repo-path docs/progress/22-nuna-a1.md --note "Núna A1: hvað var byggt, í Huginn repoinu"`, one `ruling add` for each ruling of the build, then `node cli/huginn.mjs plan set <plan id> --project metta --status done`. The card goes to "Tilbúið til byggingar" by itself while plan A2 is todo.
-- The next step and prompt on the card are for plan A2 and are already written on the plan rows: do not rewrite them unless the build changed an interface A2 reads, and then say so in the summary.
+- At the start: `node cli/huginn.mjs plan set f4640ccc --project metta --status building`.
+- After the merge: `node cli/huginn.mjs file add 03a9bf9a docs/progress/22-nuna-a1.md --project metta --repo-path docs/progress/22-nuna-a1.md --note "Núna A1: hvað var byggt, í Huginn repoinu"`, one `ruling add` for each ruling of the build, then `node cli/huginn.mjs plan set f4640ccc --project metta --status done`. The card goes to "Tilbúið til byggingar" by itself while plan A2 is todo.
+- Last, after `plan set ... done` (the trigger clears the card's next step and prompt): write the next step and the prompt for the next plan on the card, verbatim from `docs/superpowers/plans/2026-12-07-nuna-prompts.md`, with `item set 03a9bf9a --project metta --status ready --next-step ".." --next-prompt-file <file>`.
+- If the build changed an interface plan A2 reads (a name or signature in the Interfaces blocks), say so in the card summary.
