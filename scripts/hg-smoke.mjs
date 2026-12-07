@@ -786,6 +786,26 @@ try {
     must(await sb.from('hg_actions').update({ done_at: new Date().toISOString() }).eq('id', a17.id), 'close a17')
     must(await sb.from('hg_actions').update({ done_at: null }).eq('id', a17.id), 'reopen a17')
     expect((await readReopened17()) !== null, 'reopening left reopened_at null')
+    // h: deleting the question clears reply_to on its reply (on delete set null survives the freeze)
+    const h17 = must(await sb.from('hg_comments').delete().eq('id', q17.id).select('id'), 'delete question 17')
+    expect(h17.length === 1, `deleting question 17 removed ${h17.length} rows`)
+    const h17reply = must(await sb.from('hg_comments').select('reply_to').eq('id', e17.id).single(), 'read reply 17 after delete')
+    expect(h17reply.reply_to === null, `reply 17 still names a deleted question ${JSON.stringify(h17reply)}`)
+    // i: a thread message cannot be moved to another card
+    const other17 = must(
+      await sb.from('hg_items').insert({ project_id: projectId, title: 'smoke 17 other', status: 'waiting', waiting_on: heimir.user_id, created_by: me }).select('id').single(),
+      'insert other item 17',
+    )
+    extraItems.push(other17.id)
+    must(await sb.from('hg_comments').update({ item_id: other17.id }).eq('id', e17.id), 'move reply 17')
+    const i17 = must(await sb.from('hg_comments').select('item_id').eq('id', e17.id).single(), 'read moved reply 17')
+    expect(i17.item_id === item17.id, `reply 17 moved to ${i17.item_id}`)
+    // j: reopened_at cannot be supplied on insert (the action goes with item17 in cleanup)
+    const j17 = must(
+      await sb.from('hg_actions').insert({ project_id: projectId, item_id: item17.id, kind: 'check', title: 'smoke 17 j', body: 'b', owner: heimir.user_id, reopened_at: new Date().toISOString() }).select('reopened_at').single(),
+      'insert action with reopened_at',
+    )
+    expect(j17.reopened_at === null, `an insert wrote reopened_at ${j17.reopened_at}`)
     passed++
   } finally {
     // runs even on failure so nothing is left behind
