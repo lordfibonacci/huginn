@@ -12,7 +12,7 @@ Plans E1 and E2 put chat in an action in the database, the shared rules and the 
 - `ActionThread` (`components/panel/ActionThread.tsx`) sits at the end of the reading column of `ActionReader`, above the fixed answer area: the label "Spjall um handtakið", the messages as chat bubbles in the card chat markup (a question by a person carries the chip "Spurning"), one field (`THREAD_MAX`, 4000 characters) and two buttons, "Spyrja Claude" (a question, `asks`) and "Vista athugasemd" (a note). While a question waits the line "Spurningin er hjá Claude ..." stands under the buttons and the reader's bar reads "Spurt, bíður Claude". "Spyrja Claude" shows only when the project has a service user (plan amendment on main). A closed action shows its thread without a field, and nothing at all when its thread is empty. Both buttons and the field lock while a message is sent; the sent message appears when the board refetches, no row is added locally. The field and the compose block scroll into view on focus and after a send, and once more when the viewer's own sent row arrives with the refetch (a flag set by the send, read by an effect on the thread length), so the row does not push the buttons under the answer area.
 - `pendingAsks` in `lib/thread.ts` and `cli/lib/thread.mjs` reads the whole thread: an unanswered question survives closing and reopening the action (Heimir, 2026-12-07). `replyOf` still counts only messages after `reopened_at`; the comment above it in both copies says so.
 - `MinePanel`: the folded group "Spurt, bíður Claude (n)" after the main list and before "Frestað", fed by `mineAsked`. A row shows the title, "spurt <when>", the card title and the snooze day if any, and opens `ActionReader`. The head count and the top bar count stay `mineNow`.
-- Strings: seven keys under `vinnubord.panel.act` (the thread) and `vinnubord.mine.asked`, `vinnubord.mine.askedSet`, a new `vinnubord.mine.lead`, set by hand in `en.json` and `is.json` and pinned in the worktree's `.is.cache.json`.
+- Strings: seven keys under `vinnubord.panel.act` (the thread) and `vinnubord.mine.asked`, `vinnubord.mine.askedSet`, a new `vinnubord.mine.lead`, set by hand in `en.json` and `is.json` and pinned in `.is.cache.json` (see R1).
 - CSS: `--hg-ar-thread-gap` and `--hg-ar-thread-chip-gap`, the thread block after `.hg-ar-closed`, and the compose textarea joins the answer textarea rules. The message bodies use the base `.hg-msg-body` rule as in the card chat (no thread override).
 
 930 vitest tests, `npm run build` green.
@@ -41,7 +41,7 @@ On the worktree preview against the live database, signed in as the smoke user (
 - Task 4's review folded into the Fable whole branch review.
 - Fable whole branch review: "With fixes" (I1 scroll after a send, I2 strings not pinned, M1 to M6).
 - Fix wave: one round on Opus.
-- Re-review of the fix wave: (controller fills in)
+- Re-review of the fix wave on Fable: all findings addressed, no new breakage. Its one docs residue (open item 4) was fixed by the controller. Two Minor notes on the scroll flag, kept: the flag is spent on the next new row whoever wrote it, so at worst one scroll is missed or one extra scroll pulls the reader back to the field within the same action.
 
 ## What Heimir checks
 
@@ -55,12 +55,12 @@ On the worktree preview against the live database, signed in as the smoke user (
 1. A message of the service user without `reply_to` answers every pending question, so a note Claude saves on the web (signed in as the service user) clears the question. Sessions answer through the CLI, so it shows only when the service user uses the web. Kept by ruling R3.
 2. Fixed in the fix wave: after a send the compose block slipped under the answer area on a wide screen because the scroll ran before the new row arrived. It is now scrolled into view again when the row arrives.
 3. An asked action opened from the group "Spurt, bíður Claude" has no next navigation (the sequence is `mineNow` only), the same as Frestað.
-4. `replyOf` after a reopen (R2), for plan F2.
+4. `replyOf` after a reopen (R2): Heimir has been asked in action 453edc82 on card 03a9bf9a; plan F2 settles the rule and must not draw the mark before he answers.
 5. `threadRows` treats only a participant as a person for the chip, while `pendingAsks` counts anyone who is not the service user, so a question by a former participant is pending but shows no chip. No test for a question by a non participant.
 6. `threadRows` builds `byUser` twice. `linkify` is copied in `ActionThread`, `ChatTab` and `ActionReader`'s `Text`: extract it when F2 touches the Saga tab. (The comment above `replyOf` and the test of the reopen then answer case were added in the fix wave.)
 7. Items 5 and 6 of `docs/progress/27-spjall-e2.md` were addressed to F1 and are passed on again, home: plan F2. They are the `STATUS_NOTE` text in `cli/lib/format.mjs` and the sort of a service user's own action with a Claude reply.
 8. M4: the asked row in "Hjá þér núna" reads only the action's own snooze, so an asked action on a card snoozed by its own day shows no day (`mineSnoozed` shows the later of the two).
 9. M5: the waiting line "Handtakið kemur aftur á listann þinn" shows also to a viewer who is not the action's owner.
 10. M6: no sign that a message went for the 2 to 7 s before the refetch, the same as the card chat. Watch Heimir's reaction.
-11. The question rule of `threadRows` (a participant who is not the service user) and of `pendingAsks` (anyone who is not the service user) differ only for a removed participant. Settle it before F2 draws the Spurt chip.
+11. Item 5 is to be settled before F2 draws the Spurt chip from `askOf`.
 12. The full path as a person was never walked in one piece: the web write ran as the service user and a person's question was seeded by SQL, so Heimir's checks are the first real run.
