@@ -122,14 +122,14 @@ Nýir rofar og skipanir. Allt sem fyrir er virkar óbreytt.
 - `action done <aid> [--answer yes|no] [--text "..."]`. Neitar ef `yesno` vantar `--answer` eða `text` vantar `--text`.
 - `action snooze <aid> --until <dagur> [--reason "..."]` og `action wake <aid>`. Dagurinn verður að vera seinna en í dag.
 - `item snooze <id> --until <dagur> [--reason "..."]` og `item wake <id>`.
-- `action ack <aid> [<aid> ...]` merkir lokuð handtök unnin (`handled_at`).
+- `action ack <aid>` merkir lokað handtak unnið (`handled_at`), eitt auðkenni í hverri skipun.
 - `pull` sjálfgefið: efst kaflinn "Svarað síðan síðast" með lokuðum handtökum sem manneskja lokaði og eru ómerkt (titill, svar, spjald, auðkenni). Kaflarnir "Frestað" og "Í bið" eru ein lína hvor með fjölda. Frestuð handtök undir virku spjaldi eru ein lína, "(2 frestuð handtök)". Opið handtak prentast sem fyrirsögn, gerð og auðkenni, ekki allur textinn.
 - `pull --all` prentar allt eins og í dag, með frestun og svörum.
 - `pull --for H` prentar lista þess þátttakanda, "Hjá þér núna", með fullum texta. Lota notar það þegar Heimir biður um yfirlit yfir sín handtök.
-- `pull --brief`: `Huginn: 4 bíða Claude (2 svör óunnin), 12 bíða Árna, 9 bíða Heimis`. Tölurnar eru `mineNow`. Svigi aðeins þegar svör eru óunnin.
+- `pull --brief`: `Huginn: 4 bíða Claude (óunnin svör: 2), 12 bíða Árna, 9 bíða Heimis`. Tölurnar eru `mineNow`. Svigi aðeins þegar svör eru óunnin.
 - Skipanirnar lesa daginn einu sinni í `huginn.mjs` og senda hann inn í föllin í `cli/lib/`. Athugasemdin efst í `format.mjs` um að úttakið þekki ekki "í dag" er uppfærð: sama gögn og sami dagur gefa sama streng.
 - `pull --json` ber nýju dálkana.
-- Spegillinn: `item.md` sýnir opið handtak með fyrirsögn, gerð og frestun, og lokað handtak sem eina línu með svarinu. `saga.md` geymir svörin. `STATUS.md` er skrifað eins og `pull --all`.
+- Spegillinn: `item.md` sýnir opið handtak með fyrirsögn, gerð og frestun, og lokað handtak sem eina línu með svarinu, merkt `óunnið` þar til lota hefur unnið úr því. `saga.md` geymir svörin. `STATUS.md` er skrifað eins og `pull --all`.
 - `sync` varar við spjaldi sem þjónustunotandinn stofnaði og bíður manneskju án þess að hún eigi handtak eða spurningu á því, og við spjaldi í Í bið með opið handtak eða ósvaraða spurningu, á sama hátt og það varar við langri lýsingu. Spjald sem Heimir eða Árni stofnaði á vefnum og skyndigreiningin setti í bið eftir Heimi er undanþegið: það er réttmæt lína af gerðinni Spjald þar til lota sækir það.
 
 ## 8. Vefurinn
