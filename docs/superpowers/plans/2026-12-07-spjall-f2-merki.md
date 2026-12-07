@@ -15,6 +15,7 @@
 - Icelandic strings in this plan are verbatim. New strings: add the key to `en.json`, run `npm run translate`, then set the Icelandic value in `is.json` to the one given here wherever the generated one differs, and commit both files.
 - No coloured left rails and no tinted bordered boxes. No raw pixel values in rules.
 - A row carries one chip: an asked action shows "Spurt" in place of its kind.
+- Before Task 1, the controller checks that plan F1 built its Task 1b (added to that plan after its session had started): `grep -c "a reopen keeps an unanswered question" src/vinnubord/lib/thread.test.ts` must print `1`. If it prints `0`, build Task 1b of `docs/superpowers/plans/2026-12-07-spjall-f1-thradur-i-lesara.md` first, as its own reviewed task on this branch, and say so in the card summary.
 - Verification in a browser runs on the worktree's own preview (`npm run build && npm run preview`, port 4173) signed in as the smoke user from `.env` (the Claude service user), on one scratch card created for the plan and dropped at its end. A person's messages are seeded with the Supabase MCP `execute_sql`, as in plan F1 Task 4 Step 1.
 - No em dashes and no hyphen dashes as punctuation, in code comments, docs and commit messages.
 - Commit prefix and scope as in `CLAUDE.md`, with a `Co-Authored-By:` trailer for the model that wrote the commit.
