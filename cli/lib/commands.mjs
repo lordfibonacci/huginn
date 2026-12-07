@@ -1,9 +1,11 @@
 import { mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { basename, dirname, resolve } from 'node:path'
+import { answerText } from './actions.mjs'
 import { getClient, getProject, getUser, loadBoard } from './client.mjs'
 import { resolveProject } from './config.mjs'
 import { oneLine, shortId } from './format.mjs'
 import {
+  ackAction,
   addAction,
   addComment,
   addPlan,
@@ -24,21 +26,30 @@ import {
   resizeZone,
   setFileNote,
   setPlanStatus,
+  snoozeAction,
+  snoozeItem,
   updateAction,
   updateItem,
   uploadFile,
+  wakeAction,
+  wakeItem,
 } from './ops.mjs'
+import { dayOf } from './snooze.mjs'
 import { PLAN_NAMES, STATUS_NAMES } from './status.mjs'
 import {
   CREATE_STATUSES,
   PLAN_STATUSES,
+  actionFields,
+  doneFields,
   guardClose,
   itemInZone,
   mimeFor,
   normalizeNote,
+  normalizeReason,
   normalizeRepoPath,
   normalizeTag,
   parseCommand,
+  parseDay,
   parseKeywords,
   parseTags,
   placeItem,
@@ -284,6 +295,33 @@ const WRITE = {
         return { json: { ok: true, id: updated.id }, text: itemText('Verki lokað', updated) }
       },
     },
+
+    snooze: {
+      usage: 'item snooze <id> --until YYYY-MM-DD [--reason ".."]',
+      args: 1,
+      spec: { until: 'value', reason: 'value' },
+      async run(flags, [id]) {
+        const today = dayOf(Date.now())
+        const until = parseDay(need(flags, 'until'), today)
+        const reason = flags.reason !== undefined ? normalizeReason(flags.reason) : null
+        const { client, project } = await context(flags)
+        const item = await findById(client, 'item', project.id, id)
+        const snoozed = await snoozeItem(client, item.id, until, reason)
+        return { json: { ok: true, id: snoozed.id }, text: `Verk #${shortId(snoozed.id)} frestað til ${until}.` }
+      },
+    },
+
+    wake: {
+      usage: 'item wake <id>',
+      args: 1,
+      spec: {},
+      async run(flags, [id]) {
+        const { client, project } = await context(flags)
+        const item = await findById(client, 'item', project.id, id)
+        const woken = await wakeItem(client, item.id)
+        return { json: { ok: true, id: woken.id }, text: `Verk #${shortId(woken.id)} tekið upp.` }
+      },
+    },
   },
 
   question: {
@@ -321,45 +359,80 @@ const WRITE = {
 
   action: {
     add: {
-      usage: 'action add <item> --owner short --body ".." [--payload-file f.sql]',
+      usage:
+        'action add <item> --owner short --body ".." [--title ".."] [--kind check|yesno|text] [--advice ".."] [--snooze YYYY-MM-DD [--snooze-reason ".."]] [--payload-file f.sql]',
       args: 1,
-      spec: { owner: 'value', body: 'value', 'payload-file': 'value' },
+      spec: {
+        owner: 'value',
+        body: 'value',
+        'payload-file': 'value',
+        title: 'value',
+        kind: 'value',
+        advice: 'value',
+        snooze: 'value',
+        'snooze-reason': 'value',
+      },
       async run(flags, [itemId]) {
+        const today = dayOf(Date.now())
         const ownerShort = need(flags, 'owner')
         const body = need(flags, 'body')
+        const fields = actionFields(flags, today)
         const payload = flags['payload-file'] !== undefined ? readText(flags['payload-file']) : null
         const { client, project } = await context(flags)
         const item = await findById(client, 'item', project.id, itemId)
         const owner = resolveShort(await listParticipants(client, project.id), ownerShort)
         if (!owner) throw new Error('Handtak þarf eiganda, --owner none gengur ekki.')
-        const a = await addAction(client, { projectId: project.id, itemId: item.id, owner, body, payload })
-        return { json: { ok: true, id: a.id }, text: `Handtak skráð #${shortId(a.id)} á verk #${shortId(item.id)}.` }
+        const a = await addAction(client, { projectId: project.id, itemId: item.id, owner, body, payload, fields })
+        const at = `Handtak skráð #${shortId(a.id)} á verk #${shortId(item.id)}`
+        return {
+          json: { ok: true, id: a.id },
+          text: fields.snoozed_until ? `${at}, frestað til ${fields.snoozed_until}.` : `${at}.`,
+        }
       },
     },
 
     done: {
-      usage: 'action done <aid>',
+      usage: 'action done <aid> [--answer yes|no] [--text ".."]',
       args: 1,
-      spec: {},
+      spec: { answer: 'value', text: 'value' },
       async run(flags, [aid]) {
         const { client, project } = await context(flags)
         const a = await findById(client, 'action', project.id, aid)
-        const done = await markActionDone(client, a.id)
-        return { json: { ok: true, id: done.id }, text: `Handtak #${shortId(done.id)} merkt lokið.` }
+        const done = await markActionDone(client, a.id, doneFields(a, flags))
+        return {
+          json: { ok: true, id: done.id },
+          text:
+            done.kind === 'check'
+              ? `Handtak #${shortId(done.id)} merkt lokið.`
+              : `Handtak #${shortId(done.id)} svarað: ${answerText(done, oneLine)}.`,
+        }
       },
     },
 
     set: {
-      usage: 'action set <aid> [--body ".."] [--owner short] [--payload-file f.sql]',
+      usage:
+        'action set <aid> [--body ".."] [--owner short] [--payload-file f.sql] [--title ".."] [--kind check|yesno|text] [--advice ".."] [--snooze YYYY-MM-DD [--snooze-reason ".."]]',
       args: 1,
-      spec: { body: 'value', owner: 'value', 'payload-file': 'value' },
+      spec: {
+        body: 'value',
+        owner: 'value',
+        'payload-file': 'value',
+        title: 'value',
+        kind: 'value',
+        advice: 'value',
+        snooze: 'value',
+        'snooze-reason': 'value',
+      },
       async run(flags, [aid]) {
-        if (flags.body === undefined && flags.owner === undefined && flags['payload-file'] === undefined) {
-          throw new Error('Gefðu --body, --owner eða --payload-file.')
+        const today = dayOf(Date.now())
+        const given = ['body', 'owner', 'payload-file', 'title', 'kind', 'advice', 'snooze', 'snooze-reason']
+        if (given.every((name) => flags[name] === undefined)) {
+          throw new Error('Gefðu --body, --owner, --payload-file, --title, --kind, --advice eða --snooze.')
         }
         const patch = {}
         if (flags.body !== undefined) patch.body = need(flags, 'body')
         if (flags['payload-file'] !== undefined) patch.payload = readText(flags['payload-file'])
+        Object.assign(patch, actionFields(flags, today))
         const { client, project } = await context(flags)
         const a = await findById(client, 'action', project.id, aid)
         if (flags.owner !== undefined) {
@@ -382,6 +455,45 @@ const WRITE = {
         const a = await findById(client, 'action', project.id, aid)
         const cancelled = await cancelAction(client, a.id, reason)
         return { json: { ok: true, id: cancelled.id }, text: `Handtak #${shortId(cancelled.id)} fellt niður.` }
+      },
+    },
+
+    snooze: {
+      usage: 'action snooze <aid> --until YYYY-MM-DD [--reason ".."]',
+      args: 1,
+      spec: { until: 'value', reason: 'value' },
+      async run(flags, [aid]) {
+        const today = dayOf(Date.now())
+        const until = parseDay(need(flags, 'until'), today)
+        const reason = flags.reason !== undefined ? normalizeReason(flags.reason) : null
+        const { client, project } = await context(flags)
+        const a = await findById(client, 'action', project.id, aid)
+        const snoozed = await snoozeAction(client, a.id, until, reason)
+        return { json: { ok: true, id: snoozed.id }, text: `Handtak #${shortId(snoozed.id)} frestað til ${until}.` }
+      },
+    },
+
+    wake: {
+      usage: 'action wake <aid>',
+      args: 1,
+      spec: {},
+      async run(flags, [aid]) {
+        const { client, project } = await context(flags)
+        const a = await findById(client, 'action', project.id, aid)
+        const woken = await wakeAction(client, a.id)
+        return { json: { ok: true, id: woken.id }, text: `Handtak #${shortId(woken.id)} tekið upp.` }
+      },
+    },
+
+    ack: {
+      usage: 'action ack <aid>',
+      args: 1,
+      spec: {},
+      async run(flags, [aid]) {
+        const { client, project } = await context(flags)
+        const a = await findById(client, 'action', project.id, aid)
+        const acked = await ackAction(client, a.id)
+        return { json: { ok: true, id: acked.id }, text: `Handtak #${shortId(acked.id)} merkt unnið.` }
       },
     },
   },

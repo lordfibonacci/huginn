@@ -129,21 +129,22 @@ export async function answerQuestion(client, id, answer) {
   return data[0]
 }
 
-export async function addAction(client, { projectId, itemId, owner, body, payload }) {
+// fields: the 0018 columns from actionFields (title, kind, advice, snooze).
+export async function addAction(client, { projectId, itemId, owner, body, payload, fields }) {
   const { data, error } = await client
     .from('hg_actions')
-    .insert({ project_id: projectId, item_id: itemId, owner, body, payload: payload ?? null })
+    .insert({ project_id: projectId, item_id: itemId, owner, body, payload: payload ?? null, ...(fields ?? {}) })
     .select('*')
     .single()
   if (error || !data) fail('Gat ekki vistað handtakið', error)
   return data
 }
 
-// The trigger stamps done_by.
-export async function markActionDone(client, id) {
+// The trigger stamps done_by. fields: the answer columns from doneFields.
+export async function markActionDone(client, id, fields = {}) {
   const { data, error } = await client
     .from('hg_actions')
-    .update({ done_at: new Date().toISOString() })
+    .update({ done_at: new Date().toISOString(), ...fields })
     .eq('id', id)
     .is('done_at', null)
     .select('*')
@@ -178,6 +179,70 @@ export async function cancelAction(client, id, reason) {
     .select('*')
   if (error) fail('Gat ekki fellt handtakið niður', error)
   if (!data?.length) fail('Handtakið er lokað.')
+  return data[0]
+}
+
+// Snooze and wake (0018). Only an open action is snoozed or woken.
+export async function snoozeAction(client, id, until, reason) {
+  const { data, error } = await client
+    .from('hg_actions')
+    .update({ snoozed_until: until, snooze_reason: reason })
+    .eq('id', id)
+    .is('done_at', null)
+    .select('*')
+  if (error) fail('Gat ekki frestað handtakinu', error)
+  if (!data?.length) fail('Handtakið er lokað.')
+  return data[0]
+}
+
+export async function wakeAction(client, id) {
+  const { data, error } = await client
+    .from('hg_actions')
+    .update({ snoozed_until: null, snooze_reason: null })
+    .eq('id', id)
+    .is('done_at', null)
+    .select('*')
+  if (error) fail('Gat ekki tekið handtakið upp', error)
+  if (!data?.length) fail('Handtakið er lokað.')
+  return data[0]
+}
+
+// Only an item still on someone's plate is snoozed: not parked, done or dropped.
+export async function snoozeItem(client, id, until, reason) {
+  const { data, error } = await client
+    .from('hg_items')
+    .update({ snoozed_until: until, snooze_reason: reason })
+    .eq('id', id)
+    .in('status', ['new', 'waiting', 'ready', 'building'])
+    .select('*')
+  if (error) fail('Gat ekki frestað verkinu', error)
+  if (!data?.length) fail('Verkið er lokað eða í bið, því verður ekki frestað.')
+  return data[0]
+}
+
+export async function wakeItem(client, id) {
+  const { data, error } = await client
+    .from('hg_items')
+    .update({ snoozed_until: null, snooze_reason: null })
+    .eq('id', id)
+    .select('*')
+  if (error) fail('Gat ekki tekið verkið upp', error)
+  if (!data?.length) fail('Verkið fannst ekki eða þú hefur ekki aðgang að því.')
+  return data[0]
+}
+
+// Marks a closed action as handled. The 0018 trigger already stamps
+// handled_at when the service user closes or cancels one, so those are refused.
+export async function ackAction(client, id) {
+  const { data, error } = await client
+    .from('hg_actions')
+    .update({ handled_at: new Date().toISOString() })
+    .eq('id', id)
+    .not('done_at', 'is', null)
+    .is('handled_at', null)
+    .select('*')
+  if (error) fail('Gat ekki merkt handtakið unnið', error)
+  if (!data?.length) fail('Handtakið er opið eða þegar merkt unnið.')
   return data[0]
 }
 

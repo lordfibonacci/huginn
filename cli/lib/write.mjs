@@ -1,3 +1,4 @@
+import { ACTION_TITLE_MAX } from './actions.mjs'
 import { isOnBoard } from './status.mjs'
 
 // Pure helpers behind the write commands: flag parsing, id prefixes, who and
@@ -201,6 +202,83 @@ export function normalizeTag(input) {
 
 export function parseKeywords(text) {
   return [...new Set(parseTags(text).map((k) => k.toLocaleLowerCase('is')))]
+}
+
+// ---------- actions: title, kind, answer and snooze (migration 0018) ----------
+
+export const ACTION_KINDS = ['check', 'yesno', 'text']
+export const REASON_MAX = 80
+
+// A snooze day: 'YYYY-MM-DD', a real day and later than today (both UTC days).
+export function parseDay(text, today) {
+  const ok =
+    typeof text === 'string' &&
+    /^\d{4}-\d{2}-\d{2}$/.test(text) &&
+    new Date(`${text}T00:00:00Z`).toISOString().slice(0, 10) === text &&
+    text > today
+  if (!ok) throw new Error(`Dagurinn þarf að vera seinna en í dag (${today}), á forminu ÁÁÁÁ-MM-DD.`)
+  return text
+}
+
+export function normalizeTitle(text) {
+  const title = String(text ?? '').trim()
+  if (title === '') throw new Error('Fyrirsögn má ekki vera tóm.')
+  if (title.length > ACTION_TITLE_MAX) throw new Error(`Fyrirsögn má mest vera ${ACTION_TITLE_MAX} stafir.`)
+  return title
+}
+
+export function normalizeReason(text) {
+  const reason = String(text ?? '').trim()
+  if (reason === '') return null
+  if (reason.length > REASON_MAX) throw new Error(`Ástæða frestunar má mest vera ${REASON_MAX} stafir.`)
+  return reason
+}
+
+// The action columns behind --title, --kind, --advice, --snooze and
+// --snooze-reason. A flag not given leaves its column out; an empty --advice
+// clears it. --snooze without a reason writes a null reason.
+export function actionFields(flags, today) {
+  const fields = {}
+  if (flags.title !== undefined) fields.title = normalizeTitle(flags.title)
+  if (flags.kind !== undefined) {
+    if (!ACTION_KINDS.includes(flags.kind)) {
+      throw new Error(`Óþekkt gerð: ${flags.kind}. Í boði: ${ACTION_KINDS.join(', ')}.`)
+    }
+    fields.kind = flags.kind
+  }
+  if (flags.advice !== undefined) {
+    const advice = String(flags.advice).trim()
+    fields.advice = advice === '' ? null : advice
+  }
+  if (flags.snooze !== undefined) {
+    fields.snoozed_until = parseDay(flags.snooze, today)
+    fields.snooze_reason = normalizeReason(flags['snooze-reason'])
+  } else if (flags['snooze-reason'] !== undefined) {
+    throw new Error('--snooze-reason á aðeins við með --snooze.')
+  }
+  return fields
+}
+
+const NEEDS_ANSWER = 'Þetta handtak er já eða nei spurning: gefðu --answer yes eða --answer no.'
+const NEEDS_TEXT = 'Þetta handtak biður um svar: gefðu --text "..".'
+
+// The answer columns of action done, by the action's kind. The database
+// refuses a yesno closed without an answer; this says so first, in Icelandic.
+export function doneFields(action, flags) {
+  if (action.kind !== 'yesno' && flags.answer !== undefined) {
+    throw new Error('--answer á aðeins við já eða nei handtak.')
+  }
+  const text = flags.text !== undefined ? String(flags.text).trim() : ''
+  if (action.kind === 'yesno') {
+    if (flags.answer !== 'yes' && flags.answer !== 'no') throw new Error(NEEDS_ANSWER)
+    return text ? { answer: flags.answer, answer_text: text } : { answer: flags.answer }
+  }
+  if (action.kind === 'text') {
+    if (!text) throw new Error(NEEDS_TEXT)
+    return { answer_text: text }
+  }
+  if (flags.text !== undefined) throw new Error('--text á ekki við handtak sem er bara hakað.')
+  return {}
 }
 
 export function storageSafeName(name) {

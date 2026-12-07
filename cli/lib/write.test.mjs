@@ -1,13 +1,18 @@
 import { describe, it, expect } from 'vitest'
 import {
+  actionFields,
   BOARD_SIZES,
   boardRects,
+  doneFields,
   estimateCardHeight,
   guardClose,
   idRange,
   itemInZone,
   mimeFor,
   normalizeTag,
+  normalizeReason,
+  normalizeTitle,
+  parseDay,
   parseKeywords,
   NOTE_MAX,
   normalizeNote,
@@ -589,5 +594,56 @@ describe('placeItem and boxes', () => {
     const m2 = boardRects(plain).modules.get('m2')
     const around = { id: 'z', pos_x: m2.x - 2000, pos_y: m2.y - 2000, w: 6000, h: 6000 }
     expect(placeItem({ ...plain, zones: [around] }, 'm2')).toEqual(placeItem(plain, 'm2'))
+  })
+})
+
+describe('parseDay', () => {
+  const T = '2026-12-07'
+  it('takes a later day', () => expect(parseDay('2026-12-08', T)).toBe('2026-12-08'))
+  it('refuses today, an earlier day, a wrong shape and a day that does not exist', () => {
+    for (const bad of ['2026-12-07', '2026-12-01', '14.12.2026', '2026-2-3', '2026-02-30', '', true]) {
+      expect(() => parseDay(bad, T)).toThrow('Dagurinn þarf að vera seinna en í dag (2026-12-07), á forminu ÁÁÁÁ-MM-DD.')
+    }
+  })
+})
+describe('normalizeTitle and normalizeReason', () => {
+  it('trims', () => expect(normalizeTitle('  Má þetta standa? ')).toBe('Má þetta standa?'))
+  it('refuses empty and over 120', () => {
+    expect(() => normalizeTitle('  ')).toThrow('Fyrirsögn má ekki vera tóm.')
+    expect(() => normalizeTitle('a'.repeat(121))).toThrow('Fyrirsögn má mest vera 120 stafir.')
+  })
+  it('reason: empty is null, over 80 is refused', () => {
+    expect(normalizeReason('  ')).toBeNull()
+    expect(normalizeReason(' Bíður RV ')).toBe('Bíður RV')
+    expect(() => normalizeReason('a'.repeat(81))).toThrow('Ástæða frestunar má mest vera 80 stafir.')
+  })
+})
+describe('actionFields', () => {
+  const T = '2026-12-07'
+  it('is empty without the flags', () => expect(actionFields({}, T)).toEqual({}))
+  it('reads every flag', () => {
+    expect(actionFields({ title: ' T ', kind: 'yesno', advice: ' ráð ', snooze: '2026-12-14', 'snooze-reason': 'Bíður RV' }, T))
+      .toEqual({ title: 'T', kind: 'yesno', advice: 'ráð', snoozed_until: '2026-12-14', snooze_reason: 'Bíður RV' })
+  })
+  it('an empty advice clears it', () => expect(actionFields({ advice: '' }, T)).toEqual({ advice: null }))
+  it('refuses an unknown kind', () => expect(() => actionFields({ kind: 'maybe' }, T)).toThrow('Óþekkt gerð: maybe. Í boði: check, yesno, text.'))
+  it('refuses a reason without a day', () => expect(() => actionFields({ 'snooze-reason': 'x' }, T)).toThrow('--snooze-reason á aðeins við með --snooze.'))
+})
+describe('doneFields', () => {
+  it('a check needs nothing and takes nothing', () => {
+    expect(doneFields({ kind: 'check' }, {})).toEqual({})
+    expect(() => doneFields({ kind: 'check' }, { answer: 'yes' })).toThrow('--answer á aðeins við já eða nei handtak.')
+    expect(() => doneFields({ kind: 'check' }, { text: 'x' })).toThrow('--text á ekki við handtak sem er bara hakað.')
+  })
+  it('doneFields refuses a yesno without an answer', () => {
+    expect(() => doneFields({ kind: 'yesno' }, {})).toThrow('Þetta handtak er já eða nei spurning: gefðu --answer yes eða --answer no.')
+    expect(() => doneFields({ kind: 'yesno' }, { answer: 'já' })).toThrow('Þetta handtak er já eða nei spurning: gefðu --answer yes eða --answer no.')
+    expect(doneFields({ kind: 'yesno' }, { answer: 'no', text: ' af því ' })).toEqual({ answer: 'no', answer_text: 'af því' })
+    expect(doneFields({ kind: 'yesno' }, { answer: 'yes' })).toEqual({ answer: 'yes' })
+  })
+  it('a text needs text', () => {
+    expect(() => doneFields({ kind: 'text' }, {})).toThrow('Þetta handtak biður um svar: gefðu --text "..".')
+    expect(() => doneFields({ kind: 'text' }, { text: '  ' })).toThrow('Þetta handtak biður um svar: gefðu --text "..".')
+    expect(doneFields({ kind: 'text' }, { text: 'Advania' })).toEqual({ answer_text: 'Advania' })
   })
 })
