@@ -3,7 +3,7 @@ import { createClient } from '@supabase/supabase-js'
 import { putFile, setFileNote } from '../cli/lib/ops.mjs'
 import { loadBoard } from '../cli/lib/client.mjs'
 
-const TOTAL = 16
+const TOTAL = 17
 
 class Fail extends Error {}
 const must = (r, what) => {
@@ -722,6 +722,70 @@ try {
     must(await sb.from('hg_actions').update({ snoozed_until: '2099-02-01', snooze_reason: 'x' }).eq('id', g16.id), 'snooze action')
     must(await sb.from('hg_actions').update({ snoozed_until: null }).eq('id', g16.id), 'wake action again')
     expect((await readAct16(g16.id)).snooze_reason === null, 'snooze_reason outlived the snooze')
+    passed++
+    scenario = '17 action threads'
+    // The smoke user is the service user, so every message here is the service user's.
+    const item17 = must(
+      await sb.from('hg_items').insert({ project_id: projectId, title: 'smoke 17', status: 'waiting', waiting_on: heimir.user_id, created_by: me }).select('id').single(),
+      'insert item 17',
+    )
+    extraItems.push(item17.id)
+    const a17 = must(
+      await sb.from('hg_actions').insert({ project_id: projectId, item_id: item17.id, kind: 'check', title: 'smoke 17 a', body: 'b', owner: heimir.user_id }).select('id').single(),
+      'insert action a17',
+    )
+    const b17 = must(
+      await sb.from('hg_actions').insert({ project_id: projectId, item_id: item17.id, kind: 'check', title: 'smoke 17 b', body: 'b', owner: heimir.user_id }).select('id').single(),
+      'insert action b17',
+    )
+    // a: a message in an action lands on the action's card, off any module
+    const q17 = must(
+      await sb.from('hg_comments').insert({ project_id: projectId, action_id: a17.id, body: 'spurning', asks: true, user_id: me }).select('id, item_id, module_id, asks').single(),
+      'insert question 17',
+    )
+    expect(q17.item_id === item17.id && q17.module_id === null && q17.asks === true, `question 17 ${JSON.stringify(q17)}`)
+    // b: a question needs an action
+    const b17ask = await sb.from('hg_comments').insert({ project_id: projectId, item_id: item17.id, body: 'x', asks: true, user_id: me })
+    expect(b17ask.error && b17ask.error.message.includes('hg_comments_asks_check'), `asks without action: ${b17ask.error?.message ?? 'no error'}`)
+    // c: an action that does not exist is refused
+    const c17 = await sb.from('hg_comments').insert({ project_id: projectId, action_id: crypto.randomUUID(), body: 'x', user_id: me })
+    expect(c17.error, 'a message on a missing action was accepted')
+    // d: a reply names a message of its own thread only
+    const cb17 = must(
+      await sb.from('hg_comments').insert({ project_id: projectId, action_id: b17.id, body: 'annað', user_id: me }).select('id').single(),
+      'insert comment on b17',
+    )
+    const d17 = await sb.from('hg_comments').insert({ project_id: projectId, action_id: a17.id, body: 'svar', reply_to: cb17.id, user_id: me })
+    expect(d17.error && d17.error.message.includes('reply_to is not a message of this thread'), `reply across threads: ${d17.error?.message ?? 'no error'}`)
+    // e: a reply keeps reply_to, and action_id, asks and reply_to are frozen on update
+    const e17 = must(
+      await sb.from('hg_comments').insert({ project_id: projectId, action_id: a17.id, body: 'svar', reply_to: q17.id, user_id: me }).select('id, reply_to').single(),
+      'insert reply 17',
+    )
+    expect(e17.reply_to === q17.id, `reply 17 ${JSON.stringify(e17)}`)
+    must(await sb.from('hg_comments').update({ asks: true, action_id: b17.id, reply_to: null }).eq('id', e17.id), 'rewrite reply 17')
+    const e17after = must(await sb.from('hg_comments').select('asks, action_id, reply_to').eq('id', e17.id).single(), 'read reply 17')
+    expect(e17after.asks === false && e17after.action_id === a17.id && e17after.reply_to === q17.id, `rewritten reply 17 ${JSON.stringify(e17after)}`)
+    // f: comment.added carries action_id and asks in an action, nothing on a plain card comment
+    const comments17 = async () =>
+      must(await sb.from('hg_events').select('kind, data').eq('item_id', item17.id).order('created_at'), 'events 17').filter((e) => e.kind === 'comment.added')
+    const f17 = await comments17()
+    // in order: q17 (a), cb17 (d), the reply (e)
+    expect(f17.length === 3, `comment.added events ${JSON.stringify(f17)}`)
+    expect(f17[0].data.action_id === a17.id && f17[0].data.asks === true, `question event ${JSON.stringify(f17[0])}`)
+    expect(f17[2].data.action_id === a17.id && !('asks' in f17[2].data), `reply event ${JSON.stringify(f17[2])}`)
+    must(await sb.from('hg_comments').insert({ project_id: projectId, item_id: item17.id, body: 'spjall', user_id: me }), 'insert card comment 17')
+    const plain17 = (await comments17()).at(-1)
+    expect(plain17 && Object.keys(plain17.data).length === 0, `card comment event ${JSON.stringify(plain17)}`)
+    // g: reopened_at cannot be written, and is stamped when a closed action reopens
+    const readReopened17 = async () =>
+      must(await sb.from('hg_actions').select('reopened_at').eq('id', a17.id).single(), 'read a17').reopened_at
+    expect((await readReopened17()) === null, 'a new action has reopened_at')
+    must(await sb.from('hg_actions').update({ reopened_at: new Date().toISOString() }).eq('id', a17.id), 'write reopened_at')
+    expect((await readReopened17()) === null, 'a caller wrote reopened_at')
+    must(await sb.from('hg_actions').update({ done_at: new Date().toISOString() }).eq('id', a17.id), 'close a17')
+    must(await sb.from('hg_actions').update({ done_at: null }).eq('id', a17.id), 'reopen a17')
+    expect((await readReopened17()) !== null, 'reopening left reopened_at null')
     passed++
   } finally {
     // runs even on failure so nothing is left behind
