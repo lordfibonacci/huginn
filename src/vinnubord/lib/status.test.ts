@@ -28,7 +28,7 @@ function item(over: Partial<Item> = {}): Item {
   return {
     id: 'i1', created_at: null, project_id: 'pr', module_id: null, title: 'T', summary: null, body: null,
     status: 'new', waiting_on: null, tags: [], keywords: [], pos_x: 0, pos_y: 0, source_ref: null, next_step: null,
-    next_prompt: null, created_by: OTHER, updated_by: null, updated_at: '2026-01-01T00:00:00Z', closed_at: null,
+    next_prompt: null, created_by: OTHER, updated_by: null, updated_at: '2026-01-01T00:00:00Z', closed_at: null, snoozed_until: null, snooze_reason: null,
     ...over,
   }
 }
@@ -36,7 +36,9 @@ function item(over: Partial<Item> = {}): Item {
 function action(over: Partial<Action> = {}): Action {
   return {
     id: 'a1', created_at: null, project_id: 'pr', item_id: 'i1', body: 'x', owner: ME, created_by: null, payload: null,
-    done_at: null, done_by: null, updated_at: null, updated_by: null, cancelled: false, cancel_reason: null, ...over,
+    done_at: null, done_by: null, updated_at: null, updated_by: null, cancelled: false, cancel_reason: null,
+    title: null, advice: null, kind: 'check', answer: null, answer_text: null, snoozed_until: null, snooze_reason: null,
+    handled_at: null, handled_by: null, ...over,
   }
 }
 

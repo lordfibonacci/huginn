@@ -7,7 +7,7 @@ function item(over: Partial<Item> = {}): Item {
     id: 'i1', created_at: '2026-11-01T00:00:00Z', project_id: 'pr', module_id: null, title: 'Item', summary: null,
     body: null, status: 'new', waiting_on: null, tags: [], keywords: [], pos_x: 0, pos_y: 0, source_ref: null,
     next_step: null, next_prompt: null, created_by: 'u', updated_by: null,
-    updated_at: '2026-11-02T00:00:00Z', closed_at: null, ...over,
+    updated_at: '2026-11-02T00:00:00Z', closed_at: null, snoozed_until: null, snooze_reason: null, ...over,
   }
 }
 const comment = (over: Partial<Comment>): Comment => ({
@@ -23,7 +23,9 @@ const question = (over: Partial<Question>): Question => ({
 })
 const action = (over: Partial<Action>): Action => ({
   id: 'a', created_at: null, project_id: 'pr', item_id: 'i1', body: 'x', owner: 'u', created_by: null, payload: null,
-  done_at: null, done_by: null, updated_at: null, updated_by: null, cancelled: false, cancel_reason: null, ...over,
+  done_at: null, done_by: null, updated_at: null, updated_by: null, cancelled: false, cancel_reason: null,
+    title: null, advice: null, kind: 'check', answer: null, answer_text: null, snoozed_until: null, snooze_reason: null,
+    handled_at: null, handled_by: null, ...over,
 })
 const plan = (over: Partial<Plan>): Plan => ({
   id: 'pl', created_at: null, project_id: 'pr', item_id: 'i1', name: 'P', path: null, status: 'todo', position: 0,

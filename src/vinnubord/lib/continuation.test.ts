@@ -3,13 +3,13 @@ import { buildContinuationPrompt, resumeCommand } from './continuation'
 import type { Project, Item, Plan } from './types'
 
 const project: Project = {
-  id: 'pr', created_at: null, slug: 'p', name: 'Verkefni', repo_path: 'D:/repo', context_bundle: null, context_bundle_at: null,
+  id: 'pr', created_at: null, slug: 'p', name: 'Verkefni', repo_path: 'D:/repo', context_bundle: null, context_bundle_at: null, answer_moves_item: false,
 }
 const item = (over: Partial<Item> = {}): Item => ({
   id: '1a2b3c4d-0000-4000-8000-000000000000', created_at: null, project_id: 'pr', module_id: null, title: 'Titill',
   summary: 'Samantekt', body: 'Lýsing', status: 'waiting', waiting_on: null, tags: [], keywords: [], pos_x: 0, pos_y: 0, source_ref: null,
   next_step: 'Næsta skref', next_prompt: null, created_by: 'u', updated_by: null, updated_at: '2026-01-01T00:00:00Z',
-  closed_at: null, ...over,
+  closed_at: null, snoozed_until: null, snooze_reason: null, ...over,
 })
 const plan = (over: Partial<Plan> = {}): Plan => ({
   id: 'pl1', created_at: null, project_id: 'pr', item_id: 'i1', name: 'Plan A', path: 'docs/plan-a.md',

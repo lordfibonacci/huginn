@@ -3,6 +3,7 @@
 
 export type ItemStatus = 'new' | 'waiting' | 'ready' | 'building' | 'parked' | 'done' | 'dropped'
 export type PlanStatus = 'todo' | 'building' | 'done'
+export type ActionKind = 'check' | 'yesno' | 'text'
 
 export type Project = {
   id: string
@@ -12,6 +13,7 @@ export type Project = {
   repo_path: string | null
   context_bundle: string | null
   context_bundle_at: string | null
+  answer_moves_item: boolean
 }
 
 export type Participant = {
@@ -68,6 +70,8 @@ export type Item = {
   updated_by: string | null
   updated_at: string
   closed_at: string | null
+  snoozed_until: string | null
+  snooze_reason: string | null
 }
 
 export type Plan = {
@@ -126,6 +130,15 @@ export type Action = {
   updated_by: string | null
   cancelled: boolean
   cancel_reason: string | null
+  title: string | null
+  advice: string | null
+  kind: ActionKind
+  answer: 'yes' | 'no' | null
+  answer_text: string | null
+  snoozed_until: string | null
+  snooze_reason: string | null
+  handled_at: string | null
+  handled_by: string | null
 }
 
 export type Ruling = {
