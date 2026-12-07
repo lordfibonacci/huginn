@@ -52,6 +52,16 @@ describe('itemTone', () => {
   it('a waiting item that is mine is coral, whoever it waits on', () => {
     expect(itemTone(item({ status: 'waiting', waiting_on: OTHER }), ME, participants, day({ mine: new Set(['i1']) }))).toBe('coral')
   })
+  it('a new or building item that is mine is coral', () => {
+    const d = day({ mine: new Set(['i1']) })
+    expect(itemTone(item({ status: 'building' }), ME, participants, d)).toBe('coral')
+    expect(itemTone(item({ status: 'new' }), ME, participants, d)).toBe('coral')
+  })
+  it('a snoozed item that is also in mine is still stone', () => {
+    const d = day({ mine: new Set(['i1']), snoozed: SNOOZED.snoozed })
+    expect(itemTone(item({ status: 'waiting', waiting_on: ME }), ME, participants, d)).toBe('stone')
+    expect(itemTone(item({ status: 'building' }), ME, participants, d)).toBe('stone')
+  })
   it('a waiting item on the viewer that is not mine now is lilac', () => {
     expect(itemTone(item({ status: 'waiting', waiting_on: ME }), ME, participants, day())).toBe('lilac')
   })

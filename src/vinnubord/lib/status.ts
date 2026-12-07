@@ -34,16 +34,17 @@ function isServiceUser(userId: string | null, participants: Participant[]): bool
   return participants.some((p) => p.user_id === userId && p.is_service)
 }
 
-// An open snoozed item is stone. A waiting item is coral when it is the
-// viewer's now (day.mine), whoever waiting_on names. The viewer is already in
-// day, so _viewerId is kept only for the shared call shape with itemStatusLabel.
+// An open snoozed item is stone. Any other open item is coral when the viewer
+// has a line on it now (day.mine), whatever its status or waiting_on, so the
+// card color agrees with the mine pill. The viewer is already in day, so
+// _viewerId is kept only for the shared call shape with itemStatusLabel.
 export function itemTone(item: Item, _viewerId: string, participants: Participant[], day: BoardToday): Tone {
   if (isOpen(item) && day.snoozed.has(item.id)) return 'stone'
+  if (isOpen(item) && day.mine.has(item.id)) return 'coral'
   switch (item.status) {
     case 'new':
       return 'gold'
     case 'waiting':
-      if (day.mine.has(item.id)) return 'coral'
       if (isServiceUser(item.waiting_on, participants)) return 'gold'
       return 'lilac'
     case 'ready':
