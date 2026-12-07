@@ -305,6 +305,7 @@
         "waitBack": "Komið aftur. Beðið var eftir {{who}}.",
         "waitOutside": "Bíður utanaðkomandi",
         "waitState": "Bíður: {{who}}, gá aftur {{day}}",
+        "waitWas": "Beðið var eftir {{who}}.",
         "waitWho": "Eftir hverjum er beðið, til dæmis Karen hjá Brynju",
         "wake": "Taka upp núna",
         "wakeItem": "Taka spjaldið upp núna",

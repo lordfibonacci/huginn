@@ -392,6 +392,7 @@
         "waitWho": "Who it waits on, for example Karen at Brynja",
         "waitState": "Waits on: {{who}}, check again {{day}}",
         "waitBack": "Back. It waited on {{who}}.",
+        "waitWas": "It waited on {{who}}.",
         "openItem": "Open the card",
         "askedState": "Asked, waiting on Claude",
         "threadAsk": "Ask Claude",

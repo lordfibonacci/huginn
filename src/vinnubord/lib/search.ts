@@ -21,8 +21,9 @@ function push(lines: Lines, itemId: string | null, ...parts: (string | null)[]):
   else lines.set(itemId, parts)
 }
 
-// Folded text per item id: title, summary, body, tags and keywords, then the
-// item's file names and notes, questions and answers, actions and chat.
+// Folded text per item id: title, summary, body, the name of an outside wait, tags
+// and keywords, then the item's file names and notes, questions and answers,
+// actions and chat.
 export function searchIndex(
   data: Pick<BoardData, 'items' | 'files' | 'questions' | 'actions' | 'comments'>,
 ): Map<string, string> {
@@ -33,7 +34,7 @@ export function searchIndex(
   for (const c of data.comments) push(attached, c.item_id, c.body)
   const index = new Map<string, string>()
   for (const item of data.items) {
-    const parts = [item.title, item.summary, item.body, ...item.tags, ...item.keywords, ...(attached.get(item.id) ?? [])]
+    const parts = [item.title, item.summary, item.body, item.waits_for, ...item.tags, ...item.keywords, ...(attached.get(item.id) ?? [])]
     const text = parts.filter((p): p is string => typeof p === 'string' && p !== '').join('\n')
     index.set(item.id, foldSearch(text))
   }

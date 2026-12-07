@@ -8,14 +8,17 @@ type SnoozeMenuProps = {
   up?: boolean // opens upward (in the reader's answer bar)
   busy: boolean
   who?: boolean // adds a first field for who the card waits on, required before a day
+  group?: string // menus with the same group close each other (the details name)
   onPick: (until: string, reason: string | null, who: string | null) => void
   onPark?: () => void // adds "Í bið, enginn dagur" as the last choice
 }
 
-// "Fresta": (with who: the name of who it waits on, required first), a reason (optional), tomorrow, a week, a month, a picked day and,
-// for a card, "Í bið, enginn dagur". A pick closes the menu and clears the reason.
-// The date field never offers today or an earlier day (min), and a typed one is ignored.
-export function SnoozeMenu({ today, label, up = false, busy, who = false, onPick, onPark }: SnoozeMenuProps) {
+// "Fresta": a reason (optional), tomorrow, a week, a month, a picked day and, for a
+// card, "Í bið, enginn dagur". A pick closes the menu and clears the reason.
+// With who, a first field takes the name of who the card waits on, required first.
+// The date field never offers today or an earlier day (min), and a typed one is
+// ignored.
+export function SnoozeMenu({ today, label, up = false, busy, who = false, group, onPick, onPark }: SnoozeMenuProps) {
   const { t } = useTranslation()
   const [reason, setReason] = useState('')
   const [name, setName] = useState('')
@@ -39,6 +42,7 @@ export function SnoozeMenu({ today, label, up = false, busy, who = false, onPick
   return (
     <details
       ref={menu}
+      name={group}
       className={'hg-snooze' + (up ? ' hg-snooze-up' : '')}
       // The card menu opens downward near the foot of a scrolling panel body: bring
       // all of it into view. The reader's upward menu sits above a fixed answer bar.

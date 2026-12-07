@@ -81,7 +81,9 @@ export function ActionReader({ action, item, participants, comments, viewerId, t
     : waiting
       ? act('askedState')
       : snooze
-        ? act('snoozedState', { day: snoozeDay(snooze.until) })
+        ? snooze.waitsFor
+          ? act('waitState', { who: snooze.waitsFor, day: snoozeDay(snooze.until) })
+          : act('snoozedState', { day: snoozeDay(snooze.until) })
         : index !== -1
           ? act('position', { index: index + 1, total: sequence.length })
           : ''

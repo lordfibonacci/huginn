@@ -65,8 +65,10 @@ function waitText({ waitsFor, until, reason }) {
 
 // "[tone] titill, staða, hver, hvenær #id". Who is the participant a waiting item
 // waits on, otherwise the creator. When is updated_at. With a snooze ({ until,
-// reason }) the status reads "Frestað til ..." and the tone is stone. With asked
-// (and no snooze) the card reads "bíður <service user>, spurt í handtaki".
+// reason }) the status reads "Frestað til ..." and the tone is stone; with
+// waitsFor on the snooze it reads "Bíður: <name>, gá aftur <day>" and the tone is
+// lilac. With asked (and no snooze) the card reads "bíður <service user>, spurt í
+// handtaki".
 export function itemLine(item, participants, snooze = null, asked = false) {
   const isAsked = asked && !snooze
   const who = isAsked

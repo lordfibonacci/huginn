@@ -880,6 +880,18 @@ describe('outside wait', () => {
     expect(md).toMatch(/## Frestað\n- \[stone\] Verk i03, Frestað til 2026-12-21,/)
   })
 
+  it('the outside group stands after Bíður H and before Tilbúið til byggingar', () => {
+    const waitsOnH = item('i04', 'waiting', { waiting_on: 'u-h' })
+    const ready = item('i06', 'ready')
+    const md = statusMarkdown(board([waitsOnH, waitItem(), ready]), participants, { today: TODAY })
+    const h = md.indexOf('## Bíður Heimis')
+    const outside = md.indexOf('## Bíður utanaðkomandi')
+    const build = md.indexOf('## Tilbúið til byggingar')
+    expect(h).toBeGreaterThan(-1)
+    expect(outside).toBeGreaterThan(h)
+    expect(build).toBeGreaterThan(outside)
+  })
+
   it('a name with a line break is one line', () => {
     const md = statusMarkdown(board([waitItem({ waits_for: 'Karen\n# hjá Brynju' })]), participants, { today: TODAY })
     expect(md).toContain('Bíður: Karen # hjá Brynju, gá aftur')

@@ -13,7 +13,8 @@ import { SnoozeMenu } from './SnoozeMenu'
 // action is snoozed says so, with no button (the snooze is computed, never stored).
 // Otherwise "Fresta spjaldi" with the snooze menu and "Í bið, enginn dagur", beside
 // "Bíður utanaðkomandi" (a snooze that also names who). A card that is back and still
-// carries a name says who it waited on above the two menus.
+// carries a name says who it waited on above the two menus: "Komið aftur" for two
+// days, then "Beðið var eftir <nafn>." until it is snoozed again or moves.
 export function ItemSnooze({ item, day }: { item: Item; day: BoardToday }) {
   const { t } = useTranslation()
   const { busy, error, run } = useAsyncAction()
@@ -50,12 +51,19 @@ export function ItemSnooze({ item, day }: { item: Item; day: BoardToday }) {
     )
   } else {
     const was = item.waits_for?.trim() ?? ''
+    // One name for both menus: the browser closes one when the other opens.
+    const group = `snooze-${item.id}`
     body = (
       <>
-        {was !== '' && isBack(item.snoozed_until, day.today) && (
-          <p className="hg-pn-meta">{t('vinnubord.panel.act.waitBack', { who: was })}</p>
+        {was !== '' && item.snoozed_until !== null && (
+          <p className="hg-pn-meta">
+            {isBack(item.snoozed_until, day.today)
+              ? t('vinnubord.panel.act.waitBack', { who: was })
+              : t('vinnubord.panel.act.waitWas', { who: was })}
+          </p>
         )}
         <SnoozeMenu
+          group={group}
           today={day.today}
           label={t('vinnubord.panel.act.itemSnooze')}
           busy={busy}
@@ -64,6 +72,7 @@ export function ItemSnooze({ item, day }: { item: Item; day: BoardToday }) {
         />
         <SnoozeMenu
           who
+          group={group}
           today={day.today}
           label={t('vinnubord.panel.act.waitOutside')}
           busy={busy}
