@@ -106,9 +106,11 @@ export function ItemPanel({ data, item, viewerId, day, readerFile, onReader, rea
   const fileCount = fileCountsByItem(data.files, data.plans).get(item.id) ?? 0
   const questions = data.questions.filter((q) => q.item_id === item.id)
   const openQuestions = questions.filter((q) => q.answer === null).length
-  const freshActions = data.actions.filter(
-    (a) => a.item_id === item.id && a.done_at === null && isActionFresh(a, fresh),
-  ).length
+  // The rows ActionList marks new: only the active group (open, not snoozed).
+  const freshActions = groupActions(
+    data.actions.filter((a) => a.item_id === item.id),
+    day.today,
+  ).active.filter((a) => isActionFresh(a, fresh)).length
   const moverId = item.updated_by ?? item.created_by
   const mover = data.participants.find((p) => p.user_id === moverId)
   const moduleName = module ? module.name : t('vinnubord.panel.noModule')

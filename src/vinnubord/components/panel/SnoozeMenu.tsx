@@ -33,7 +33,23 @@ export function SnoozeMenu({ today, label, up = false, busy, onPick, onPark }: S
   }
 
   return (
-    <details ref={menu} className={'hg-snooze' + (up ? ' hg-snooze-up' : '')}>
+    <details
+      ref={menu}
+      className={'hg-snooze' + (up ? ' hg-snooze-up' : '')}
+      // The card menu opens downward near the foot of a scrolling panel body: bring
+      // all of it into view. The reader's upward menu sits above a fixed answer bar.
+      onToggle={(e) => {
+        if (up || !e.currentTarget.open) return
+        e.currentTarget.querySelector('.hg-snooze-menu')?.scrollIntoView({ block: 'nearest' })
+      }}
+      // Esc closes only the menu: stopping the event here keeps it from the window
+      // listener in PanelShell, which would close the reader or the panel.
+      onKeyDown={(e) => {
+        if (e.key !== 'Escape' || !e.currentTarget.open) return
+        e.stopPropagation()
+        close()
+      }}
+    >
       <summary className="hg-btn hg-btn-ghost">{label}</summary>
       <div className="hg-snooze-menu">
         <input

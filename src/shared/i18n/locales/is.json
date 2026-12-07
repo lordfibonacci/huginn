@@ -282,6 +282,7 @@
         "wakeItem": "Taka spjaldið upp núna",
         "week": "Eftir viku",
         "wrote": "{{name}} skrifaði {{when}}",
+        "wroteAnon": "Skrifað {{when}}",
         "yes": "Já"
       },
       "actionCancelReason": "Ástæða: {{reason}}",

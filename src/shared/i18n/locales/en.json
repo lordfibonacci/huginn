@@ -358,6 +358,7 @@
         "closedState": "Dealt with",
         "snoozedState": "Snoozed until {{day}}",
         "wrote": "{{name}} wrote {{when}}",
+        "wroteAnon": "Written {{when}}",
         "advice": "Claude's advice",
         "answerHead": "Answer",
         "doneHead": "When this is done",

@@ -1,4 +1,4 @@
-import { Fragment, useState } from 'react'
+import { Fragment, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { formatStamp, formatStampShort } from '../../../shared/lib/dateUtils'
 import { useAsyncAction } from '../../hooks/useAsyncAction'
@@ -27,7 +27,7 @@ function Text({ text }: { text: string }) {
   return (
     <>
       {paragraphs(text).map((p, i) => (
-        <p key={i} style={{ whiteSpace: 'pre-line' }}>
+        <p key={i}>
           {linkParts(p).map((part, j) =>
             part.href ? (
               <a key={j} href={part.href} target="_blank" rel="noreferrer">
@@ -52,12 +52,15 @@ export function ActionReader({ action, item, participants, today, sequence, onGo
   const [noteOpen, setNoteOpen] = useState(false)
   const [note, setNote] = useState('')
   const [text, setText] = useState('')
+  // A sent answer keeps the controls locked until the refetch shows the action closed,
+  // so the empty form is never live in between.
+  const [sent, setSent] = useState(false)
 
   const act = (key: string, opts?: Record<string, unknown>) => t(`vinnubord.panel.act.${key}`, opts)
   const byId = (id: string | null) => participants.find((p) => p.user_id === id) ?? null
   const parts = actionParts(action)
   const writer = byId(action.created_by)
-  const author = writer ? (writer.is_service ? 'Claude' : writer.display_name) : '?'
+  const author = writer ? (writer.is_service ? 'Claude' : writer.display_name) : null
   const editorShort = byId(action.updated_by)?.short ?? '?'
   const back = backLabel ?? act('back')
 
@@ -73,13 +76,20 @@ export function ActionReader({ action, item, participants, today, sequence, onGo
         ? act('position', { index: index + 1, total: sequence.length })
         : ''
 
-  // An answer clears the fields, so "Breyta svari" opens the action with them empty.
+  // Whenever the action turns closed or open again the fields clear and the lock lifts,
+  // so "Breyta svari" opens it with empty, live fields. Also on reopen, in case the
+  // refetch showed it closed before the write's promise settled.
+  useEffect(() => {
+    setSent(false)
+    setNote('')
+    setNoteOpen(false)
+    setText('')
+  }, [closed])
+  const locked = busy || sent
+
   const answer = (value: { answer?: 'yes' | 'no'; text?: string }) =>
     void run(() => answerAction(action.id, value)).then((ok) => {
-      if (!ok) return
-      setNote('')
-      setNoteOpen(false)
-      setText('')
+      if (ok) setSent(true)
     })
 
   let answerArea
@@ -94,7 +104,7 @@ export function ActionReader({ action, item, participants, today, sequence, onGo
       <>
         <div className="hg-ar-label">{act('theAnswer')}</div>
         <div className="hg-ar-btns">
-          <div>
+          <div className="hg-ar-closed">
             {words && view && (
               <span className={'hg-ar-result hg-ans-' + view.tone}>
                 {words.answer}
@@ -167,11 +177,12 @@ export function ActionReader({ action, item, participants, today, sequence, onGo
               maxLength={2000}
               placeholder={act('notePlaceholder')}
               aria-label={act('notePlaceholder')}
+              disabled={locked}
               onChange={(e) => setNote(e.target.value)}
               autoFocus
             />
           ) : (
-            <button type="button" className="hg-ar-note-toggle" onClick={() => setNoteOpen(true)}>
+            <button type="button" className="hg-ar-note-toggle" disabled={locked} onClick={() => setNoteOpen(true)}>
               {act('addNote')}
             </button>
           ))}
@@ -181,16 +192,17 @@ export function ActionReader({ action, item, participants, today, sequence, onGo
             maxLength={4000}
             placeholder={act('textPlaceholder')}
             aria-label={act('textPlaceholder')}
+            disabled={locked}
             onChange={(e) => setText(e.target.value)}
           />
         )}
         <div className="hg-ar-btns">
           {action.kind === 'yesno' && (
             <>
-              <button type="button" className="hg-btn hg-btn-big" disabled={busy} onClick={() => answer({ answer: 'yes', text: note })}>
+              <button type="button" className="hg-btn hg-btn-big" disabled={locked} onClick={() => answer({ answer: 'yes', text: note })}>
                 {act('yes')}
               </button>
-              <button type="button" className="hg-btn hg-btn-big" disabled={busy} onClick={() => answer({ answer: 'no', text: note })}>
+              <button type="button" className="hg-btn hg-btn-big" disabled={locked} onClick={() => answer({ answer: 'no', text: note })}>
                 {act('no')}
               </button>
             </>
@@ -199,14 +211,14 @@ export function ActionReader({ action, item, participants, today, sequence, onGo
             <button
               type="button"
               className="hg-btn hg-btn-primary hg-btn-big"
-              disabled={busy || text.trim() === ''}
+              disabled={locked || text.trim() === ''}
               onClick={() => text.trim() !== '' && answer({ text })}
             >
               {act('send')}
             </button>
           )}
           {action.kind === 'check' && (
-            <button type="button" className="hg-btn hg-btn-primary hg-btn-big" disabled={busy} onClick={() => answer({})}>
+            <button type="button" className="hg-btn hg-btn-primary hg-btn-big" disabled={locked} onClick={() => answer({})}>
               {act('done')}
             </button>
           )}
@@ -215,7 +227,7 @@ export function ActionReader({ action, item, participants, today, sequence, onGo
             up
             today={today}
             label={act('snooze')}
-            busy={busy}
+            busy={locked}
             onPick={(until, reason) => void run(() => snoozeAction(action.id, until, reason)).then((ok) => ok && onBack())}
           />
         </div>
@@ -242,7 +254,11 @@ export function ActionReader({ action, item, participants, today, sequence, onGo
           ) : (
             <span>{item.title}</span>
           )}
-          <span>{act('wrote', { name: author, when: action.created_at ? formatStampShort(action.created_at) : '' })}</span>
+          <span>
+            {author
+              ? act('wrote', { name: author, when: action.created_at ? formatStampShort(action.created_at) : '' })
+              : act('wroteAnon', { when: action.created_at ? formatStampShort(action.created_at) : '' })}
+          </span>
           {action.updated_at && (
             <span>{t('vinnubord.panel.actionEdited', { when: formatStamp(action.updated_at), name: editorShort })}</span>
           )}

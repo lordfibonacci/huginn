@@ -239,7 +239,8 @@ async function shots(browser, name, dev) {
   } else console.log(name, 'no md file on the first list rows, reader shots skipped')
   // The action row and the action reader: the Staða tab of the first list row whose card has an open
   // action, then its first action opened. Read only: it opens the row and never presses an answer,
-  // check, snooze or wake button.
+  // check, snooze or wake button. Like the older loops it opens cards (up to 12 here), so it writes the
+  // smoke user's read marks on them.
   await page.keyboard.press('Escape')
   await page.waitForTimeout(500)
   let actRow = null

@@ -356,7 +356,6 @@
   --hg-ruling-pad: 8px 0;
   --hg-ruling-label-gap: 4px;
   --hg-ruling-cost-margin: 4px 0;
-  --hg-act-pad: 0 14px 10px;
   --hg-resume-gap: 12px;
   --hg-resume-btn-w: 150px;
   --hg-resume-note-w: 160px;
@@ -377,6 +376,7 @@
   --hg-act-title-weight: 700;
   --hg-act-meta-size: 12px;
   --hg-act-meta-gap: 2px;
+  --hg-act-meta-lines: 2;
   --hg-kind-pad: 3px 8px;
   --hg-kind-size: 11px;
   --hg-ar-pad: 26px 34px 28px;
@@ -392,17 +392,20 @@
   --hg-ar-label-size: 12px;
   --hg-ar-label-track: 0.06em;
   --hg-ar-answer-pad: 16px 22px 18px;
+  --hg-ar-answer-pad-bottom: 18px;
   --hg-ar-answer-gap: 10px;
   --hg-ar-big-h: 48px;
   --hg-ar-big-w: 110px;
   --hg-ar-big-pad: 0 22px;
   --hg-ar-big-size: 15.5px;
   --hg-ar-note-h: 76px;
+  --hg-ar-closed-max: min(36vh, 320px);
   --hg-snooze-w: 250px;
   --hg-snooze-pad: 6px;
   --hg-snooze-gap: 8px;
   --hg-snooze-item-h: var(--hg-touch);
   --hg-snooze-item-pad: 0 12px;
+  --hg-snooze-item-gap: 16px;
   --hg-snooze-shadow: 0 30px 60px -20px rgba(0, 0, 0, 0.9);
   --hg-snooze-z: 5;
   --hg-radius-snooze: 14px;
@@ -1248,7 +1251,10 @@
 .hg-act-open:focus-visible { outline: none; box-shadow: 0 0 0 var(--hg-sel-ring) var(--hg-sel-color); border-radius: var(--hg-radius-chip); }
 .hg-act-main { flex: 1; min-width: 0; }
 .hg-act-title { font-weight: var(--hg-act-title-weight); line-height: 1.3; overflow-wrap: anywhere; }
-.hg-act-meta { margin-top: var(--hg-act-meta-gap); font-size: var(--hg-act-meta-size); color: var(--hg-ink-3); overflow-wrap: anywhere; }
+.hg-act-meta {
+  margin-top: var(--hg-act-meta-gap); font-size: var(--hg-act-meta-size); color: var(--hg-ink-3); overflow-wrap: anywhere;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: var(--hg-act-meta-lines); line-clamp: var(--hg-act-meta-lines); overflow: hidden;
+}
 .hg-act.hg-act-quiet { background: none; box-shadow: inset 0 0 0 1px var(--hg-line); }
 .hg-act.hg-act-quiet .hg-act-title { font-weight: 600; color: var(--hg-ink-2); }
 .hg-act.hg-act-cancelled .hg-act-title { color: var(--hg-ink-3); text-decoration: line-through; }
@@ -1265,11 +1271,11 @@
 .hg-ar-title { margin: 0; font-size: var(--hg-ar-title-size); line-height: var(--hg-ar-title-line); font-weight: 800; overflow-wrap: anywhere; }
 .hg-ar-meta { margin: var(--hg-ar-meta-margin); display: flex; flex-wrap: wrap; align-items: center; gap: var(--hg-pn-meta-gap); font-size: var(--hg-pn-small-size); color: var(--hg-ink-3); }
 .hg-ar-meta button { padding: 0; border: none; background: none; color: var(--hg-link); font: inherit; cursor: pointer; }
-.hg-ar-text p { margin: 0 0 var(--hg-ar-text-gap); max-width: var(--hg-ar-measure); color: var(--hg-ink-2); font-size: var(--hg-ar-text-size); line-height: var(--hg-ar-text-line); overflow-wrap: anywhere; }
+.hg-ar-text p { white-space: pre-line; margin: 0 0 var(--hg-ar-text-gap); max-width: var(--hg-ar-measure); color: var(--hg-ink-2); font-size: var(--hg-ar-text-size); line-height: var(--hg-ar-text-line); overflow-wrap: anywhere; }
 .hg-ar-text a { color: var(--hg-link); }
 .hg-ar-label { margin: var(--hg-ar-label-margin); font-size: var(--hg-ar-label-size); font-weight: 800; letter-spacing: var(--hg-ar-label-track); text-transform: uppercase; color: var(--hg-ink-3); }
 .hg-ar-advice p { color: var(--hg-ink); }
-.hg-ar-answer { flex: none; padding: var(--hg-ar-answer-pad); padding-bottom: calc(18px + var(--hg-safe-bottom)); border-top: 1px solid var(--hg-line); background: var(--hg-surface-2); }
+.hg-ar-answer { flex: none; padding: var(--hg-ar-answer-pad); padding-bottom: calc(var(--hg-ar-answer-pad-bottom) + var(--hg-safe-bottom)); border-top: 1px solid var(--hg-line); background: var(--hg-surface-2); }
 .hg-ar-answer .hg-ar-label { margin-top: 0; }
 .hg-ar-answer textarea {
   width: 100%; min-height: var(--hg-ar-note-h); margin: 0 0 var(--hg-ar-answer-gap); padding: var(--hg-field-pad); border-radius: var(--hg-radius-field);
@@ -1279,9 +1285,13 @@
 .hg-ar-btns { display: flex; flex-wrap: wrap; align-items: center; gap: var(--hg-ar-answer-gap); }
 .hg-ar-spacer { flex: 1; }
 .hg-btn-big { min-height: var(--hg-ar-big-h); min-width: var(--hg-ar-big-w); padding: var(--hg-ar-big-pad); font-size: var(--hg-ar-big-size); font-weight: 800; }
-.hg-ar-note-toggle { margin: 0 0 var(--hg-ar-answer-gap); padding: 0; border: none; background: none; color: var(--hg-ink-3); font: inherit; font-size: var(--hg-pn-small-size); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.hg-ar-note-toggle { min-height: var(--hg-touch); display: inline-flex; align-items: center; margin: 0 0 var(--hg-ar-answer-gap); padding: 0; border: none; background: none; color: var(--hg-ink-3); font: inherit; font-size: var(--hg-pn-small-size); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .hg-ar-result { font-size: var(--hg-ar-big-size); font-weight: 700; }
 .hg-ar-when { color: var(--hg-ink-3); font-size: var(--hg-pn-small-size); }
+/* The answer of a closed action: wraps, keeps its line breaks and scrolls in its own box,
+   so Breyta svari and Næsta handtak stay on screen. Not on .hg-ar-answer, which would clip
+   the upward Fresta menu. */
+.hg-ar-closed { min-width: 0; max-height: var(--hg-ar-closed-max); overflow: auto; overscroll-behavior: contain; overflow-wrap: anywhere; white-space: pre-line; }
 
 .hg-snooze { position: relative; }
 .hg-snooze > summary { display: inline-flex; align-items: center; list-style: none; }
@@ -1296,7 +1306,7 @@
   background: var(--hg-surface-2); color: var(--hg-ink); font: inherit; font-size: var(--hg-fs-field); color-scheme: dark;
 }
 .hg-snooze-menu button {
-  width: 100%; min-height: var(--hg-snooze-item-h); display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: var(--hg-snooze-item-pad);
+  width: 100%; min-height: var(--hg-snooze-item-h); display: flex; justify-content: space-between; align-items: center; gap: var(--hg-snooze-item-gap); padding: var(--hg-snooze-item-pad);
   border: none; border-radius: var(--hg-radius-snooze-item); background: none; color: inherit; font: inherit; text-align: left; cursor: pointer;
 }
 .hg-snooze-menu button:hover, .hg-snooze-menu button:focus-visible { background: var(--hg-chip-bg); outline: none; }
@@ -1309,14 +1319,6 @@
 /* Fresh rows: added by someone else since the viewer last opened the item. */
 .hg-fresh { background: color-mix(in oklab, var(--hg-gold) 8%, var(--hg-chip-bg)); }
 .hg-fresh-mark { color: var(--hg-gold); font-weight: 700; }
-.hg-act-when {
-  margin-left: auto; padding-left: var(--hg-pill-gap); font-size: var(--hg-hist-when-size); color: var(--hg-ink-3); white-space: nowrap;
-}
-.hg-act-edited { margin: 0; padding: 0 0 var(--hg-pn-meta-margin); font-size: var(--hg-hist-when-size); color: var(--hg-ink-3); }
-.hg-act-cancel-mark {
-  flex: none; min-width: var(--hg-check-size); font-size: var(--hg-chip-size); line-height: var(--hg-check-size); color: var(--hg-ink-3); text-align: center;
-  white-space: nowrap;
-}
 .hg-hist.hg-fresh { padding: var(--hg-hist-comment-pad); border-radius: var(--hg-radius-code); }
 .hg-resume { margin-top: var(--hg-pn-sec-gap); display: flex; align-items: center; gap: var(--hg-resume-gap); flex-wrap: wrap; }
 .hg-resume-btn { min-width: var(--hg-resume-btn-w); }
