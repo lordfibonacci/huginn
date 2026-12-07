@@ -388,6 +388,10 @@
         "itemSnooze": "Snooze the card",
         "park": "On hold, no day",
         "itemSnoozedBy": "Every action on the card is snoozed.",
+        "waitOutside": "Waits on an outsider",
+        "waitWho": "Who it waits on, for example Karen at Brynja",
+        "waitState": "Waits on: {{who}}, check again {{day}}",
+        "waitBack": "Back. It waited on {{who}}.",
         "openItem": "Open the card",
         "askedState": "Asked, waiting on Claude",
         "threadAsk": "Ask Claude",
@@ -442,7 +446,8 @@
       "actionSnoozed": "snoozed an action until {{day}}",
       "actionWoken": "took an action up again",
       "itemSnoozed": "snoozed the card until {{day}}",
-      "itemWoken": "took the card up again"
+      "itemWoken": "took the card up again",
+      "itemWaitsFor": "set the card to wait on {{who}} until {{day}}"
     },
     "list": {
       "title": "List",

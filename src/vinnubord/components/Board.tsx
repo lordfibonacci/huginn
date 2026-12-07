@@ -1327,7 +1327,7 @@ export function Board({
               freshComment={c.freshComment}
               moduleName={c.moduleName}
               showStamp={c.showStamp}
-              parked={c.item.status === 'parked' || c.snoozed !== null}
+              parked={c.item.status === 'parked' || (c.snoozed !== null && !c.snoozed.waitsFor)}
               closed={c.closed}
               pulse={c.mode === 'pulse'}
               selected={c.item.id === selectedId}

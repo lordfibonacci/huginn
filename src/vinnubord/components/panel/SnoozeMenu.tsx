@@ -1,22 +1,24 @@
 import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { addDays, snoozeChoices, snoozeDay } from '../../lib/snooze'
+import { WAITS_FOR_MAX, addDays, snoozeChoices, snoozeDay } from '../../lib/snooze'
 
 type SnoozeMenuProps = {
   today: string
   label: string // the summary button text
   up?: boolean // opens upward (in the reader's answer bar)
   busy: boolean
-  onPick: (until: string, reason: string | null) => void
+  who?: boolean // adds a first field for who the card waits on, required before a day
+  onPick: (until: string, reason: string | null, who: string | null) => void
   onPark?: () => void // adds "Í bið, enginn dagur" as the last choice
 }
 
-// "Fresta": a reason (optional), tomorrow, a week, a month, a picked day and,
+// "Fresta": (with who: the name of who it waits on, required first), a reason (optional), tomorrow, a week, a month, a picked day and,
 // for a card, "Í bið, enginn dagur". A pick closes the menu and clears the reason.
 // The date field never offers today or an earlier day (min), and a typed one is ignored.
-export function SnoozeMenu({ today, label, up = false, busy, onPick, onPark }: SnoozeMenuProps) {
+export function SnoozeMenu({ today, label, up = false, busy, who = false, onPick, onPark }: SnoozeMenuProps) {
   const { t } = useTranslation()
   const [reason, setReason] = useState('')
+  const [name, setName] = useState('')
   const menu = useRef<HTMLDetailsElement>(null)
 
   // Focus goes back to the summary, so it does not drop to the page.
@@ -24,11 +26,13 @@ export function SnoozeMenu({ today, label, up = false, busy, onPick, onPark }: S
     menu.current?.removeAttribute('open')
     menu.current?.querySelector('summary')?.focus()
     setReason('')
+    setName('')
   }
+  const nameMissing = who && name.trim() === ''
   const pick = (until: string) => {
-    if (busy || until <= today) return
+    if (busy || until <= today || nameMissing) return
     const r = reason.trim()
-    onPick(until, r === '' ? null : r)
+    onPick(until, r === '' ? null : r, who ? name.trim() : null)
     close()
   }
 
@@ -52,6 +56,16 @@ export function SnoozeMenu({ today, label, up = false, busy, onPick, onPark }: S
     >
       <summary className="hg-btn hg-btn-ghost">{label}</summary>
       <div className="hg-snooze-menu">
+        {who && (
+          <input
+            type="text"
+            value={name}
+            maxLength={WAITS_FOR_MAX}
+            placeholder={t('vinnubord.panel.act.waitWho')}
+            aria-label={t('vinnubord.panel.act.waitWho')}
+            onChange={(e) => setName(e.target.value)}
+          />
+        )}
         <input
           type="text"
           value={reason}
@@ -61,7 +75,7 @@ export function SnoozeMenu({ today, label, up = false, busy, onPick, onPark }: S
           onChange={(e) => setReason(e.target.value)}
         />
         {snoozeChoices(today).map((c) => (
-          <button key={c.key} type="button" disabled={busy} onClick={() => pick(c.until)}>
+          <button key={c.key} type="button" disabled={busy || nameMissing} onClick={() => pick(c.until)}>
             {t(`vinnubord.panel.act.${c.key}`)}
             <span>{snoozeDay(c.until)}</span>
           </button>
@@ -71,7 +85,7 @@ export function SnoozeMenu({ today, label, up = false, busy, onPick, onPark }: S
           <input
             type="date"
             min={addDays(today, 1)}
-            disabled={busy}
+            disabled={busy || nameMissing}
             onChange={(e) => {
               // Uncontrolled: typing the year digit by digit passes through early
               // days (0002, 0020, ...), which are ignored until the day is later

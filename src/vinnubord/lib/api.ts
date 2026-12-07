@@ -479,13 +479,21 @@ export async function wakeAction(id: string): Promise<void> {
 }
 
 // A snooze is silent: no updated_by.
-export async function snoozeItem(id: string, until: string, reason: string | null): Promise<void> {
-  const { error } = await supabase.from('hg_items').update({ snoozed_until: until, snooze_reason: reason }).eq('id', id)
+export async function snoozeItem(
+  id: string,
+  until: string,
+  reason: string | null,
+  waitsFor: string | null = null,
+): Promise<void> {
+  const { error } = await supabase
+    .from('hg_items')
+    .update({ snoozed_until: until, snooze_reason: reason, waits_for: waitsFor })
+    .eq('id', id)
   if (error) fail('Gat ekki frestað spjaldinu.', error)
 }
 
 export async function wakeItem(id: string): Promise<void> {
-  const { error } = await supabase.from('hg_items').update({ snoozed_until: null, snooze_reason: null }).eq('id', id)
+  const { error } = await supabase.from('hg_items').update({ snoozed_until: null, snooze_reason: null, waits_for: null }).eq('id', id)
   if (error) fail('Gat ekki tekið spjaldið upp.', error)
 }
 

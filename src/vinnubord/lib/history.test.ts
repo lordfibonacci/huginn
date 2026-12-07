@@ -130,3 +130,21 @@ describe('describeEvent, answers and snoozes', () => {
     expect(describeEvent(ev('e', null, 'item.woken'), nameOf)).toMatchObject({ key: 'itemWoken', params: {} })
   })
 })
+
+describe('describeEvent, a card that waits on an outsider', () => {
+  const nameOf = () => 'x'
+  it('a card snooze with a name reads who and until when', () => {
+    expect(describeEvent(ev('e', null, 'item.snoozed', { until: '2026-12-14', waits_for: 'Karen hjá Brynju' }), nameOf)).toEqual({
+      key: 'itemWaitsFor',
+      params: { who: 'Karen hjá Brynju', day: '14. des.' },
+      fields: [],
+    })
+  })
+  it('a plain card snooze reads as before', () => {
+    expect(describeEvent(ev('e', null, 'item.snoozed', { until: '2026-12-14', waits_for: null }), nameOf)).toMatchObject({ key: 'itemSnoozed', params: { day: '14. des.' } })
+    expect(describeEvent(ev('e', null, 'item.snoozed', { until: '2026-12-14' }), nameOf)).toMatchObject({ key: 'itemSnoozed', params: { day: '14. des.' } })
+  })
+  it('an action snooze ignores waits_for', () => {
+    expect(describeEvent(ev('e', null, 'action.snoozed', { until: '2026-12-14', waits_for: 'Karen' }), nameOf)).toMatchObject({ key: 'actionSnoozed', params: { day: '14. des.' } })
+  })
+})

@@ -94,6 +94,8 @@ export function describeEvent(event: Event, nameOf: (userId: string | null) => s
     case 'action.snoozed':
     case 'item.snoozed': {
       const until = str(data.until)
+      const who = event.kind === 'item.snoozed' ? str(data.waits_for) : null
+      if (who !== null) return line('itemWaitsFor', until ? { who, day: snoozeDay(until) } : { who })
       return line(event.kind === 'action.snoozed' ? 'actionSnoozed' : 'itemSnoozed', until ? { day: snoozeDay(until) } : {})
     }
     case 'action.woken':
