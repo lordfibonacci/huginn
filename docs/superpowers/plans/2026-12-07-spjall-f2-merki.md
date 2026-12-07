@@ -8,7 +8,7 @@
 
 **Tech Stack:** React, TypeScript, vitest, the `--hg-*` tokens, i18n through `en.json` and `npm run translate`.
 
-**Spec:** `docs/superpowers/specs/2026-12-07-spjall-i-handtaki-design.md`, section 8 (Handtakalínan, Hjá þér núna, Spjaldið). Huginn card `03a9bf9a` on the board `metta`. This is plan F2 of five, the last one; it needs plan F1 on main.
+**Spec:** `docs/superpowers/specs/2026-12-07-spjall-i-handtaki-design.md`, section 8 (Handtakalínan, Hjá þér núna, Spjaldið). Huginn card `03a9bf9a` on the board `metta`. This is plan F2 of five, the last one of the chat plans; it needs plan F1 on main.
 
 ## Global Constraints
 
@@ -155,5 +155,5 @@ After the Fable review of `git diff main...HEAD` is clean (and every fix round r
 Every command carries `--project metta`. The plan row id is in the prompt that started the session.
 
 - At the start: `plan set <plan id> --project metta --status building`.
-- After the merge: `file add 03a9bf9a docs/progress/29-spjall-f2.md --project metta --repo-path docs/progress/29-spjall-f2.md --note "Spjall F2: hvað var byggt og hvað Heimir prófar, í Huginn repoinu"`, one `ruling add` for each ruling of the build, then `plan set <plan id> --project metta --status done`. This is the last plan of the card: it goes to whoever owns the oldest open action on it.
-- Then the card: shorten the section "Spjall í handtaki" of its description to two lines with the paths of the spec and the five progress docs (`item set 03a9bf9a --project metta --body-file <file>`, the file starts from the current body in `pull --json`), and write the summary: built and working, what Heimir tests is in his open actions.
+- After the merge: `file add 03a9bf9a docs/progress/29-spjall-f2.md --project metta --repo-path docs/progress/29-spjall-f2.md --note "Spjall F2: hvað var byggt og hvað Heimir prófar, í Huginn repoinu"`, one `ruling add` for each ruling of the build, then `plan set <plan id> --project metta --status done`.
+- Then by the section "Eftir plan F2" of `docs/superpowers/plans/2026-12-07-spjall-prompts.md`: the prompt for plan H1 or H2 if one of them is still todo, otherwise the closing of the card. In both cases shorten the section "Spjall í handtaki" of the card's description to two lines with the paths of the spec and the five progress docs (`item set 03a9bf9a --project metta --body-file <file>`, the file starts from the current body in `pull --json`).
