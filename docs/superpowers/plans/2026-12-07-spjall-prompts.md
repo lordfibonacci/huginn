@@ -1,6 +1,6 @@
 # Spjall í handtaki og bið eftir utanaðkomandi: prompt fyrir byggingarlotur plananna
 
-Eitt prompt á hvert plan, í byggingarröð: E1, E2, G, F1, F2, H1, H2. H1 og H2 (bið eftir utanaðkomandi) þurfa aðeins E1 og E2 og má taka fram fyrir G, F1 og F2 ef Heimir biður um það: kaflarnir Plan H1 og Plan H2 segja hvað lotan skrifar þá á spjaldið. Triggerinn í Huginn hreinsar næsta skref og prompt spjaldsins þegar plan fer í done, svo lotan sem klárar plan skrifar promptið fyrir næsta plan héðan, orðrétt, í skrá í kerfistemp og svo:
+Eitt prompt á hvert plan, í röðinni E1, E2, G, F1, F2, H1, H2. Kaflinn Næsta plan segir hvaða prompt lota skrifar á spjaldið þegar hún klárar plan, og kaflinn Samhliða bygging hvaða plön má byggja á sama tíma. Triggerinn í Huginn hreinsar næsta skref og prompt spjaldsins þegar plan fer í done, svo lotan sem klárar plan skrifar promptið fyrir næsta plan héðan, orðrétt, í skrá í kerfistemp og svo:
 
 ```bash
 node cli/huginn.mjs item set 03a9bf9a --project metta --status ready --next-step "<lína næsta skrefs>" --next-prompt-file <skrá>
@@ -26,7 +26,7 @@ Huginn (vinnuborðið, verk 03a9bf9a, plan 80814d7e). Tólið er node cli/huginn
 1. Í upphafi: git fetch origin, worktree-ið, svo node cli/huginn.mjs plan set 80814d7e --project metta --status building. Verkið fer þá sjálft í "Í byggingu".
 2. Um leið og eitthvað kemur upp sem aðeins Heimir getur gert: node cli/huginn.mjs action add 03a9bf9a --project metta --owner H --title "..." --kind check|yesno|text --body "..." strax, ekki í lokin, eftir kaflanum Hvernig handtak er skrifað í /huginn skillinu í metta2_new. SQL fer í skrá og --payload-file. Haltu svo áfram með næsta verk ef hægt er.
 3. Þegar lokarýnin er hrein: sameining eins og kaflinn Merge í planinu segir.
-4. Svo kaflinn Huginn writes í planinu, og lotulok repoins (End-of-session rituals í CLAUDE.md). Þegar planið er komið í done: skrifaðu næsta skref og prompt fyrir plan E2 á spjaldið, orðrétt úr docs/superpowers/plans/2026-12-07-spjall-prompts.md. Segðu Heimi í fáum línum hvað var skrifað í Huginn.
+4. Svo kaflinn Huginn writes í planinu, og lotulok repoins (End-of-session rituals í CLAUDE.md). Þegar planið er komið í done: farðu eftir kaflanum Næsta plan í docs/superpowers/plans/2026-12-07-spjall-prompts.md. Segðu Heimi í fáum línum hvað var skrifað í Huginn.
 
 Ef lotan stöðvast í miðju verki: pushaðu greinina, gerðu lið 2 fyrir það sem þegar er ljóst, og skrifaðu summary um hvar planið stendur og að framhaldslota fari inn í .superpowers/wt/spjall-e1. Ekki setja planið í done.
 
@@ -49,7 +49,7 @@ Huginn (vinnuborðið, verk 03a9bf9a, plan df1a32cd). Tólið er node cli/huginn
 1. Í upphafi: git fetch origin, worktree-ið, svo node cli/huginn.mjs plan set df1a32cd --project metta --status building. Verkið fer þá sjálft í "Í byggingu".
 2. Um leið og eitthvað kemur upp sem aðeins Heimir getur gert: node cli/huginn.mjs action add 03a9bf9a --project metta --owner H --title "..." --kind check|yesno|text --body "..." strax, ekki í lokin, eftir kaflanum Hvernig handtak er skrifað í /huginn skillinu í metta2_new. SQL fer í skrá og --payload-file. Haltu svo áfram með næsta verk ef hægt er.
 3. Þegar lokarýnin er hrein: sameining eins og kaflinn Merge í planinu segir.
-4. Svo kaflinn Huginn writes í planinu, og lotulok repoins (End-of-session rituals í CLAUDE.md). Þegar planið er komið í done: skrifaðu næsta skref og prompt fyrir plan G á spjaldið, orðrétt úr docs/superpowers/plans/2026-12-07-spjall-prompts.md. Segðu Heimi í fáum línum hvað var skrifað í Huginn.
+4. Svo kaflinn Huginn writes í planinu, og lotulok repoins (End-of-session rituals í CLAUDE.md). Þegar planið er komið í done: farðu eftir kaflanum Næsta plan í docs/superpowers/plans/2026-12-07-spjall-prompts.md. Segðu Heimi í fáum línum hvað var skrifað í Huginn.
 
 Ef lotan stöðvast í miðju verki: pushaðu greinina, gerðu lið 2 fyrir það sem þegar er ljóst, og skrifaðu summary um hvar planið stendur og að framhaldslota fari inn í .superpowers/wt/spjall-e2. Ekki setja planið í done.
 
@@ -70,7 +70,7 @@ Huginn (vinnuborðið, verk 03a9bf9a, plan ea809802). Tólið er node "D:/Claude
 1. Í upphafi: cd í D:/Claude Code/metta2/metta2_new, git fetch origin, svo EnterWorktree með name huginn-spjall-g (eða path .claude/worktrees/huginn-spjall-g ef hún er til frá fyrri lotu), svo git branch -m worktree-huginn-spjall-g huginn-spjall-g ef EnterWorktree bjó greinina til. Svo huginn plan set ea809802 --status building. Verkið fer þá sjálft í "Í byggingu".
 2. Um leið og eitthvað kemur upp sem aðeins Heimir eða Árni getur gert: huginn action add 03a9bf9a --owner H --title "..." --kind check|yesno|text --body "..." strax, ekki í lokin, eftir kaflanum Hvernig handtak er skrifað í /huginn skillinu.
 3. Þegar Fable rýnin á diffinu kemur hrein: sameinaðu eftir Branch workflow (fetch, rebase, build, ff push á main, grein eydd á origin), ExitWorktree með remove, og í aðalmöppunni git pull --ff-only origin main.
-4. Svo kaflinn After the build í planinu og lotulokalistinn í /huginn skillinu í hans röð. Þegar planið er komið í done: skrifaðu næsta skref og prompt fyrir plan F1 á spjaldið, orðrétt úr D:\Claude Code\Huginn\huginn\docs\superpowers\plans\2026-12-07-spjall-prompts.md (utan metta2_new). Segðu Heimi í fáum línum hvað var skrifað í Huginn.
+4. Svo kaflinn After the build í planinu og lotulokalistinn í /huginn skillinu í hans röð. Þegar planið er komið í done: farðu eftir kaflanum Næsta plan í D:\Claude Code\Huginn\huginn\docs\superpowers\plans\2026-12-07-spjall-prompts.md (utan metta2_new). Segðu Heimi í fáum línum hvað var skrifað í Huginn.
 
 Ef lotan stöðvast í miðju verki: pushaðu greinina, ExitWorktree með keep, og skrifaðu summary um hvar planið stendur. Ekki setja planið í done.
 
@@ -93,11 +93,11 @@ Huginn (vinnuborðið, verk 03a9bf9a, plan 783e083b). Tólið er node cli/huginn
 1. Í upphafi: git fetch origin, worktree-ið, svo node cli/huginn.mjs plan set 783e083b --project metta --status building. Verkið fer þá sjálft í "Í byggingu".
 2. Um leið og eitthvað kemur upp sem aðeins Heimir getur gert: node cli/huginn.mjs action add 03a9bf9a --project metta --owner H --title "..." --kind check|yesno|text --body "..." strax, ekki í lokin, eftir kaflanum Hvernig handtak er skrifað í /huginn skillinu í metta2_new. SQL fer í skrá og --payload-file. Haltu svo áfram með næsta verk ef hægt er.
 3. Þegar lokarýnin er hrein: sameining eins og kaflinn Merge í planinu segir.
-4. Svo kaflinn Huginn writes í planinu, og lotulok repoins (End-of-session rituals í CLAUDE.md). Þegar planið er komið í done: skrifaðu næsta skref og prompt fyrir plan F2 á spjaldið, orðrétt úr docs/superpowers/plans/2026-12-07-spjall-prompts.md. Segðu Heimi í fáum línum hvað var skrifað í Huginn.
+4. Svo kaflinn Huginn writes í planinu, og lotulok repoins (End-of-session rituals í CLAUDE.md). Þegar planið er komið í done: farðu eftir kaflanum Næsta plan í docs/superpowers/plans/2026-12-07-spjall-prompts.md. Segðu Heimi í fáum línum hvað var skrifað í Huginn.
 
 Ef lotan stöðvast í miðju verki: pushaðu greinina, gerðu lið 2 fyrir það sem þegar er ljóst, og skrifaðu summary um hvar planið stendur og að framhaldslota fari inn í .superpowers/wt/spjall-f1. Ekki setja planið í done.
 
-Planið þarf plön E1 og E2 á main og plan G sameinað í metta2_new: athugaðu á spjaldinu að þau þrjú séu Lokið áður en þú byrjar. Kaflinn Huginn writes ber eitt handtak á Heimi (prófa spjall í handtaki), það er skrifað áður en planið fer í done.
+Planið þarf plan E1 á main til að byrja: athugaðu á spjaldinu að það sé Lokið. Verk 1 til 3 má byggja þótt E2 og G séu enn opin. Verk 4 (gangan á prufuslóðinni) þarf plan E2 á main, og sameiningin bíður þar til plan G er Lokið á spjaldinu, svo lotur kunni að svara áður en nokkur getur spurt. Ef E2 eða G er ekki búið þegar þar að kemur: pushaðu greinina, skrifaðu summary og stöðvaðu, framhaldslota klárar. Kaflinn Huginn writes ber eitt handtak á Heimi (prófa spjall í handtaki), það er skrifað áður en planið fer í done.
 ```
 
 ## Plan F2
@@ -116,18 +116,13 @@ Huginn (vinnuborðið, verk 03a9bf9a, plan 6ce7c860). Tólið er node cli/huginn
 1. Í upphafi: git fetch origin, worktree-ið, svo node cli/huginn.mjs plan set 6ce7c860 --project metta --status building. Verkið fer þá sjálft í "Í byggingu".
 2. Um leið og eitthvað kemur upp sem aðeins Heimir getur gert: node cli/huginn.mjs action add 03a9bf9a --project metta --owner H --title "..." --kind check|yesno|text --body "..." strax, ekki í lokin, eftir kaflanum Hvernig handtak er skrifað í /huginn skillinu í metta2_new. SQL fer í skrá og --payload-file. Haltu svo áfram með næsta verk ef hægt er.
 3. Þegar lokarýnin er hrein: sameining eins og kaflinn Merge í planinu segir.
-4. Svo kaflinn Huginn writes í planinu, og lotulok repoins (End-of-session rituals í CLAUDE.md). Þegar planið er komið í done: farðu eftir kaflanum Eftir plan F2 í docs/superpowers/plans/2026-12-07-spjall-prompts.md. Segðu Heimi í fáum línum hvað var skrifað í Huginn.
+4. Svo kaflinn Huginn writes í planinu, og lotulok repoins (End-of-session rituals í CLAUDE.md). Þegar planið er komið í done: farðu eftir kaflanum Næsta plan í docs/superpowers/plans/2026-12-07-spjall-prompts.md. Segðu Heimi í fáum línum hvað var skrifað í Huginn.
 
 Ef lotan stöðvast í miðju verki: pushaðu greinina, gerðu lið 2 fyrir það sem þegar er ljóst, og skrifaðu summary um hvar planið stendur og að framhaldslota fari inn í .superpowers/wt/spjall-f2. Ekki setja planið í done.
 
 Planið þarf plan F1 á main. Athugaðu í Huginn hvort handtakið um að prófa spjall í handtaki er svarað: ef Heimir bað þar um lagfæringu á útliti eða orðalagi sem snertir línurnar, taktu hana með og segðu frá því í lotulokum.
 ```
 
-## Eftir plan F2
-
-- Ef plan H1 er enn Á eftir á spjaldinu: skrifaðu næsta skref og prompt fyrir plan H1 héðan.
-- Annars, ef plan H2 er enn Á eftir: skrifaðu næsta skref og prompt fyrir plan H2 héðan.
-- Annars er spjaldið búið: kaflinn Þegar síðasta planið er komið í done.
 
 ## Plan H1
 
@@ -145,7 +140,7 @@ Huginn (vinnuborðið, verk 03a9bf9a, plan 4c90d74f). Tólið er node cli/huginn
 1. Í upphafi: git fetch origin, worktree-ið, svo node cli/huginn.mjs plan set 4c90d74f --project metta --status building. Verkið fer þá sjálft í "Í byggingu".
 2. Um leið og eitthvað kemur upp sem aðeins Heimir getur gert: node cli/huginn.mjs action add 03a9bf9a --project metta --owner H --title "..." --kind check|yesno|text --body "..." strax, ekki í lokin, eftir kaflanum Hvernig handtak er skrifað í /huginn skillinu í metta2_new. SQL fer í skrá og --payload-file. Haltu svo áfram með næsta verk ef hægt er.
 3. Þegar lokarýnin er hrein: sameining eins og kaflinn Merge í planinu segir.
-4. Svo kaflinn Huginn writes í planinu, og lotulok repoins (End-of-session rituals í CLAUDE.md). Þegar planið er komið í done: skrifaðu næsta skref og prompt fyrir plan H2 á spjaldið, orðrétt úr docs/superpowers/plans/2026-12-07-spjall-prompts.md. Segðu Heimi í fáum línum hvað var skrifað í Huginn.
+4. Svo kaflinn Huginn writes í planinu, og lotulok repoins (End-of-session rituals í CLAUDE.md). Þegar planið er komið í done: farðu eftir kaflanum Næsta plan í docs/superpowers/plans/2026-12-07-spjall-prompts.md. Segðu Heimi í fáum línum hvað var skrifað í Huginn.
 
 Ef lotan stöðvast í miðju verki: pushaðu greinina, gerðu lið 2 fyrir það sem þegar er ljóst, og skrifaðu summary um hvar planið stendur og að framhaldslota fari inn í .superpowers/wt/bid-h1. Ekki setja planið í done.
 
@@ -166,12 +161,51 @@ Huginn (vinnuborðið, verk 03a9bf9a, plan 49c8fdaa). Tólið er node "D:/Claude
 1. Í upphafi: cd í D:/Claude Code/metta2/metta2_new, git fetch origin, svo EnterWorktree með name huginn-bid-h2 (eða path .claude/worktrees/huginn-bid-h2 ef hún er til frá fyrri lotu), svo git branch -m worktree-huginn-bid-h2 huginn-bid-h2 ef EnterWorktree bjó greinina til. Svo huginn plan set 49c8fdaa --status building. Verkið fer þá sjálft í "Í byggingu".
 2. Um leið og eitthvað kemur upp sem aðeins Heimir eða Árni getur gert: huginn action add 03a9bf9a --owner H --title "..." --kind check|yesno|text --body "..." strax, ekki í lokin, eftir kaflanum Hvernig handtak er skrifað í /huginn skillinu.
 3. Þegar Fable rýnin á diffinu kemur hrein: sameinaðu eftir Branch workflow (fetch, rebase, build, ff push á main, grein eydd á origin), ExitWorktree með remove, og í aðalmöppunni git pull --ff-only origin main.
-4. Svo kaflinn After the build í planinu (þar með tiltektin með Heimi, Brynja: tilboð fyrst) og lotulokalistinn í /huginn skillinu í hans röð. Þegar planið er komið í done: ef eitthvert planið E2, G, F1 eða F2 er enn Á eftir á spjaldinu, skrifaðu næsta skref og prompt fyrir það fyrsta þeirra í þessari röð, orðrétt úr D:\Claude Code\Huginn\huginn\docs\superpowers\plans\2026-12-07-spjall-prompts.md (utan metta2_new). Annars er spjaldið búið: kaflinn Þegar síðasta planið er komið í done í sömu skrá. Segðu Heimi í fáum línum hvað var skrifað í Huginn.
+4. Svo kaflinn After the build í planinu (þar með tiltektin með Heimi, Brynja: tilboð fyrst) og lotulokalistinn í /huginn skillinu í hans röð. Þegar planið er komið í done: farðu eftir kaflanum Næsta plan í D:\Claude Code\Huginn\huginn\docs\superpowers\plans\2026-12-07-spjall-prompts.md (utan metta2_new). Segðu Heimi í fáum línum hvað var skrifað í Huginn.
 
 Ef lotan stöðvast í miðju verki: pushaðu greinina, ExitWorktree með keep, og skrifaðu summary um hvar planið stendur. Ekki setja planið í done.
 
 Planið þarf plan H1 í loftinu: huginn --help verður að telja upp --waits-for í item snooze.
 ```
+
+## Næsta plan
+
+Röðin er E2, G, F1, F2, H1, H2. Forsendur hvers plans:
+
+| Plan | Þarf að vera Lokið á spjaldinu |
+|---|---|
+| E2 | E1 |
+| G | E2 |
+| F1 | E1 til að byrja. Verk 4 þarf E2 á main og sameiningin þarf G |
+| F2 | F1 |
+| H1 | E2 |
+| H2 | H1 og G (sama skrá og G breytir) |
+
+Lota sem setur plan í done les plönin á spjaldinu (`item.md` eftir `sync`, eða `pull --json`) og:
+
+- skrifar næsta skref og prompt fyrir fyrsta planið í röðinni sem er Á eftir (hvorki Í byggingu né Lokið) og á forsendur sínar Lokið, orðrétt úr kafla þess plans hér,
+- sleppir `--status ready` í skipuninni ef annað plan spjaldsins er Í byggingu, því þá á spjaldið að standa í Í byggingu,
+- skrifar ekkert prompt ef ekkert plan uppfyllir þetta en eitthvert er enn Í byggingu eða Á eftir, og segir í summary hvaða plön eru eftir og á hverju þau bíða,
+- fer eftir kaflanum Þegar síðasta planið er komið í done ef öll sjö eru Lokið.
+
+## Samhliða bygging
+
+Mest tvær byggingarlotur í einu, hvor í sínu worktree. Spjaldið geymir aðeins eitt prompt, svo Heimir límir promptið fyrir hina lotuna héðan.
+
+| Umferð | Plön | Skilyrði |
+|---|---|---|
+| 1 | E1 | |
+| 2 | E2 og F1 | E1 Lokið. Snerta ekki sömu kóðaskrár (E2 er `cli/`, F1 er `src/`) |
+| 3 | G og H1 | E2 Lokið. G er í metta2_new, H1 í Huginn repoinu. F1 má enn vera í gangi |
+| 4 | F2 og H2 | F2 þarf F1, H2 þarf H1 og G. F2 er í Huginn repoinu, H2 í metta2_new |
+
+Ekki samhliða: E2 og H1 (sömu föll í `cli/lib/format.mjs` og `status.mjs`), G og H2 (sama skrá), F1 og F2.
+
+Reglur þegar tvær lotur eru í gangi í Huginn repoinu:
+
+- Lotan sem sameinar seinni gerir `git fetch origin` og `git rebase origin/main` eins og kaflinn Merge segir. Árekstrar verða helst í `CLAUDE.md`, `en.json`, `is.json` og `cli/lib/parity.test.mjs`: báðar breytingar standa, árekstrarskrárnar fara í rýni aftur, og `npm run test` og `npm run build` keyra eftir rebase.
+- `npm run smoke:hg` skrifar í lifandi gagnagrunninn: aldrei í tveimur lotum á sama tíma.
+- Hvor lota setur aðeins sitt eigið plan í building og done.
 
 ## Þegar síðasta planið er komið í done
 

@@ -822,5 +822,5 @@ There is no `.huginn-project` file in this repo, so every command carries `--pro
 
 - At the start: `node cli/huginn.mjs plan set <plan id> --project metta --status building`.
 - After the merge: `node cli/huginn.mjs file add 03a9bf9a docs/progress/26-spjall-e1.md --project metta --repo-path docs/progress/26-spjall-e1.md --note "Spjall E1: hvað var byggt, í Huginn repoinu"`, one `ruling add` for each ruling of the build, then `node cli/huginn.mjs plan set <plan id> --project metta --status done`. The card goes to "Tilbúið til byggingar" by itself while plan E2 is todo.
-- Last, after `plan set ... done` (the trigger clears the card's next step and prompt): write the next step and the prompt for plan E2 on the card, verbatim from `docs/superpowers/plans/2026-12-07-spjall-prompts.md`, with `item set 03a9bf9a --project metta --status ready --next-step ".." --next-prompt-file <file>`.
+- Last, after `plan set ... done` (the trigger clears the card's next step and prompt): write the next step and prompt by the section "Næsta plan" of `docs/superpowers/plans/2026-12-07-spjall-prompts.md` (plan E2 unless something changed), with `item set 03a9bf9a --project metta --status ready --next-step ".." --next-prompt-file <file>`.
 - If the build changed an interface plan E2 reads (a name or signature in the Interfaces blocks), say so in the card summary.

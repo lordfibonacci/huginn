@@ -300,4 +300,4 @@ Every command carries `--project metta`. The plan row id is in the prompt that s
 
 - At the start: `plan set <plan id> --project metta --status building`.
 - After the merge: `file add 03a9bf9a docs/progress/30-bid-h1.md --project metta --repo-path docs/progress/30-bid-h1.md --note "Bið H1: hvað var byggt og hvað Heimir prófar, í Huginn repoinu"`, one `ruling add` for each ruling of the build, then `plan set <plan id> --project metta --status done`.
-- Last: the next step and prompt, by the rule in `docs/superpowers/plans/2026-12-07-spjall-prompts.md` under Plan H1.
+- Last: the next step and prompt by the section "Næsta plan" of `docs/superpowers/plans/2026-12-07-spjall-prompts.md`.

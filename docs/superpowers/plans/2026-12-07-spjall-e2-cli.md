@@ -565,5 +565,5 @@ Every command carries `--project metta`. The plan row id is in the prompt that s
 
 - At the start: `node cli/huginn.mjs plan set <plan id> --project metta --status building`.
 - After the merge: `node cli/huginn.mjs file add 03a9bf9a docs/progress/27-spjall-e2.md --project metta --repo-path docs/progress/27-spjall-e2.md --note "Spjall E2: CLI, í Huginn repoinu"`, one `ruling add` for each ruling of the build, then `plan set <plan id> --project metta --status done`.
-- Last: the next step and the prompt for plan G on the card, verbatim from `docs/superpowers/plans/2026-12-07-spjall-prompts.md`.
+- Last: the next step and prompt by the section "Næsta plan" of `docs/superpowers/plans/2026-12-07-spjall-prompts.md`.
 - If the build changed a command name, a flag or an output line that plan G quotes (`comment reply`, `--to`, `pull --unanswered`, the bracket of `pull --brief`), say so in the card summary: plan G copies them into the skill.

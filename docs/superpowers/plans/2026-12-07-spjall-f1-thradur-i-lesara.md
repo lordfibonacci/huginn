@@ -8,7 +8,7 @@
 
 **Tech Stack:** React, TypeScript, vitest, the `--hg-*` tokens in `src/vinnubord/vinnubord.css`, i18n through `en.json` and `npm run translate`.
 
-**Spec:** `docs/superpowers/specs/2026-12-07-spjall-i-handtaki-design.md`, section 8. Huginn card `03a9bf9a` on the board `metta`. This is plan F1 of five, built fourth: it needs plans E1 and E2 on main and plan G (the `/huginn` skill in metta2_new) merged, so that sessions answer before anyone can ask.
+**Spec:** `docs/superpowers/specs/2026-12-07-spjall-i-handtaki-design.md`, section 8. Huginn card `03a9bf9a` on the board `metta`. This is plan F1 of five. It needs plan E1 on main to start, and Tasks 1 to 3 may be built while plans E2 and G are still open. Task 4 (the walk) needs plan E2 on main, because it answers with `comment reply`. The merge waits until plan G (the `/huginn` skill in metta2_new) is done on the card, so that sessions know how to answer before anyone can ask.
 
 ## Global Constraints
 
@@ -250,7 +250,7 @@ Verification set: the walk of Step 2 on `/p/metta` at the two widths. Nothing el
 
 ## Merge
 
-After the Fable review of `git diff main...HEAD` is clean (and every fix round reviewed): `git fetch origin`, `git rebase origin/main`, `npm run test`, `npm run build`, `git push origin HEAD:main`, then remove the worktree and delete the branch. Vercel deploys main.
+Only when plan G is done on the card (`node cli/huginn.mjs pull --project metta --json`, the plan named "Plan G" has status `done`): if it is not, push the branch, write the summary and stop. After the Fable review of `git diff main...HEAD` is clean (and every fix round reviewed): `git fetch origin`, `git rebase origin/main` (if another plan merged meanwhile and files conflict, both changes stand and the conflicted files are reviewed again), `npm run test`, `npm run build`, `git push origin HEAD:main`, then remove the worktree and delete the branch. Vercel deploys main.
 
 ## Huginn writes (the controller, not an implementer)
 
@@ -265,4 +265,4 @@ Every command carries `--project metta`. The plan row id is in the prompt that s
   Nú er hægt að skrifa í handtak án þess að loka því. Opnaðu handtak á huginn.pro og skrifaðu í reitinn undir Spjall um handtakið. Spyrja Claude sendir handtakið til Claude og það fer af listanum Hjá þér núna í hópinn Spurt, bíður Claude. Vista athugasemd skilur eftir línu og handtakið er kyrrt hjá þér. Prófaðu líka í símanum hvort lyklaborðið hylur hnappana tvo.
   ```
 
-- Then `plan set <plan id> --project metta --status done`, and last the next step and the prompt for plan F2 on the card, verbatim from `docs/superpowers/plans/2026-12-07-spjall-prompts.md`.
+- Then `plan set <plan id> --project metta --status done`, and last the next step and prompt by the section "Næsta plan" of `docs/superpowers/plans/2026-12-07-spjall-prompts.md`.
