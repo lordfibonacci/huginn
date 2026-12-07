@@ -228,7 +228,8 @@
         }
       },
       "planOf": "Plan {{current}} of {{total}}",
-      "movedBy": "Last moved by {{name}}"
+      "movedBy": "Last moved by {{name}}",
+      "back": "Back again"
     },
     "chat": {
       "you": "You",
@@ -340,6 +341,53 @@
         "nextStep": "next step",
         "nextPrompt": "prompt",
         "source": "source"
+      },
+      "act": {
+        "kind": {
+          "check": "Do",
+          "yesno": "Yes or no",
+          "text": "Answer",
+          "item": "Card"
+        },
+        "snoozedCount": "Snoozed ({{count}})",
+        "backOn": "Back {{day}}",
+        "isBack": "Back again",
+        "open": "Open {{title}}",
+        "back": "Back",
+        "position": "Action {{index}} of {{total}}",
+        "closedState": "Dealt with",
+        "snoozedState": "Snoozed until {{day}}",
+        "wrote": "{{name}} wrote {{when}}",
+        "advice": "Claude's advice",
+        "answerHead": "Answer",
+        "doneHead": "When this is done",
+        "yes": "Yes",
+        "no": "No",
+        "done": "Done",
+        "send": "Send answer",
+        "addNote": "Add a note to the answer",
+        "notePlaceholder": "Note with the answer (optional)",
+        "textPlaceholder": "Write the answer here",
+        "theAnswer": "The answer",
+        "answerText": "Answer: {{text}}",
+        "by": "{{name}}, {{when}}",
+        "change": "Change the answer",
+        "next": "Next action",
+        "toList": "Back to the list",
+        "handled": "Claude has dealt with this",
+        "snooze": "Snooze",
+        "snoozeReason": "Reason, for example Waiting for RV (optional)",
+        "tomorrow": "Tomorrow",
+        "week": "In a week",
+        "month": "In a month",
+        "pickDay": "Pick a day",
+        "snoozedHead": "Snoozed",
+        "wake": "Take up now",
+        "wakeItem": "Take the card up now",
+        "itemSnooze": "Snooze the card",
+        "park": "On hold, no day",
+        "itemSnoozedBy": "Every action on the card is snoozed.",
+        "openItem": "Open the card"
       }
     },
     "history": {
@@ -376,8 +424,17 @@
       "actionFields": {
         "body": "the text",
         "owner": "the owner",
-        "payload": "the block"
-      }
+        "payload": "the block",
+        "title": "title",
+        "advice": "advice",
+        "kind": "kind"
+      },
+      "actionAnswered": "answered an action: {{answer}}",
+      "actionAnsweredText": "answered an action",
+      "actionSnoozed": "snoozed an action until {{day}}",
+      "actionWoken": "took an action up again",
+      "itemSnoozed": "snoozed the card until {{day}}",
+      "itemWoken": "took the card up again"
     },
     "list": {
       "title": "List",
