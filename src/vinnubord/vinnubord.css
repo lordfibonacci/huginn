@@ -1518,6 +1518,17 @@
 .hg-msg-claude .hg-msg-body { background: var(--hg-msg-claude-bg); box-shadow: var(--hg-msg-claude-glow); }
 .hg-msg-body a { color: inherit; text-decoration: underline; }
 .hg-msg-who { font-size: var(--hg-msg-who-size); color: var(--hg-ink-3); padding: var(--hg-msg-who-pad); }
+/* Pictures of a message, inside its bubble under the text. Fixed boxes: a picture that
+   loads late moves nothing, and two fit side by side in a bubble on a phone. */
+.hg-msg-pics { display: flex; flex-wrap: wrap; gap: var(--hg-msg-pic-gap); margin-top: var(--hg-msg-pic-gap); white-space: normal; }
+.hg-msg-pics-alone { margin-top: 0; }
+.hg-msg-pic {
+  flex: none; width: var(--hg-msg-pic-w); height: var(--hg-msg-pic-h); max-width: 100%; padding: 0; border: none; overflow: hidden;
+  border-radius: var(--hg-msg-pic-radius); background: var(--hg-chip-bg); cursor: pointer;
+}
+.hg-msg-pic img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.hg-msg-pic:focus-visible { outline: none; box-shadow: 0 0 0 var(--hg-sel-ring) var(--hg-sel-color); }
+.hg-msg-pics .hg-pn-error, .hg-msg-pics .hg-file-link { flex-basis: 100%; margin: 0; }
 .hg-pn-tab-dot {
   display: inline-block; width: var(--hg-pn-tab-dot); height: var(--hg-pn-tab-dot); border-radius: 50%; margin-left: var(--hg-pn-tab-dot-gap);
   vertical-align: middle; background: var(--hg-gold); box-shadow: 0 0 var(--hg-pn-tab-dot-glow) var(--hg-gold);
