@@ -1337,6 +1337,11 @@
   border-radius: var(--hg-radius-snooze); border: 1px solid var(--hg-line); background: var(--hg-surface); box-shadow: var(--hg-snooze-shadow);
 }
 .hg-snooze-up .hg-snooze-menu { top: auto; bottom: calc(100% + var(--hg-snooze-gap)); }
+/* Fresta and Færa á in the reader's answer bar are one group, pushed to the right end
+   of its row. Both menus hang from the group, not from their own button, so neither
+   leaves the panel when the answer row wraps on a narrow phone. */
+.hg-ar-menus { position: relative; display: inline-flex; align-items: center; gap: var(--hg-ar-answer-gap); margin-left: auto; }
+.hg-ar-menus > .hg-snooze { position: static; }
 /* The card's two snooze menus on the Staða tab stand in one row that wraps on a narrow
    panel; any other line in that section takes a row of its own. Both menus hang from
    the section, not from their own button, and open from its left edge under the row,

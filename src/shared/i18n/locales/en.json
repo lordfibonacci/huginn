@@ -382,6 +382,7 @@
         "toList": "Back to the list",
         "handled": "Claude has dealt with this",
         "snooze": "Snooze",
+        "moveTo": "Move to",
         "snoozeReason": "Reason, for example Waiting for RV (optional)",
         "tomorrow": "Tomorrow",
         "days3": "In 3 days",

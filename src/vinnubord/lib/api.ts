@@ -493,6 +493,20 @@ export async function wakeAction(id: string): Promise<void> {
   if (error) fail('Gat ekki tekið handtakið upp.', error)
 }
 
+// Hands an open action to another participant. The action's own snooze is cleared, so
+// the new owner sees it. The database moves the card with it when the old owner has
+// nothing else open on it (0021).
+export async function moveAction(id: string, owner: string): Promise<void> {
+  const { data, error } = await supabase
+    .from('hg_actions')
+    .update({ owner, snoozed_until: null, snooze_reason: null })
+    .eq('id', id)
+    .is('done_at', null)
+    .select('id')
+  if (error) fail('Gat ekki fært handtakið.', error)
+  if (!data?.length) fail('Handtakið er þegar afgreitt.', null)
+}
+
 // A snooze is silent: no updated_by.
 export async function snoozeItem(
   id: string,

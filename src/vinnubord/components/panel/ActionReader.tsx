@@ -3,14 +3,15 @@ import { useTranslation } from 'react-i18next'
 import { formatStamp, formatStampShort } from '../../../shared/lib/dateUtils'
 import { useAsyncAction } from '../../hooks/useAsyncAction'
 import { actionParts, answerView, answerWords, paragraphs } from '../../lib/actions'
-import { answerDraft } from '../../lib/actionEdit'
-import { answerAction, changeAnswer, markActionDone, snoozeAction, wakeAction, wakeItem } from '../../lib/api'
+import { answerDraft, moveTargets } from '../../lib/actionEdit'
+import { answerAction, changeAnswer, markActionDone, moveAction, snoozeAction, wakeAction, wakeItem } from '../../lib/api'
 import { linkParts } from '../../lib/chat'
 import { readerSnooze, snoozeDay } from '../../lib/snooze'
 import { askOf, serviceIdOf, threadsByAction } from '../../lib/thread'
 import type { Action, Comment, Item, Participant } from '../../lib/types'
 import { CopyButton } from '../CopyButton'
 import { ActionThread } from './ActionThread'
+import { MoveMenu } from './MoveMenu'
 import { SnoozeMenu } from './SnoozeMenu'
 
 type Props = {
@@ -286,13 +287,23 @@ export function ActionReader({ action, item, participants, comments, viewerId, t
               {act('cancelEdit')}
             </button>
           ) : (
-            <SnoozeMenu
-              up
-              today={today}
-              label={act('snooze')}
-              busy={locked}
-              onPick={(until, reason) => void run(() => snoozeAction(action.id, until, reason)).then((ok) => ok && onBack())}
-            />
+            <span className="hg-ar-menus">
+              <SnoozeMenu
+                up
+                group={`reader-${action.id}`}
+                today={today}
+                label={act('snooze')}
+                busy={locked}
+                onPick={(until, reason) => void run(() => snoozeAction(action.id, until, reason)).then((ok) => ok && onBack())}
+              />
+              <MoveMenu
+                group={`reader-${action.id}`}
+                label={act('moveTo')}
+                busy={locked}
+                people={moveTargets(participants, action.owner)}
+                onPick={(owner) => void run(() => moveAction(action.id, owner)).then((ok) => ok && onBack())}
+              />
+            </span>
           )}
         </div>
       </>

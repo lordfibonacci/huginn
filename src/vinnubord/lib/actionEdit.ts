@@ -1,5 +1,5 @@
 // What the reader's answer area starts from when a closed action is edited, and who an open action can be handed to.
-import type { Action } from './types'
+import type { Action, Participant } from './types'
 
 export type AnswerDraft = { text: string; note: string; noteOpen: boolean; was: 'yes' | 'no' | null }
 
@@ -10,4 +10,11 @@ export function answerDraft(action: Pick<Action, 'kind' | 'answer' | 'answer_tex
   if (action.kind === 'text') return { text: old, note: '', noteOpen: false, was: null }
   if (action.kind === 'yesno') return { text: '', note: old, noteOpen: old !== '', was: action.answer }
   return { text: '', note: '', noteOpen: false, was: null }
+}
+
+// Everyone but the current owner, in the order given. The service user always reads Claude.
+export function moveTargets(participants: Participant[], ownerId: string): { id: string; name: string }[] {
+  return participants
+    .filter((p) => p.user_id !== ownerId)
+    .map((p) => ({ id: p.user_id, name: p.is_service ? 'Claude' : p.display_name }))
 }

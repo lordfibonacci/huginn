@@ -286,6 +286,7 @@
           "yesno": "Já eða nei"
         },
         "month": "Eftir mánuð",
+        "moveTo": "Færa á",
         "next": "Næsta handtak",
         "no": "Nei",
         "notePlaceholder": "Athugasemd með svarinu (valfrjálst)",

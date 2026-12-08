@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { answerDraft } from './actionEdit'
+import { answerDraft, moveTargets } from './actionEdit'
+import type { Participant } from './types'
 
 describe('answerDraft', () => {
   it('a text answer goes into the answer field', () => {
@@ -33,5 +34,36 @@ describe('answerDraft', () => {
       noteOpen: false,
       was: null,
     })
+  })
+})
+
+describe('moveTargets', () => {
+  const person = (user_id: string, display_name: string, short: string, is_service = false): Participant => ({
+    id: `p-${user_id}`,
+    created_at: null,
+    project_id: 'proj',
+    user_id,
+    display_name,
+    short,
+    is_service,
+  })
+  const heimir = person('u-heimir', 'Heimir', 'H')
+  const arni = person('u-arni', 'Árni', 'Á')
+  const claude = person('u-claude', 'Claude þjónusta', 'C', true)
+  const all = [heimir, arni, claude]
+
+  it('everyone but the owner, in the order given', () => {
+    expect(moveTargets(all, heimir.user_id)).toEqual([
+      { id: arni.user_id, name: 'Árni' },
+      { id: claude.user_id, name: 'Claude' },
+    ])
+  })
+
+  it('the service user reads Claude whatever its display name', () => {
+    expect(moveTargets(all, arni.user_id)[1].name).toBe('Claude')
+  })
+
+  it('nobody else means an empty list', () => {
+    expect(moveTargets([heimir], heimir.user_id)).toEqual([])
   })
 })
