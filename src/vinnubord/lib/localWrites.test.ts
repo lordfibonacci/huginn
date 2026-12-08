@@ -1,7 +1,8 @@
 import { describe, it, expect } from 'vitest'
 import { applyRows, applyWrites, keepWrites, rowsOfProject, type LocalRow, type WriteBoard } from './localWrites'
 import { mineNow, type MineBoard } from './mine'
-import type { Action, Comment, Item, Participant, Question } from './types'
+import { picturesByComment } from './files'
+import type { Action, Comment, FileRow, Item, Participant, Question } from './types'
 
 const HEIMIR = 'u-heimir'
 const SERVICE = 'u-service'
@@ -38,12 +39,21 @@ function question(over: Partial<Question> = {}): Question {
   }
 }
 
+function picture(over: Partial<FileRow> = {}): FileRow {
+  return {
+    id: 'f1', created_at: '2026-12-03T10:00:00+00:00', project_id: 'p1', item_id: 'i1', name: 'mynd.png',
+    storage_path: 'p1/i1/u_mynd.png', size: 10, mime: 'image/png', repo_path: null, note: null, comment_id: null,
+    uploaded_by: HEIMIR, updated_at: null, updated_by: null, ...over,
+  }
+}
+
 function makeBoard(): WriteBoard {
   return {
     items: [item()],
     actions: [action(), action({ id: 'a2' })],
     comments: [comment()],
     questions: [question()],
+    files: [],
   }
 }
 
@@ -64,6 +74,19 @@ describe('applyRows', () => {
     expect(result.comments).toHaveLength(2)
     expect(result.comments[1]).toBe(row)
   })
+  it('a message and its picture are laid in together', () => {
+    const board = makeBoard()
+    const c9 = comment({ id: 'c9' })
+    const p9 = picture({ id: 'p9', comment_id: 'c9' })
+    const result = applyRows(board, [
+      { list: 'comments', row: c9 },
+      { list: 'files', row: p9 },
+    ])
+    expect(result.comments).toHaveLength(board.comments.length + 1)
+    expect(result.files).toEqual([p9])
+    expect(picturesByComment(result.files).get('c9')).toEqual([p9])
+    expect(result.items).toBe(board.items)
+  })
   it('no rows returns the board itself', () => {
     const board = makeBoard()
     expect(applyRows(board, [])).toBe(board)
@@ -73,11 +96,12 @@ describe('applyRows', () => {
       { user_id: SERVICE, is_service: true },
       { user_id: HEIMIR, is_service: false },
     ] as Participant[]
-    const board: MineBoard = {
+    const board: MineBoard & WriteBoard = {
       items: [item({ status: 'waiting', waiting_on: HEIMIR })],
       actions: [action()],
       comments: [],
       questions: [],
+      files: [],
       participants,
     }
     const closed = action({ done_at: '2026-12-08T09:00:00Z', done_by: HEIMIR })

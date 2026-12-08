@@ -5,6 +5,7 @@ import { CLOSED_HISTORY_DAYS, EVENTS_LIMIT } from './boardWindow'
 import { fetchAll, ordered, type BoardList } from './paging'
 import type { LocalRow } from './localWrites'
 import { announce } from './writeBus'
+import { checkPicture, PICTURE_MAX, PICTURE_TOO_MANY } from './pictures'
 import {
   moduleDeleteBlock,
   participantErrorMessage,
@@ -424,27 +425,103 @@ export async function updateItem(id: string, patch: ItemPatch): Promise<void> {
   if (row) announce([{ list: 'items', row }])
 }
 
+export type PictureInput = { file: Blob; name: string }
+
+// The message was written but one or more of its pictures were not. The message stands
+// without them; lost holds their positions in the pictures that were given.
+export class PicturesLost extends Error {
+  readonly lost: number[]
+  constructor(lost: number[], names: string[]) {
+    super(`Skilaboðin voru send en ekki tókst að vista ${names.join(', ')}.`)
+    this.name = 'PicturesLost'
+    this.lost = lost
+  }
+}
+
+type MessageRow = {
+  project_id: string
+  item_id: string | null
+  module_id: string | null
+  action_id?: string
+  asks?: boolean
+  body: string
+  user_id: string
+}
+
+// One chat message with its pictures (0022). The order is fixed by the design: the
+// pictures go to storage, then the message is written, then one hg_files row per picture
+// that points at it. Whatever fails after a picture reached storage takes that picture
+// out of storage again. The message and the rows that went in are announced in one call,
+// so the bubble shows with its pictures.
+async function writeMessage(row: MessageRow, pictures: PictureInput[], failText: string): Promise<void> {
+  if (pictures.length > 0 && !row.item_id) fail('Mynd getur aðeins fylgt skilaboðum á spjaldi.', null)
+  if (pictures.length > PICTURE_MAX) throw new Error(PICTURE_TOO_MANY)
+  for (const p of pictures) {
+    const check = checkPicture({ name: p.name, type: p.file.type, size: p.file.size })
+    if (!check.ok) throw new Error(check.reason)
+  }
+
+  const bucket = supabase.storage.from(FILES_BUCKET)
+  const paths: string[] = []
+  for (const p of pictures) {
+    const path = `${row.project_id}/${row.item_id}/${crypto.randomUUID()}_${storageSafeName(p.name)}`
+    const { error } = await bucket.upload(path, p.file, { contentType: p.file.type || undefined, upsert: false })
+    if (error) {
+      if (paths.length) await bucket.remove(paths)
+      fail('Gat ekki hlaðið myndinni upp.', error)
+    }
+    paths.push(path)
+  }
+
+  const { data: comment, error } = await supabase.from('hg_comments').insert(row).select('*').single()
+  if (error || !comment) {
+    if (paths.length) await bucket.remove(paths)
+    fail(failText, error)
+  }
+
+  const rows: LocalRow[] = [{ list: 'comments', row: comment as Comment }]
+  const lost: number[] = []
+  for (const [i, p] of pictures.entries()) {
+    const { data: file, error: fileError } = await supabase
+      .from('hg_files')
+      .insert({
+        project_id: row.project_id,
+        item_id: row.item_id,
+        comment_id: (comment as Comment).id,
+        name: p.name,
+        storage_path: paths[i],
+        size: p.file.size,
+        mime: p.file.type || null,
+        uploaded_by: row.user_id,
+      })
+      .select('*')
+      .single()
+    if (fileError || !file) {
+      console.error(fileError)
+      await bucket.remove([paths[i]])
+      lost.push(i)
+    } else {
+      rows.push({ list: 'files', row: file as FileRow })
+    }
+  }
+  announce(rows)
+  if (lost.length) throw new PicturesLost(lost, lost.map((i) => pictures[i].name))
+}
+
 export async function addComment(input: {
   projectId: string
   itemId?: string
   moduleId?: string
   body: string
+  pictures?: PictureInput[]
 }): Promise<void> {
   if (!input.itemId && !input.moduleId) fail('Athugasemd vantar verk eða módúl.', null)
   const userId = await currentUserId()
-  const { data, error } = await supabase
-    .from('hg_comments')
-    .insert({
-      project_id: input.projectId,
-      item_id: input.itemId ?? null,
-      module_id: input.moduleId ?? null,
-      body: input.body,
-      user_id: userId,
-    })
-    .select('*')
-    .single()
-  if (error) fail('Gat ekki vistað athugasemdina.', error)
-  announce([{ list: 'comments', row: data as Comment }])
+  await writeMessage(
+    { project_id: input.projectId, item_id: input.itemId ?? null, module_id: input.moduleId ?? null, body: input.body, user_id: userId },
+    input.pictures ?? [],
+    'Gat ekki vistað athugasemdina.',
+  )
 }
 
 // A message in the thread of an action. asks is true for a question to the
@@ -456,22 +533,14 @@ export async function addActionComment(input: {
   actionId: string
   body: string
   asks: boolean
+  pictures?: PictureInput[]
 }): Promise<void> {
   const userId = await currentUserId()
-  const { data, error } = await supabase
-    .from('hg_comments')
-    .insert({
-      project_id: input.projectId,
-      item_id: input.itemId,
-      action_id: input.actionId,
-      body: input.body,
-      asks: input.asks,
-      user_id: userId,
-    })
-    .select('*')
-    .single()
-  if (error) fail('Gat ekki vistað skilaboðin.', error)
-  announce([{ list: 'comments', row: data as Comment }])
+  await writeMessage(
+    { project_id: input.projectId, item_id: input.itemId, module_id: null, action_id: input.actionId, asks: input.asks, body: input.body, user_id: userId },
+    input.pictures ?? [],
+    'Gat ekki vistað skilaboðin.',
+  )
 }
 
 export async function answerQuestion(id: string, answer: string): Promise<void> {
@@ -700,6 +769,19 @@ export async function fileUrl(storagePath: string): Promise<string> {
     .createSignedUrl(storagePath, SIGNED_URL_SECONDS)
   if (error || !data) fail('Gat ekki opnað skrána.', error)
   return data.signedUrl
+}
+
+// Signed urls for the thumbnails of chat pictures, one request for all of them. A path
+// the server would not sign is left out of the map.
+export async function fileUrls(storagePaths: string[]): Promise<Map<string, string>> {
+  const urls = new Map<string, string>()
+  if (storagePaths.length === 0) return urls
+  const { data, error } = await supabase.storage.from(FILES_BUCKET).createSignedUrls(storagePaths, SIGNED_URL_SECONDS)
+  if (error || !data) fail('Gat ekki sótt myndirnar.', error)
+  for (const entry of data) {
+    if (entry.path && entry.signedUrl && !entry.error) urls.set(entry.path, entry.signedUrl)
+  }
+  return urls
 }
 
 // Text of a stored file, for the markdown reader in the panel.
