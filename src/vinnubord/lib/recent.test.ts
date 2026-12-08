@@ -15,7 +15,7 @@ const comment = (over: Partial<Comment>): Comment => ({
 })
 const file = (over: Partial<FileRow>): FileRow => ({
   id: 'f', created_at: null, project_id: 'pr', item_id: 'i1', name: 'a.md', storage_path: 'p', size: 1, mime: null,
-  repo_path: null, note: null, uploaded_by: 'u', updated_at: null, updated_by: null, ...over,
+  repo_path: null, note: null, comment_id: null, uploaded_by: 'u', updated_at: null, updated_by: null, ...over,
 })
 const question = (over: Partial<Question>): Question => ({
   id: 'q', created_at: null, project_id: 'pr', item_id: 'i1', body: 'x', asked_by: 'u', asked_to: null, answer: null,

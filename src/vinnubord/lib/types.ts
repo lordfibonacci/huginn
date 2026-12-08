@@ -98,6 +98,8 @@ export type FileRow = {
   mime: string | null
   repo_path: string | null
   note: string | null
+  // The chat message a picture belongs to (0022); null on a document.
+  comment_id: string | null
   uploaded_by: string
   updated_at: string | null
   updated_by: string | null
