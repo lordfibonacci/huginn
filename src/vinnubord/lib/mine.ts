@@ -83,7 +83,8 @@ export function mineNow(board: MineBoard, userId: string, today: string): MineLi
       !asksHere &&
       itemSnooze(item, board.actions, board.questions, today) === null
     ) {
-      lines.push({ kind: 'item', item, at: item.created_at })
+      // The stamp of a card line is the card's last move, the one its panel head shows.
+      lines.push({ kind: 'item', item, at: item.updated_at || item.created_at })
     }
   }
   return lines.sort(byAge)

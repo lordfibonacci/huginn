@@ -386,7 +386,7 @@ describe('mineText', () => {
   const mineBoard = board(
     [
       item('i02', 'waiting', { waiting_on: 'u-c' }),
-      item('i04', 'waiting', { waiting_on: 'u-h', created_at: '2026-11-01T00:00:00+00:00' }),
+      item('i04', 'waiting', { waiting_on: 'u-h', created_at: '2026-11-01T00:00:00+00:00', updated_at: '2026-11-01T00:00:00+00:00' }),
     ],
     {
       actions: [actions[0]],

@@ -90,10 +90,31 @@ describe('mineNow', () => {
     expect(mineNow(board([item({ status: 'parked' })], [], [question()]), ME, T)).toEqual([])
   })
   it('a card that waits on me with nothing of mine on it is one item line', () => {
-    const lines = mineNow(board([item({ status: 'waiting', waiting_on: ME })]), ME, T)
+    const lines = mineNow(board([item({ status: 'waiting', waiting_on: ME, updated_at: '2026-12-03T09:00:00Z' })]), ME, T)
     expect(lines).toHaveLength(1)
     expect(lines[0].kind).toBe('item')
+    expect(lines[0].at).toBe('2026-12-03T09:00:00Z')
+  })
+  it('a card line falls back to created_at when updated_at is empty', () => {
+    const lines = mineNow(board([item({ status: 'waiting', waiting_on: ME, updated_at: '' })]), ME, T)
+    expect(lines).toHaveLength(1)
     expect(lines[0].at).toBe('2026-12-01')
+  })
+  it('a card line sorts by its last move', () => {
+    const kinds = (updated_at: string) =>
+      mineNow(
+        board(
+          [
+            item({ id: 'i1', status: 'waiting', waiting_on: ME, created_at: '2026-11-01', updated_at }),
+            item({ id: 'i2' }),
+          ],
+          [action({ id: 'a1', item_id: 'i2', created_at: '2026-12-02' })],
+        ),
+        ME,
+        T,
+      ).map((l) => l.kind)
+    expect(kinds('2026-12-05T10:00:00Z')).toEqual(['action', 'item'])
+    expect(kinds('2026-11-20T10:00:00Z')).toEqual(['item', 'action'])
   })
   it('a card that waits on me where I own an open action is no item line', () => {
     const lines = mineNow(board([item({ status: 'waiting', waiting_on: ME })], [action()]), ME, T)

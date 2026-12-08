@@ -172,7 +172,7 @@ describe('snooze, mine and action parts parity with the web', () => {
           for (const [threadName, comments] of Object.entries(COMMENT_SETS)) {
             const item = {
               id: 'i', status, waiting_on, snoozed_until, snooze_reason: snoozed_until ? 'seinna' : null, waits_for,
-              created_at: '2026-12-01T10:00:00Z',
+              created_at: '2026-12-01T10:00:00Z', updated_at: '2026-12-03T10:00:00Z',
             }
             const questions = asked ? [{ id: 'q1', item_id: 'i', asked_to: ME, answer: null, created_at: '2026-12-02T10:00:00Z' }] : []
             boards.push({ label: `${status} ${waiting_on} ${snoozed_until} ${waits_for} ${setName} ${asked} ${threadName}`, board: { items: [item], actions, questions, comments, participants: PEOPLE } })
@@ -205,6 +205,21 @@ describe('snooze, mine and action parts parity with the web', () => {
       }
     }
     expect(cliMine.NO_TODAY).toEqual(webMine.NO_TODAY)
+  })
+
+  it('a card line reads updated_at, then created_at', () => {
+    for (const updated_at of ['2026-12-03T10:00:00Z', '', null, undefined]) {
+      const board = {
+        items: [{
+          id: 'i', status: 'waiting', waiting_on: ME, snoozed_until: null, snooze_reason: null, waits_for: null,
+          created_at: '2026-12-01T10:00:00Z', updated_at,
+        }],
+        actions: [], questions: [], comments: [], participants: PEOPLE,
+      }
+      const cli = cliMine.mineNow(board, ME, TODAY)[0].at
+      expect(cli, String(updated_at)).toBe(webMine.mineNow(board, ME, TODAY)[0].at)
+      expect(cli, String(updated_at)).toBe(updated_at || '2026-12-01T10:00:00Z')
+    }
   })
 
   it('actionParts agrees on the bodies of actions.test.ts', () => {
