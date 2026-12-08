@@ -3,7 +3,7 @@ import { createClient } from '@supabase/supabase-js'
 import { putFile, setFileNote } from '../cli/lib/ops.mjs'
 import { loadBoard } from '../cli/lib/client.mjs'
 
-const TOTAL = 19
+const TOTAL = 20
 
 class Fail extends Error {}
 const must = (r, what) => {
@@ -917,6 +917,84 @@ try {
     await setOwner19(f19.id, arni.user_id, 'move f19 to Árni')
     const f19item = await readItem19(item19f.id)
     expect(f19item.waiting_on === heimir.user_id, `a closed action moved the card ${JSON.stringify(f19item)}`)
+    passed++
+    scenario = '20 chat pictures'
+    // No object is uploaded: the rows are enough for the triggers, as in scenario 11 step g.
+    const item20 = must(
+      await sb.from('hg_items').insert({ project_id: projectId, title: 'smoke 20', status: 'waiting', waiting_on: heimir.user_id, created_by: me }).select('id').single(),
+      'insert item 20',
+    )
+    extraItems.push(item20.id)
+    const other20 = must(
+      await sb.from('hg_items').insert({ project_id: projectId, title: 'smoke 20 other', status: 'waiting', waiting_on: heimir.user_id, created_by: me }).select('id').single(),
+      'insert other item 20',
+    )
+    extraItems.push(other20.id)
+    // an empty body is accepted: a message may be only pictures
+    const c20 = must(
+      await sb.from('hg_comments').insert({ project_id: projectId, item_id: item20.id, body: '', user_id: me }).select('id').single(),
+      'insert message 20',
+    )
+    const o20 = must(
+      await sb.from('hg_comments').insert({ project_id: projectId, item_id: other20.id, body: 'x', user_id: me }).select('id').single(),
+      'insert other message 20',
+    )
+    const pic20 = (extra) => ({
+      project_id: projectId,
+      item_id: item20.id,
+      name: 'skjaskot.png',
+      storage_path: projectId + '/' + item20.id + '/' + crypto.randomUUID() + '_skjaskot.png',
+      size: 3,
+      mime: 'image/png',
+      uploaded_by: me,
+      ...extra,
+    })
+    const events20 = async () =>
+      must(await sb.from('hg_events').select('kind, data').eq('item_id', item20.id).order('created_at'), 'events 20')
+    // a: a picture of a message logs no file.added, only its message's comment.added
+    const a20 = must(
+      await sb.from('hg_files').insert(pic20({ comment_id: c20.id })).select('id, comment_id, item_id').single(),
+      'insert picture 20',
+    )
+    expect(a20.comment_id === c20.id, `picture 20 ${JSON.stringify(a20)}`)
+    const a20ev = countKinds(await events20())
+    expect(!a20ev['file.added'] && a20ev['comment.added'] === 1, `picture events ${JSON.stringify(a20ev)}`)
+    // b: a plain file still logs file.added with its id
+    const b20 = must(await sb.from('hg_files').insert(pic20()).select('id').single(), 'insert file 20')
+    const b20added = (await events20()).filter((e) => e.kind === 'file.added')
+    expect(b20added.length === 1 && b20added[0].data.file_id === b20.id, `file.added events ${JSON.stringify(b20added)}`)
+    // c: a message on another card is refused
+    const c20err = await sb.from('hg_files').insert(pic20({ comment_id: o20.id }))
+    expect(c20err.error && c20err.error.message.includes('comment_id is not a message on this card'), `message of another card: ${c20err.error?.message ?? 'no error'}`)
+    // d: a message that does not exist is refused
+    const d20err = await sb.from('hg_files').insert(pic20({ comment_id: crypto.randomUUID() }))
+    expect(d20err.error && d20err.error.message.includes('comment_id is not a message of this project'), `missing message: ${d20err.error?.message ?? 'no error'}`)
+    // e: a picture never has a repo_path
+    const e20err = await sb.from('hg_files').insert(pic20({ comment_id: c20.id, repo_path: 'docs/x.png' }))
+    expect(e20err.error && e20err.error.message.includes('hg_files_comment_check'), `picture with a repo_path: ${e20err.error?.message ?? 'no error'}`)
+    // f: comment_id is frozen, a picture stays on its card, a document never becomes a picture
+    const readFile20 = async (id) =>
+      must(await sb.from('hg_files').select('comment_id, item_id').eq('id', id).single(), 'read file 20')
+    must(await sb.from('hg_files').update({ comment_id: null, item_id: other20.id }).eq('id', a20.id), 'rewrite picture 20')
+    const f20a = await readFile20(a20.id)
+    expect(f20a.comment_id === c20.id && f20a.item_id === item20.id, `rewritten picture 20 ${JSON.stringify(f20a)}`)
+    must(await sb.from('hg_files').update({ comment_id: c20.id }).eq('id', b20.id), 'rewrite file 20')
+    const f20b = await readFile20(b20.id)
+    expect(f20b.comment_id === null, `a document became a picture ${JSON.stringify(f20b)}`)
+    // g: a new object under a picture logs no file.updated
+    must(
+      await sb.from('hg_files').update({ storage_path: projectId + '/' + item20.id + '/' + crypto.randomUUID() + '_skjaskot.png' }).eq('id', a20.id),
+      'replace picture 20',
+    )
+    const g20ev = countKinds(await events20())
+    expect(!g20ev['file.updated'], `picture replace events ${JSON.stringify(g20ev)}`)
+    // h: deleting the message takes its picture with it and leaves the document
+    const h20 = must(await sb.from('hg_comments').delete().eq('id', c20.id).select('id'), 'delete message 20')
+    expect(h20.length === 1, `deleting message 20 removed ${h20.length} rows`)
+    const h20a = must(await sb.from('hg_files').select('id').eq('id', a20.id), 'read picture 20 after delete')
+    expect(h20a.length === 0, 'the picture outlived its message')
+    const h20b = must(await sb.from('hg_files').select('id').eq('id', b20.id), 'read file 20 after delete')
+    expect(h20b.length === 1, 'deleting the message took the document')
     passed++
   } finally {
     // runs even on failure so nothing is left behind
