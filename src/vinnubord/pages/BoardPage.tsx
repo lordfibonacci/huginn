@@ -6,7 +6,8 @@ import { useIsMobile } from '../../shared/hooks/useIsMobile'
 import { useViewer } from '../hooks/useViewer'
 import { useActiveView } from '../hooks/useActiveView'
 import { useBoardData } from '../hooks/useBoardData'
-import { goBack, useBackLayer } from '../hooks/backLayers'
+import { goBack, useBackDepth, useBackLayer } from '../hooks/backLayers'
+import { useKeyboardOpen } from '../hooks/useKeyboardOpen'
 import { useFilter } from '../hooks/useFilter'
 import { useNewItemToast } from '../hooks/useNewItemToast'
 import { useListPrefs } from '../hooks/useListPrefs'
@@ -397,6 +398,10 @@ export function BoardPage() {
   useBackLayer(selectedId !== null, RANK.item, closeItem)
   useBackLayer(readerFileId !== null || readerActionId !== null, RANK.itemReader, closeItemReader)
   useBackLayer(filtersOpen, RANK.filters, closeFilters)
+  // The middle button of the phone bottom bar is back while anything is open.
+  const depth = useBackDepth()
+  // The bottom bar is away while the keyboard of a phone is up (.hg-kb).
+  const keyboard = useKeyboardOpen(phone)
   // Esc closes the list only when nothing above it takes Esc first: a field,
   // the side panel, the new item sheet, the filter sheet or an open dropdown.
   const listIsOpen = listPrefs.open
@@ -511,7 +516,7 @@ export function BoardPage() {
   }
 
   return (
-    <div className="relative flex min-h-0 flex-1 flex-col">
+    <div className={`relative flex min-h-0 flex-1 flex-col${keyboard ? ' hg-kb' : ''}`}>
       <TopBar
         project={project}
         projects={projects}
@@ -608,6 +613,8 @@ export function BoardPage() {
           picks={picks}
           filterSheetOpen={filtersOpen}
           onOpenFilters={() => setFiltersOpen(true)}
+          canBack={depth > 0}
+          onBack={goBack}
         />
       )}
       <PanelShell

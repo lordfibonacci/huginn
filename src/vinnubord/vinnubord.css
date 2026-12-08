@@ -1994,7 +1994,7 @@
   border: none; background: none; color: var(--hg-ink-2); font: inherit; font-size: var(--hg-bot-text-size); font-weight: 600; cursor: pointer;
 }
 .hg-bot-btn.hg-on { color: var(--hg-ink); }
-.hg-bot-btn:focus-visible, .hg-bot-new:focus-visible { outline: var(--hg-card-focus-ring) solid var(--hg-pill-hover); outline-offset: var(--hg-bot-focus-offset); }
+.hg-bot-btn:focus-visible, .hg-bot-new:focus-visible, .hg-bot-back:focus-visible { outline: var(--hg-card-focus-ring) solid var(--hg-pill-hover); outline-offset: var(--hg-bot-focus-offset); }
 .hg-bot-icon { position: relative; display: grid; place-items: center; }
 .hg-bot svg {
   width: var(--hg-bot-icon); height: var(--hg-bot-icon); stroke: currentColor; stroke-width: 1.8; fill: none; stroke-linecap: round;
@@ -2016,6 +2016,18 @@
   border-radius: var(--hg-radius-bot-new); background: var(--hg-btn-primary-bg); color: var(--hg-btn-primary-ink);
 }
 .hg-bot-new svg { stroke-width: 2.2; }
+/* The back button takes the plus's place while anything is open: the same
+   box, not the primary colour. */
+.hg-bot-back {
+  width: var(--hg-bot-new-w); height: var(--hg-bot-new-h); display: grid; place-items: center; cursor: pointer;
+  border: 1px solid var(--hg-line); border-radius: var(--hg-radius-bot-new); background: var(--hg-surface-2); color: var(--hg-ink);
+}
+.hg-bot-back svg { stroke-width: 2.2; stroke-linejoin: round; }
+/* While the keyboard of a phone is up (BoardPage sets hg-kb) the bar is away:
+   a writing field sits on the keyboard, and no button of the bar is under the
+   thumb to close the page by accident. The panel page then reaches the bottom. */
+.hg-kb .hg-bot { display: none; }
+.hg-kb .hg-panel-page { bottom: 0; }
 /* The bar carries the safe area, so nothing on the board adds it again:
    the zoom control, the toast, the selection bar and the list read these.
    The notice inside the board reads --hg-bot-h as 0, the bar is already below the board. */

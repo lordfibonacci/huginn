@@ -51,3 +51,11 @@ export function PlusIcon({ className }: IconProps) {
     </svg>
   )
 }
+
+export function BackIcon({ className }: IconProps) {
+  return (
+    <svg className={className} viewBox="0 0 16 16" aria-hidden="true">
+      <path d="M10 3L5 8l5 5" />
+    </svg>
+  )
+}

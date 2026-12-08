@@ -247,9 +247,21 @@ async function phone(browser, w) {
   check(w, 'the mine list opens from the bottom bar and ends above it', (await page.locator('.hg-mine').isVisible()) && mn.panel !== null && mn.panel.bottom <= mn.bot.top + 1 && mi.panel !== null && Math.abs(mi.panel.bottom - mi.bot.top) <= 1, JSON.stringify({ panel: mn.panel?.bottom, bot: mn.bot.top, inset: { panel: mi.panel?.bottom, bot: mi.bot.top } }))
   // Heimir 2026-12-08: on a phone the panel is a page from the top edge down to the bar, with nothing to drag.
   check(w, 'the panel is a page from the top edge', mn.panel !== null && Math.abs(mn.panel.top) <= 1 && mn.panel.left === 0 && mn.panel.right === mn.vw && (await page.locator('.hg-sheet-handle, .hg-sheet-close').count()) === 0, JSON.stringify({ panel: mn.panel }))
+  check(w, 'the middle of the bar is back while something is open', (await page.locator('.hg-bot-back').isVisible()) && (await page.locator('.hg-bot-new').count()) === 0)
   await page.locator('.hg-bot-mine').click()
   await page.waitForTimeout(600)
   check(w, 'the bottom bar closes the mine list', (await page.locator('.hg-panel-open').count()) === 0)
+  await page.locator('.hg-bot-mine').click()
+  await page.waitForTimeout(600)
+  await page.locator('.hg-bot-back').click()
+  await page.waitForTimeout(600)
+  check(w, 'the back button closes the page and the plus is there again', (await page.locator('.hg-panel-open').count()) === 0 && (await page.locator('.hg-bot-new').isVisible()))
+  // Review Focus 4: the second tap of a double tap lands where the plus now is.
+  await page.locator('.hg-bot-mine').click()
+  await page.waitForTimeout(600)
+  await page.locator('.hg-bot-slot').dblclick()
+  await page.waitForTimeout(600)
+  check(w, 'a double tap on back does not open a new item', (await page.locator('.hg-panel-open').count()) === 0 && (await page.locator('.hg-new-head').count()) === 0)
   await page.locator('.hg-bot-mine').click()
   await page.waitForTimeout(600)
   await page.locator('.hg-bot-list').click()
@@ -270,6 +282,13 @@ async function phone(browser, w) {
   await page.evaluate(() => history.back())
   await page.waitForTimeout(500)
   check(w, 'back closes the new item sheet', (await page.locator('.hg-new-head').count()) === 0 && page.url().endsWith('/p/metta'), page.url())
+  // The keyboard: a lower visual viewport at the same width. The bar hides and comes back.
+  await page.setViewportSize({ width: w, height: 480 })
+  await page.waitForTimeout(400)
+  const hidden = !(await page.locator('.hg-bot').isVisible())
+  await page.setViewportSize({ width: w, height: 844 })
+  await page.waitForTimeout(400)
+  check(w, 'the bottom bar hides while the keyboard is up and comes back', hidden && (await page.locator('.hg-bot').isVisible()))
   // Back closes the top layer, one at a time, and never leaves the board.
   const depth = () => page.evaluate(() => history.state?.hgDepth ?? 0)
   const back = async () => {
