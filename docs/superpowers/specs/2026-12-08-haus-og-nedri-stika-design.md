@@ -1,7 +1,7 @@
 # Huginn: hausinn og neðri stika á síma (hönnunarskjal)
 
 Dagsetning: 2026-12-08
-Staða: samþykkt af Heimi 2026-12-08, í samtali við Claude (Fable) sama dag. Plan: `docs/superpowers/plans/2026-12-08-haus-og-nedri-stika.md`. Spjald í Huginn: 4184105d, verkefnið metta.
+Staða: samþykkt af Heimi 2026-12-08, byggt (sjá docs/progress/37-haus-og-nedri-stika.md). Plan: `docs/superpowers/plans/2026-12-08-haus-og-nedri-stika.md`. Spjald í Huginn: 4184105d, verkefnið metta.
 Stærð: lítil breyting í umfangi hönnunar, en ekki „small task“ í byggingu: sameiginlegt CSS, nýr component og þrjár skjástærðir að sannreyna. Eitt plan, byggt í Opus lotu.
 Mockup: https://claude.ai/artifact/65LtoWFvQKi1gEmFfcSX8j (fimm rammar: núna og tillaga, tölva og sími).
 Heimili skjalsins: `docs/superpowers/specs/` í Huginn repoinu. Allar slóðir hér eru í því repoi.
