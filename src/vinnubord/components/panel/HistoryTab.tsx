@@ -64,7 +64,7 @@ export function HistoryTab({ itemId, events, state, onRetry, comments, actions, 
                   )}
                   {entry.at && <span className="hg-hist-when"> {formatStamp(entry.at)}</span>}
                 </p>
-                {entry.type === 'comment' && <p className="hg-hist-comment">{entry.comment.body}</p>}
+                {entry.type === 'comment' && entry.comment.body.trim() !== '' && <p className="hg-hist-comment">{entry.comment.body}</p>}
               </div>
             </li>
           )

@@ -235,7 +235,8 @@
       "you": "You",
       "new": "new",
       "empty": "No messages yet",
-      "unreadTab": "Chat, unread messages"
+      "unreadTab": "Chat, unread messages",
+      "picture": "picture"
     },
     "panel": {
       "label": "Item panel",

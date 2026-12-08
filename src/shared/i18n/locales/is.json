@@ -135,6 +135,7 @@
     "chat": {
       "empty": "Engin skilaboð enn",
       "new": "nýtt",
+      "picture": "mynd",
       "unreadTab": "Spjall, ólesin skilaboð",
       "you": "Þú"
     },

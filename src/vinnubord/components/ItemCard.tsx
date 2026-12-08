@@ -178,7 +178,7 @@ function FreshLine({ line }: { line: FreshLineModel }) {
   if (line.kind === 'comment') {
     return (
       <div className="hg-card-fresh">
-        <b>{line.short}:</b> {line.line}
+        <b>{line.short}:</b> {line.line || t('vinnubord.chat.picture')}
       </div>
     )
   }
