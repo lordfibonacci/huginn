@@ -24,20 +24,22 @@ export function useComposePictures(): {
   const running = useRef(false)
   const alive = useRef(true)
 
-  useEffect(() => {
-    alive.current = true
-    return () => {
-      alive.current = false
-      for (const p of list.current) URL.revokeObjectURL(p.url)
-      list.current = []
-    }
-  }, [])
-
   // The new list goes to the ref and to state together; side effects stay outside setState.
   const put = useCallback((next: WaitingPicture[]) => {
     list.current = next
     if (alive.current) setWaiting(next)
   }, [])
+
+  // On unmount every url is revoked and the list emptied, ref and state alike, so a remount
+  // (Fast Refresh, a hidden Activity shown again) starts with no dead thumbnails.
+  useEffect(() => {
+    alive.current = true
+    return () => {
+      for (const p of list.current) URL.revokeObjectURL(p.url)
+      put([])
+      alive.current = false
+    }
+  }, [put])
 
   const add = useCallback(
     (files: File[], pasted: boolean) => {
@@ -77,6 +79,8 @@ export function useComposePictures(): {
 
   const onPaste = useCallback(
     (e: ClipboardEvent<HTMLTextAreaElement>) => {
+      // While a send runs no picture is taken, and the paste is left to the browser.
+      if (running.current) return
       const files = pasteTakes(e.clipboardData.getData('text/plain'), Array.from(e.clipboardData.files))
       if (files.length === 0) return
       e.preventDefault()
