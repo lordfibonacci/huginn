@@ -1,4 +1,5 @@
 import type { ItemPatch } from './api'
+import { documentFiles } from './files'
 import { isOpen } from './status'
 import type { FileRow, Item, ItemStatus, Plan, Question } from './types'
 
@@ -40,11 +41,10 @@ export function splitQuestions(questions: Question[]): { open: Question[]; answe
   return { open: sorted.filter((q) => q.answer === null), answered: sorted.filter((q) => q.answer !== null) }
 }
 
-// Files plus plans with a path per item, for the card badge. Items with
-// zero are absent from the map.
+// Documents plus plans with a path per item, for the card badge and the tab count. A picture in a chat message is no document. Items with zero are absent from the map.
 export function fileCountsByItem(files: FileRow[], plans: Plan[]): Map<string, number> {
   const map = new Map<string, number>()
-  for (const f of files) map.set(f.item_id, (map.get(f.item_id) ?? 0) + 1)
+  for (const f of documentFiles(files)) map.set(f.item_id, (map.get(f.item_id) ?? 0) + 1)
   for (const p of plans) {
     if (typeof p.path === 'string' && p.path !== '') map.set(p.item_id, (map.get(p.item_id) ?? 0) + 1)
   }

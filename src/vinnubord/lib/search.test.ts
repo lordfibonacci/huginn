@@ -38,6 +38,10 @@ describe('searchIndex', () => {
     expect(t).not.toContain('modulspjall')
     expect(idx.get('i2')).toContain('annað')
   })
+  it('a picture in a message is not searched', () => {
+    const files = [{ item_id: 'i1', name: 'skjaskot-2026-12-08-1432.png', note: null, comment_id: 'c1' }]
+    expect(searchIndex({ ...base, ...rows, files } as never).get('i1')).not.toContain('skjaskot')
+  })
   it('the name of an outside wait is searchable', () => {
     const idx = searchIndex({ items: [item({ id: 'i4', snoozed_until: '2026-12-14', waits_for: 'Karen hjá Brynju' })], files: [], questions: [], actions: [], comments: [] } as never)
     expect(idx.get('i4')).toContain('karen hja brynju')

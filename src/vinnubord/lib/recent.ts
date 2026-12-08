@@ -1,3 +1,4 @@
+import { documentFiles } from './files'
 import type { BoardData } from './types'
 
 // "Nýlega breytt" (spec 2026-11-18): the last movement of an item is the
@@ -25,7 +26,7 @@ function ms(stamp: string | null | undefined): number {
 }
 
 // Epoch ms of the last movement per item id, 0 when no stamp parses. Counts
-// the item itself, its chat, files (a replace too), questions and answers,
+// the item itself, its chat, documents (a replace too; a picture in a message is moved by its message), questions and answers,
 // actions (done, cancelled or edited too), plans and their rulings. Rows of
 // an item that is not loaded, and module comments, are skipped. What moves
 // no stamp in the database (a drag, keywords, a file note, a silent tag
@@ -44,7 +45,7 @@ export function lastChangeByItem(
     if (best !== have) latest.set(itemId, best)
   }
   for (const c of data.comments) bump(c.item_id, c.created_at)
-  for (const f of data.files) bump(f.item_id, f.created_at, f.updated_at)
+  for (const f of documentFiles(data.files)) bump(f.item_id, f.created_at, f.updated_at)
   for (const q of data.questions) bump(q.item_id, q.created_at, q.answered_at)
   for (const a of data.actions) bump(a.item_id, a.created_at, a.done_at, a.updated_at)
   const itemOfPlan = new Map<string, string>()

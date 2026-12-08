@@ -108,4 +108,9 @@ describe('fileCountsByItem', () => {
     expect(map.get('c')).toBe(1)
     expect(map.has('d')).toBe(false)
   })
+  it('a picture in a message is not counted', () => {
+    const map = fileCountsByItem([file('f1', 'a'), { id: 'f2', item_id: 'a', comment_id: 'c1' } as FileRow, { id: 'f3', item_id: 'b', comment_id: 'c2' } as FileRow], [])
+    expect(map.get('a')).toBe(1)
+    expect(map.has('b')).toBe(false)
+  })
 })

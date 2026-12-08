@@ -5,6 +5,7 @@ import { useItemEvents } from '../hooks/useItemEvents'
 import { groupActions } from '../lib/actions'
 import { addComment, markRead } from '../lib/api'
 import { cardChat, latestForeignCommentAt } from '../lib/chat'
+import { documentFiles } from '../lib/files'
 import type { BoardToday } from '../lib/mine'
 import { fileCountsByItem } from '../lib/panel'
 import { actionRowFresh, isFresh, latestForeignAt, readAtOf } from '../lib/reads'
@@ -107,7 +108,7 @@ export function ItemPanel({ data, item, viewerId, day, readerFile, onReader, rea
   const tone = itemTone(item, viewerId, data.participants, day)
   const label = itemStatusLabel(item, viewerId, data.participants, day)
   const module = data.modules.find((m) => m.id === item.module_id) ?? null
-  const files = data.files.filter((f) => f.item_id === item.id)
+  const files = documentFiles(data.files.filter((f) => f.item_id === item.id))
   const plans = data.plans.filter((p) => p.item_id === item.id)
   const fileCount = fileCountsByItem(data.files, data.plans).get(item.id) ?? 0
   const questions = data.questions.filter((q) => q.item_id === item.id)

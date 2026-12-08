@@ -1,3 +1,4 @@
+import { documentFiles } from './files'
 import type { BoardData } from './types'
 
 // The board search (spec 4.2): one folded text per item, built once from the
@@ -28,7 +29,7 @@ export function searchIndex(
   data: Pick<BoardData, 'items' | 'files' | 'questions' | 'actions' | 'comments'>,
 ): Map<string, string> {
   const attached: Lines = new Map()
-  for (const f of data.files) push(attached, f.item_id, f.name, f.note)
+  for (const f of documentFiles(data.files)) push(attached, f.item_id, f.name, f.note)
   for (const q of data.questions) push(attached, q.item_id, q.body, q.answer)
   for (const a of data.actions) push(attached, a.item_id, a.body)
   for (const c of data.comments) push(attached, c.item_id, c.body)
