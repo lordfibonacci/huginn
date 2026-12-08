@@ -36,6 +36,15 @@ function valid(action, thread) {
   return thread.filter((c) => c.created_at !== null && Date.parse(c.created_at) > from)
 }
 
+// True when a question was still unanswered at the moment the action was opened
+// again. Its answer after the reopen lights the mark (Heimir, 2026-12-08, action 453edc82).
+function askedBeforeReopen(action, thread, serviceId) {
+  if (!action.reopened_at) return false
+  const from = Date.parse(action.reopened_at)
+  const before = thread.filter((c) => c.created_at !== null && Date.parse(c.created_at) <= from)
+  return pendingAsks(action, before, serviceId).length > 0
+}
+
 // The questions nobody has answered, oldest first. A question is a message
 // with asks by anyone but the service user. A message of the service user
 // answers the question its reply_to names and every older one, or every
@@ -65,12 +74,13 @@ export function askOf(action, thread, serviceId) {
 
 // The service user's answer the owner has not reacted to: the action is open,
 // nothing is pending, a question was asked, and the last question or answer is
-// an answer. The mark reads only the messages after reopened_at (valid), while
-// pending reads the whole thread (pendingAsks): a question asked before a reopen
-// and answered after it lights no mark. It stands until the owner asks again or closes.
+// an answer. The mark reads the messages after reopened_at (valid), and a question
+// still pending at the reopen counts as asked (askedBeforeReopen), so its answer
+// after the reopen lights the mark. Pending reads the whole thread (pendingAsks).
+// It stands until the owner asks again or closes.
 export function replyOf(action, thread, serviceId) {
   if (action.done_at !== null || serviceId === null) return null
-  let asked = false
+  let asked = askedBeforeReopen(action, thread, serviceId)
   let last = null
   for (const c of valid(action, thread)) {
     if (c.user_id === serviceId) last = c
