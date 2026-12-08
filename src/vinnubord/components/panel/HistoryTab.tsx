@@ -44,32 +44,32 @@ export function HistoryTab({ itemId, events, state, onRetry, comments, actions, 
   return (
     <>
       {partial}
-    <ol className="hg-history">
-      {entries.map((entry) => {
-        const actor = who(entry.actor)
-        const isNew = fresh(entry.at, entry.actor)
-        return (
-          <li key={`${entry.type}:${entry.id}`} className={`hg-hist hg-hist-${entry.type}${isNew ? ' hg-fresh' : ''}`}>
-            <span className="hg-av" title={actor?.display_name}>
-              {actor?.short ?? '?'}
-            </span>
-            <div className="hg-hist-main">
-              <p className="hg-hist-line">
-                <b>{actor?.display_name ?? t('vinnubord.history.someone')}</b> {lineOf(entry, nameOf, actions, serviceId, t)}
-                {isNew && (
-                  <>
-                    {' '}
-                    <span className="hg-fresh-mark">{t('vinnubord.panel.fresh')}</span>
-                  </>
-                )}
-                {entry.at && <span className="hg-hist-when"> {formatStamp(entry.at)}</span>}
-              </p>
-              {entry.type === 'comment' && <p className="hg-hist-comment">{entry.comment.body}</p>}
-            </div>
-          </li>
-        )
-      })}
-    </ol>
+      <ol className="hg-history">
+        {entries.map((entry) => {
+          const actor = who(entry.actor)
+          const isNew = fresh(entry.at, entry.actor)
+          return (
+            <li key={`${entry.type}:${entry.id}`} className={`hg-hist hg-hist-${entry.type}${isNew ? ' hg-fresh' : ''}`}>
+              <span className="hg-av" title={actor?.display_name}>
+                {actor?.short ?? '?'}
+              </span>
+              <div className="hg-hist-main">
+                <p className="hg-hist-line">
+                  <b>{actor?.display_name ?? t('vinnubord.history.someone')}</b> {lineOf(entry, nameOf, actions, serviceId, t)}
+                  {isNew && (
+                    <>
+                      {' '}
+                      <span className="hg-fresh-mark">{t('vinnubord.panel.fresh')}</span>
+                    </>
+                  )}
+                  {entry.at && <span className="hg-hist-when"> {formatStamp(entry.at)}</span>}
+                </p>
+                {entry.type === 'comment' && <p className="hg-hist-comment">{entry.comment.body}</p>}
+              </div>
+            </li>
+          )
+        })}
+      </ol>
     </>
   )
 }

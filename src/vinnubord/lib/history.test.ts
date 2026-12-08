@@ -212,4 +212,10 @@ describe('mergeItemEvents', () => {
     const newer = { ...snoozed, data: { until: '2026-12-09' } }
     expect(mergeItemEvents([snoozed], [newer], 'i1')[0]).toBe(newer)
   })
+
+  it('two events in one millisecond keep their order by the stamp, not the id', () => {
+    const z = ev('z', '2026-12-01T10:00:00.123+00:00', 'item.updated')
+    const a = ev('a', '2026-12-01T10:00:00.1235+00:00', 'item.woken')
+    expect(mergeItemEvents([z], [a], 'i1').map((e) => e.id)).toEqual(['z', 'a'])
+  })
 })

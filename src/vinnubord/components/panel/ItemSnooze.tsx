@@ -16,7 +16,8 @@ import { SnoozeMenu } from './SnoozeMenu'
 // "Bíður utanaðkomandi" (a snooze that also names who). A card that is back and still
 // carries a name says who it waited on above the two menus: "Komið aftur" for two
 // days, then "Beðið var eftir <nafn>." until it is snoozed again or moves.
-// Under the section, PastWaits lists the earlier outside waits ("Fyrri bið") in every one of these states. A parked or closed card gets neither.
+// Under the section, PastWaits lists the earlier outside waits ("Fyrri bið") in every one
+// of these states. A parked or closed card gets neither.
 export function ItemSnooze({ item, day, events }: { item: Item; day: BoardToday; events: Event[] }) {
   const { t } = useTranslation()
   const { busy, error, run } = useAsyncAction()

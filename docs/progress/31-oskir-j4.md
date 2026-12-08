@@ -17,7 +17,7 @@ A card remembers who it waited on. Nothing is stored: the panel reads the card's
 
 ## Rulings
 
-- A merged wait whose later snooze has no reason keeps the earlier reason. The walk shows it: the second Karen wait came from a snooze with no reason, then "Ítrekað", and reads "Ítrekað". Cost if wrong: a reason shown that the last writer did not repeat.
+- A merged wait whose later snooze has no reason keeps the earlier reason. The walk did not exercise this case: the second Karen wait went from no reason to "Ítrekað", which shows a later reason arriving, not an earlier one kept. The ruling rests on the code (`running.reason = reason ?? running.reason` in lib/waits.ts) and on the test "the same name again before the earlier wait ended is one wait" (reason 'Tilboð sent' kept). Cost if wrong: a reason shown that the last writer did not repeat.
 - The walk ran in a Playwright script (`.playwright-mcp/walk-j4.mjs`, gitignored, headless Chromium, time zone UTC, signed in like `scripts/hg-shots.mjs`), because the Playwright MCP browser was held by another session. One run per stretch of web steps; after each CLI or SQL step the card was opened in a fresh page, not watched live. Cost if wrong: the realtime arrival of those writes in an open panel was not part of this walk.
 
 ## Walk (Task 4)
@@ -38,14 +38,14 @@ On the worktree's preview, port 4176 (4173 to 4175 were taken by other previews)
 
 Screenshots in `.playwright-mcp/shots/` (not committed): `j4-step3-menu.png`, `j4-step9-stada.png` (Staða with the fold open), `j4-step9-saga.png`, `j4-step10-phone.png`, `j4-step10-phone-menu.png`, `j4-step11-failed.png`.
 
-In the headless browser the Saga stamps of the moved events read "M11 8, 09:46" in place of a month name. That is `formatStamp` in `src/shared/lib/dateUtils.ts`, older than this plan, and most likely the reduced locale data of headless Chromium; "Fyrri bið" prints "26. nóv." in the same page. Worth a look in a real browser when Heimir opens an old card.
+In the headless browser the Saga stamps of the moved events read "M11 8, 09:46" in place of a month name. That is `formatStamp` in `src/shared/lib/dateUtils.ts`, older than this plan. Chrome has no Icelandic Intl data (CLAUDE.md, Key Patterns, "Stamps carry the clock"), so the date part falls back to the browser language; "Fyrri bið" prints "26. nóv." in the same page. Worth a look when Heimir opens an old card.
 
 The card was then dropped (`item set --status dropped --force`).
 
 ## What Heimir checks
 
 1. On a real card that waited on someone outside and was taken up, or came back and moved on: the Staða tab shows "Fyrri bið" under the two buttons, with who, from which day to which day, and the reason.
-2. The Saga tab of an old card reaches back to "stofnaði verkið", and its days read as days ("8. nóvember"), not "M11 8".
+2. The Saga tab of an old card reaches back to "stofnaði verkið", and its days show with a month name ("8. nóvember", or "November 8" in Chrome, which has no Icelandic Intl data), not "M11 8".
 3. On the phone: the lines of "Fyrri bið" wrap inside the sheet, and the two menus still open under their buttons.
 4. The decisions he has not seen: the list is a block of its own right under the buttons; a wait set and taken up on the same day is listed, with one day; the year follows the last day when a wait ended in an earlier year; the wait the card still carries is not in the list until the card lets go of the name; after a failed read only the Saga tab says so.
 
@@ -53,8 +53,8 @@ The card was then dropped (`item set --status dropped --force`).
 
 1. A change of only the name on the same snooze day logs no event (0020), so that wait is not in the history. One case of it: a CLI `item snooze` on a card that is already snoozed, with the same day and a new name, changes the name with no event, so for a while the old name is listed as ended today.
 2. When the card row arrives before its own new `item.snoozed` event, with the same name as an un-ended old wait, that old wait hides for that moment and comes back with the event.
-3. A panel left open while more than 500 newer events land in the project can lose an event of its card from Saga until the card is opened again.
-4. After a failed read the Saga tab shows the board's rows with no note for about 6 seconds, while supabase-js retries the read three times.
+3. A panel left open while more than 500 newer events land in the project can lose an event of its card from Saga until the card is opened again. The same hits "Fyrri bið": an event of the card that landed after the open and then left the board's window is in neither list, so a wait can be missing or misdated (for example a snooze set with the panel open and taken up two days later: the wake is there, the snooze is not) until the card is opened again. About 500 events is under two days of metta's current rate (1928 events in 7 days).
+4. After a failed read the Saga tab shows the board's rows with no note for about 6 seconds, while supabase-js retries the read three times. "Reyna aftur" takes the partial line away at once, and when the retry fails the line comes back about 6 seconds later, so for those seconds a partial history reads as whole. A later fix keeps the line with a disabled button while a retry runs.
 5. The walk could not watch the CLI and SQL writes arrive in an open panel (see Rulings) and did not read the "Frestað til 9. des." state of step 7.
 6. Live residue: the walk left events moved back in time on the dropped scratch card `0b7116e9`. Never unread for anyone else; harmless if left.
 7. At the merge: add this plan's cache entries to the main checkout's `src/shared/i18n/locales/.is.cache.json` with the script in the plan's "Merge" section, not a copy over it, so another J plan's entries stay.

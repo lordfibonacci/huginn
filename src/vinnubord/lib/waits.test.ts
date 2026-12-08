@@ -29,6 +29,10 @@ describe('pastWaits: when a wait ended', () => {
     expect(span([S('e1', '2026-11-27T10:00:00Z', '2026-12-04', K), W('e2', '2026-12-01T09:00:00Z')])).toEqual([[K, '2026-11-27', '2026-12-01']])
   })
 
+  it('a wait set and taken up on one day began and ended on that day', () => {
+    expect(span([S('e1', '2026-12-08T10:00:00Z', '2026-12-15', K), W('e2', '2026-12-08T15:00:00Z')])).toEqual([[K, '2026-12-08', '2026-12-08']])
+  })
+
   it('a plain snooze before the day ends the wait and is no wait itself', () => {
     expect(span([S('e1', '2026-11-27T10:00:00Z', '2026-12-04', K), S('e2', '2026-12-02T09:00:00Z', '2026-12-30')])).toEqual([[K, '2026-11-27', '2026-12-02']])
   })
