@@ -36,9 +36,9 @@ export type Step = { kind: 'none' } | { kind: 'push'; from: number; to: number }
 // What the history has to do so that it is as deep as the layers. depth is
 // the number of open layers, pos the depth written on the current entry.
 // Nothing while a traversal of our own is on its way (pending). A push needs
-// a touch since the user's last back (canPush): Chrome skips an entry a page
-// adds without one, so a layer that opens in the wake of a back gets its
-// entry at the next touch. Going back needs no touch.
+// a touch since the user's last back or forward (canPush): Chrome skips an
+// entry a page adds without one, so a layer that opens in the wake of a back
+// gets its entry at the next touch. Going back needs no touch.
 export function settle(depth: number, pos: number, pending: boolean, canPush: boolean): Step {
   if (pending || depth === pos) return { kind: 'none' }
   if (depth > pos) return canPush ? { kind: 'push', from: pos, to: depth } : { kind: 'none' }

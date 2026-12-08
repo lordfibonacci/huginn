@@ -24,7 +24,7 @@ The layers and the history rule are in `lib/back.ts` and `hooks/backLayers.ts`, 
 3. On a phone the Listi button of the bottom bar is lit while a card page lies over the list, because the list is open under it. Kept as is.
 4. The comment above `BottomBar` says the panel page, not the panel sheet.
 5. On an iPhone the bottom bar does not hide with the keyboard. The layout viewport there keeps its height, so the bar is already under the keyboard, and hiding it would drop the page under the keyboard. `useKeyboardOpen` reports the keyboard only when the layout viewport follows it.
-6. Signing out closes the viewer menu first, so no board entry is left behind the login page.
+6. Signing out closes the viewer menu first, so the menu's entry is not left behind the login page.
 7. The store counts a click as a touch. A user back or forward that closes nothing also waits for a touch before an entry is added, and a traversal of the store's own that brings no popstate within a second is given up without a new one.
 
 ## Walk
@@ -35,7 +35,7 @@ On the worktree's own preview, `npm run top:hg` ended with:
 ok 166/166
 ```
 
-The plan counted 163, plus the three checks of Ruling 2. The baseline before Task 1 was `ok 112/112`. 1126 vitest tests pass (1112 before: 16 more for back and the keyboard, 6 more for the store, 8 fewer for the deleted sheet tests and the `freeRect` half sheet test).
+The plan counted 163, plus the three checks of Ruling 2. The baseline before Task 1 was `ok 112/112`. 1127 vitest tests pass (1112 before: 16 more for back and the keyboard, 7 more for the store, 8 fewer for the deleted sheet tests and the `freeRect` half sheet test).
 
 The pictures read:
 

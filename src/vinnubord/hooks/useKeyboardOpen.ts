@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import { KEYBOARD_MIN_PX, keyboardUp } from '../lib/keyboard'
 
-// True while the on screen keyboard is up, read from the visual viewport: the
+// True while the on screen keyboard is up where the layout viewport follows it
+// (not on an iPhone, see read below), read from the visual viewport: the
 // height against the tallest it has been at this width (lib/keyboard.ts). A
 // turn of the phone starts over, and a pinch zoomed page is left alone. Read
 // from the viewport and not from focus, so a button pressed while the
