@@ -95,13 +95,22 @@ describe('itemSnooze', () => {
 })
 
 describe('snoozeChoices', () => {
-  it('snoozeChoices', () => {
+  it('offers five days in order', () => {
     expect(snoozeChoices('2026-12-07')).toEqual([
       { key: 'tomorrow', until: '2026-12-08' },
+      { key: 'days3', until: '2026-12-10' },
       { key: 'week', until: '2026-12-14' },
+      { key: 'days10', until: '2026-12-17' },
       { key: 'month', until: '2027-01-07' },
     ])
-    expect(snoozeChoices('2027-01-31')[2].until).toBe('2027-02-28')
+  })
+  it('the month choice clamps to the last day', () => {
+    expect(snoozeChoices('2027-01-31').find((c) => c.key === 'month')?.until).toBe('2027-02-28')
+  })
+  it('the day choices roll over a year end', () => {
+    expect(snoozeChoices('2026-12-29').map((c) => c.until)).toEqual(['2026-12-30', '2027-01-01', '2027-01-05', '2027-01-08', '2027-01-29'])
+  })
+  it('addDays rolls over a year end', () => {
     expect(addDays('2026-12-31', 1)).toBe('2027-01-01')
   })
 })

@@ -71,7 +71,7 @@ export function addDays(day: string, n: number): string {
   return dayOf(Date.parse(`${day}T00:00:00Z`) + n * 86400000)
 }
 
-export type SnoozeChoice = { key: 'tomorrow' | 'week' | 'month'; until: string }
+export type SnoozeChoice = { key: 'tomorrow' | 'days3' | 'week' | 'days10' | 'month'; until: string }
 
 // Same day next month, clamped to that month's last day.
 function nextMonth(day: string): string {
@@ -83,7 +83,9 @@ function nextMonth(day: string): string {
 export function snoozeChoices(today: string): SnoozeChoice[] {
   return [
     { key: 'tomorrow', until: addDays(today, 1) },
+    { key: 'days3', until: addDays(today, 3) },
     { key: 'week', until: addDays(today, 7) },
+    { key: 'days10', until: addDays(today, 10) },
     { key: 'month', until: nextMonth(today) },
   ]
 }

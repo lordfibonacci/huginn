@@ -269,6 +269,8 @@
         "by": "{{name}}, {{when}}",
         "change": "Breyta svari",
         "closedState": "Afgreitt",
+        "days10": "Eftir 10 daga",
+        "days3": "Eftir 3 daga",
         "done": "Gert",
         "doneHead": "Þegar þetta er búið",
         "handled": "Claude hefur unnið úr þessu",
