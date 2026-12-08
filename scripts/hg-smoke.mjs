@@ -3,7 +3,7 @@ import { createClient } from '@supabase/supabase-js'
 import { putFile, setFileNote } from '../cli/lib/ops.mjs'
 import { loadBoard } from '../cli/lib/client.mjs'
 
-const TOTAL = 18
+const TOTAL = 19
 
 class Fail extends Error {}
 const must = (r, what) => {
@@ -844,6 +844,79 @@ try {
     must(await sb.from('hg_items').update({ status: 'ready', waiting_on: null }).eq('id', item18.id), 'move item 18')
     const e18 = await readItem18()
     expect(e18.snoozed_until === null && e18.waits_for === null, `a move kept the snooze ${JSON.stringify(e18)}`)
+    passed++
+    scenario = '19 owner move'
+    const insertItem19 = async (fields, what) => {
+      const row = must(
+        await sb.from('hg_items').insert({ project_id: projectId, created_by: me, ...fields }).select('id').single(),
+        what,
+      )
+      extraItems.push(row.id)
+      return row
+    }
+    const insertAction19 = async (id, title) =>
+      must(
+        await sb.from('hg_actions').insert({ project_id: projectId, item_id: id, kind: 'check', title, body: 'b', owner: heimir.user_id }).select('id').single(),
+        `insert action ${title}`,
+      )
+    const readItem19 = async (id) =>
+      must(await sb.from('hg_items').select('status, waiting_on, snoozed_until, waits_for').eq('id', id).single(), 'read item 19')
+    const setOwner19 = async (id, owner, what) =>
+      must(await sb.from('hg_actions').update({ owner }).eq('id', id), what)
+    // a: the old owner still owns another open action, so the card stays
+    const item19 = await insertItem19({ title: 'smoke 19', status: 'waiting', waiting_on: heimir.user_id }, 'insert item 19')
+    const a19 = await insertAction19(item19.id, 'smoke 19 a')
+    const b19 = await insertAction19(item19.id, 'smoke 19 b')
+    await setOwner19(a19.id, arni.user_id, 'move a19 to Árni')
+    const a19item = await readItem19(item19.id)
+    expect(a19item.waiting_on === heimir.user_id, `the card moved while Heimir still owns b19 ${JSON.stringify(a19item)}`)
+    // b: the last open action of the old owner moves, the card follows and logs the ball move
+    await setOwner19(b19.id, arni.user_id, 'move b19 to Árni')
+    const b19item = await readItem19(item19.id)
+    expect(b19item.waiting_on === arni.user_id, `the card did not follow the action ${JSON.stringify(b19item)}`)
+    const move19 = must(
+      await sb.from('hg_events').select('kind, data').eq('item_id', item19.id).order('created_at'),
+      'events 19',
+    ).filter((e) => e.kind === 'item.status').at(-1)
+    expect(
+      move19 && move19.data.waiting_on === arni.user_id && move19.data.waiting_on_from === heimir.user_id,
+      `item.status event ${JSON.stringify(move19)}`,
+    )
+    // c: an unanswered question to the old owner keeps the card
+    must(
+      await sb.from('hg_questions').insert({ project_id: projectId, item_id: item19.id, body: 'q19', asked_by: me, asked_to: arni.user_id }),
+      'insert question 19',
+    )
+    await setOwner19(a19.id, heimir.user_id, 'move a19 back to Heimir')
+    await setOwner19(b19.id, heimir.user_id, 'move b19 back to Heimir')
+    const c19item = await readItem19(item19.id)
+    expect(c19item.waiting_on === arni.user_id, `the card moved while Árni has an unanswered question ${JSON.stringify(c19item)}`)
+    // d: a card snoozed by its own day is left alone, snooze and name kept
+    const item19d = await insertItem19({ title: 'smoke 19 d', status: 'waiting', waiting_on: heimir.user_id }, 'insert item 19 d')
+    const d19 = await insertAction19(item19d.id, 'smoke 19 d')
+    must(
+      await sb.from('hg_items').update({ snoozed_until: '2099-01-01', waits_for: 'Karen hjá Brynju' }).eq('id', item19d.id),
+      'snooze item 19 d',
+    )
+    await setOwner19(d19.id, arni.user_id, 'move d19 to Árni')
+    const d19item = await readItem19(item19d.id)
+    expect(
+      d19item.waiting_on === heimir.user_id && d19item.snoozed_until === '2099-01-01' && d19item.waits_for === 'Karen hjá Brynju',
+      `a snoozed card moved ${JSON.stringify(d19item)}`,
+    )
+    // e: a card that is not waiting is left alone
+    const item19e = await insertItem19({ title: 'smoke 19 e', status: 'ready' }, 'insert item 19 e')
+    const e19 = await insertAction19(item19e.id, 'smoke 19 e')
+    await setOwner19(e19.id, arni.user_id, 'move e19 to Árni')
+    const e19item = await readItem19(item19e.id)
+    expect(e19item.status === 'ready' && e19item.waiting_on === null, `a ready card moved ${JSON.stringify(e19item)}`)
+    // f: a closed action moves nothing (the service user's close moves nothing either, scenario 16)
+    const item19f = await insertItem19({ title: 'smoke 19 f', status: 'waiting', waiting_on: heimir.user_id }, 'insert item 19 f')
+    const f19 = await insertAction19(item19f.id, 'smoke 19 f')
+    must(await sb.from('hg_actions').update({ done_at: new Date().toISOString(), done_by: me }).eq('id', f19.id), 'close f19')
+    await setOwner19(f19.id, arni.user_id, 'move f19 to Árni')
+    const f19item = await readItem19(item19f.id)
+    expect(f19item.waiting_on === heimir.user_id, `a closed action moved the card ${JSON.stringify(f19item)}`)
     passed++
   } finally {
     // runs even on failure so nothing is left behind
