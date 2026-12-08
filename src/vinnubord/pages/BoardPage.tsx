@@ -82,7 +82,7 @@ export function BoardPage() {
   const [readerActionId, setReaderActionId] = useState<string | null>(null)
   const [searchRequest, setSearchRequest] = useState(0)
   // The list "Hjá þér núna" in the panel, and the action or question open from it.
-  // It never shares the panel with an item, a module or a box.
+  // An item opened from it lies over it (openOver); a module or a box never shares the panel with it.
   const [mineOpen, setMineOpen] = useState(false)
   const [mineReading, setMineReading] = useState<MineOpen>(null)
   // Any change of the selected item ends the reader: select, closePanel, openModule,
@@ -411,8 +411,8 @@ export function BoardPage() {
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [listIsOpen, panelOpen, newOpen, filtersOpen, closeList])
-  // From the id, not readerOpen, which is defined below the early returns.
-  const readerIsOpen = readerFileId !== null || readerActionId !== null || mineReading !== null
+  // From the ids, not readerOpen, which is defined below the early returns. A mine reader under an item is hidden and does not count.
+  const readerIsOpen = readerFileId !== null || readerActionId !== null || (mineReading !== null && selectedId === null)
   // Ctrl+F or Cmd+F goes to the board search unless a field has focus or the
   // reader is open, where the browser's own find is the right one (spec 4.1).
   useEffect(() => {
@@ -482,7 +482,8 @@ export function BoardPage() {
     if (wideReader) {
       closeReader()
       closeActionReader()
-      setMineReading(null)
+      // A mine reader hidden under an item keeps its draft: only the top reader closes.
+      if (selectedItem === null) setMineReading(null)
       if (!listPrefs.open) toggleList()
       return
     }
