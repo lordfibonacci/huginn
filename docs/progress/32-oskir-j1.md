@@ -6,7 +6,7 @@ Plan: `docs/superpowers/plans/2026-12-08-oskir-j1-lesarinn.md`. Spec: `docs/supe
 
 Three changes in the answer area of `ActionReader`, from Heimir's wishes after testing.
 
-- Snooze days (`src/vinnubord/lib/snooze.ts` and the CLI copy): `snoozeChoices` offers five days in this order: Á morgun, Eftir 3 daga, Eftir viku, Eftir 10 daga, Eftir mánuð, each with its date. The action menu, "Fresta spjaldi" and "Bíður utanaðkomandi" all read it.
+- Snooze days (`src/vinnubord/lib/snooze.ts`): `snoozeChoices` offers five days in this order: Á morgun, Eftir 3 daga, Eftir viku, Eftir 10 daga, Eftir mánuð, each with its date. The action menu, "Fresta spjaldi" and "Bíður utanaðkomandi" all read it.
 - "Breyta svari" keeps the old answer: on a closed `yesno` or `text` action it opens the answer form over the closed action, filled from `answerDraft` (`src/vinnubord/lib/actionEdit.ts`), and writes nothing. A `yesno` shows "Svarið var Já" (or Nei) above the buttons and opens the note field when there was a note. "Hætta við" brings the closed view back and the database is untouched. Sending is two updates in a row (`changeAnswer` in `api.ts`: the reopen, which clears the answer in the database, then the answer), because the database freezes the answer of a closed action. A `check` action has "Opna aftur" instead, which reopens it.
 - One behaviour beyond the plan (Task 3 fix): `changeAnswer(id, value, onReopened)` calls back after the reopen write, and the reader sets `reopened`. If the reopen landed and the answer write failed, the edit form ends: the reader shows the ordinary open form with the typed text kept, with Fresta and without "Hætta við", because the old answer is already cleared in the database; a plain send finishes the change. `reopenedHere` makes the closed and snoozed views yield to that form. The wake button of the snoozed view is now disabled while a write is in flight or waiting for the refetch (`locked`).
 - "Færa á" (`MoveMenu`, `src/vinnubord/components/panel/MoveMenu.tsx`): beside Fresta in one `.hg-ar-menus` group, so both menus hang from the group and opening one closes the other. It lists the other participants (`moveTargets`), never the action's own owner. A pick is one update of `owner` that also clears the action's snooze (`moveAction`); the reader goes back and the refetch brings the new owner.
@@ -41,7 +41,7 @@ On the worktree's preview at 1440 by 900 and 390 by 844, signed in as the servic
 6. A second open `yesno` at 390 by 844: Já and Nei on one line, the menu group on the next. "Fresta" and "Færa á" each opened whole inside the panel, opening one closed the other, and Esc closed the open menu with the reader still open. At 1440 the same.
 7. A `check` closed with "Gert" read "Opna aftur", which opened it again ("Gert", Fresta and "Færa á" back, `done_at` null). The closed view stays until the refetch arrives, a second or two.
 8. "Færa á" on an action of C listed Heimir and Árni and not Claude. Neither was picked.
-9. The card set to wait on H, then a `check` action "Prófun: fært á Claude" added on H by the CLI. In the web, "Færa á" on it listed Árni and Claude; Claude picked. The reader went back at once; the row's owner and the card's "Bíður" line followed with the refetch, a few seconds later (the database held owner C and `waiting_on` C right after the pick). The card then read "Bíður þín". **That action was on Heimir's list for about a minute (09:52:04 to 09:52:16) before it was moved to Claude.**
+9. The card set to wait on H, then a `check` action "Prófun: fært á Claude" added on H by the CLI. In the web, "Færa á" on it listed Árni and Claude; Claude picked. The reader went back at once; the row's owner and the card's "Bíður" line followed with the refetch, a few seconds later (the database held owner C and `waiting_on` C right after the pick). The card then read "Bíður þín". **That action was on Heimir's list for about 12 seconds (09:52:04 to 09:52:16) before it was moved to Claude.**
 
 The card was then dropped (`item set --status dropped --force`). Every action on it is on Claude; none is on Heimir or Árni.
 
@@ -49,7 +49,7 @@ The card was then dropped (`item set --status dropped --force`). Every action on
 
 1. Fresta on any open action, and "Fresta spjaldi" on a card: five days, Á morgun, Eftir 3 daga, Eftir viku, Eftir 10 daga, Eftir mánuð, each with its date.
 2. "Breyta svari" on an answered question, then "Hætta við": the old answer stands as it was.
-3. "Breyta svari" again, write a new answer and send: the new answer stands. On a Já eða nei question, the note comes back with the old answer and "Svarið var ..." shows what it was.
+3. "Breyta svari" again, write a new answer and send: the new answer stands. On a Já eða nei question, the note comes back with the old answer and "Svarið var ..." shows what it was. Until plan J2 is built, the old answer can still show for a few seconds after a new one is sent, until the board refetches, and an action moved with "Færa á" can stay in the list for about 10 seconds for the same reason.
 4. "Færa á" Árni from one of his own actions on a card where he has nothing else open: the action goes to Árni, and the card then waits on Árni.
 
 ## Open

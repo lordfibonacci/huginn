@@ -13,7 +13,7 @@ type SnoozeMenuProps = {
   onPark?: () => void // adds "Í bið, enginn dagur" as the last choice
 }
 
-// "Fresta": a reason (optional), tomorrow, a week, a month, a picked day and, for a
+// "Fresta": a reason (optional), tomorrow, 3 days, a week, 10 days, a month, a picked day and, for a
 // card, "Í bið, enginn dagur". A pick closes the menu and clears the reason.
 // With who, a first field takes the name of who the card waits on, required first.
 // The date field never offers today or an earlier day (min), and a typed one is
