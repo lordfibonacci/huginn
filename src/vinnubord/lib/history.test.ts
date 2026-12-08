@@ -173,6 +173,13 @@ describe('commentLine', () => {
   it('an old action without a title uses the heading cut from its body', () => {
     const a = act({ title: null, body: 'Fyrsta málsgrein.\n\nÖnnur málsgrein.' })
     expect(commentLine(inAction(), [a], 'svc').params).toEqual({ title: actionParts(a).title })
+    expect(commentLine(inAction(), [a], 'svc').params).toEqual({ title: 'Fyrsta málsgrein.' })
+  })
+  it('without a service user a question by a person still reads as asked', () => {
+    expect(commentLine(inAction({ asks: true, user_id: 'u2' }), [act()], null)).toEqual({
+      key: 'askedInAction',
+      params: { title: 'Senda prófpóst' },
+    })
   })
   it('a message whose action is not loaded', () => {
     expect(commentLine(inAction({ action_id: 'gone' }), [act()], 'svc')).toEqual({

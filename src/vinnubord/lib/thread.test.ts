@@ -124,6 +124,16 @@ describe('thread rules', () => {
     const q2 = msg(H, { asks: true, created_at: '2026-12-07T09:40:00+00:00' })
     const reopened = { done_at: null, reopened_at: '2026-12-07T09:00:00+00:00' }
     expect(replyOf(reopened, [q, r, q2], C)).toBeNull()
+    expect(ids(askOf(reopened, [q, r, q2], C))).toEqual([q2.id])
+  })
+
+  it('a question written at the very moment of the reopen, answered after it, lights the mark', () => {
+    const q = msg(H, { asks: true, created_at: '2026-12-07T09:00:00+00:00' })
+    const r = msg(C, { reply_to: q.id, created_at: '2026-12-07T09:30:00+00:00' })
+    const reopened = { done_at: null, reopened_at: '2026-12-07T09:00:00+00:00' }
+    expect(ids(askOf(reopened, [q], C))).toEqual([q.id])
+    expect(askOf(reopened, [q, r], C)).toEqual([])
+    expect(replyOf(reopened, [q, r], C)?.id).toBe(r.id)
   })
 
   it('the reply mark goes when the owner asks again', () => {

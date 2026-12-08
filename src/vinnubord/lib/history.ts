@@ -122,7 +122,7 @@ export function describeEvent(event: Event, nameOf: (userId: string | null) => s
 }
 
 // The line of a comment. A message written inside an action names it; a
-// question by a person reads as asked (the service user's asks are answers).
+// question by a person reads as asked (asks on the service user's messages has no meaning).
 export type CommentLine = { key: 'commentAdded' | 'commentInAction' | 'askedInAction'; params: Record<string, string> }
 
 export function commentLine(comment: Comment, actions: Action[], serviceId: string | null): CommentLine {
