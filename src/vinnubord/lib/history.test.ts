@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { describeEvent, itemHistory } from './history'
-import type { Comment, Event } from './types'
+import { actionParts } from './actions'
+import { commentLine, describeEvent, itemHistory } from './history'
+import type { Action, Comment, Event } from './types'
 
 function ev(id: string, at: string | null, kind: string, data: Record<string, unknown> = {}, itemId = 'i1'): Event {
   return { id, created_at: at, project_id: 'p', item_id: itemId, module_id: null, actor: 'u1', kind, data }
@@ -146,5 +147,37 @@ describe('describeEvent, a card that waits on an outsider', () => {
   })
   it('an action snooze ignores waits_for', () => {
     expect(describeEvent(ev('e', null, 'action.snoozed', { until: '2026-12-14', waits_for: 'Karen' }), nameOf)).toMatchObject({ key: 'actionSnoozed', params: { day: '14. des.' } })
+  })
+})
+
+describe('commentLine', () => {
+  const act = (over: Partial<Action> = {}): Action =>
+    ({ id: 'a1', title: 'Senda prófpóst', body: 'Senda prófpóst á Karen.', advice: null, ...over }) as Action
+  const inAction = (over: Partial<Comment> = {}): Comment => ({ ...cm('c', null, 'x'), action_id: 'a1', ...over })
+
+  it('a card chat message keeps its line', () => {
+    expect(commentLine(cm('c', null, 'x'), [act()], 'svc')).toEqual({ key: 'commentAdded', params: {} })
+  })
+  it('a note in an action names the action', () => {
+    expect(commentLine(inAction(), [act()], 'svc')).toEqual({ key: 'commentInAction', params: { title: 'Senda prófpóst' } })
+  })
+  it('a question by a person reads as asked', () => {
+    expect(commentLine(inAction({ asks: true, user_id: 'u2' }), [act()], 'svc')).toEqual({
+      key: 'askedInAction',
+      params: { title: 'Senda prófpóst' },
+    })
+  })
+  it('asks by the service user is not a question', () => {
+    expect(commentLine(inAction({ asks: true, user_id: 'svc' }), [act()], 'svc').key).toBe('commentInAction')
+  })
+  it('an old action without a title uses the heading cut from its body', () => {
+    const a = act({ title: null, body: 'Fyrsta málsgrein.\n\nÖnnur málsgrein.' })
+    expect(commentLine(inAction(), [a], 'svc').params).toEqual({ title: actionParts(a).title })
+  })
+  it('a message whose action is not loaded', () => {
+    expect(commentLine(inAction({ action_id: 'gone' }), [act()], 'svc')).toEqual({
+      key: 'commentInAction',
+      params: { title: '?' },
+    })
   })
 })

@@ -1,6 +1,7 @@
+import { actionParts } from './actions'
 import { snoozeDay } from './snooze'
 import { PLAN_STATUS_NAMES, STATUS_NAMES } from './status'
-import type { Comment, Event, ItemStatus, PlanStatus } from './types'
+import type { Action, Comment, Event, ItemStatus, PlanStatus } from './types'
 
 // The "Saga" tab: trigger written events and comments of one item in one
 // timeline, oldest first.
@@ -118,4 +119,16 @@ export function describeEvent(event: Event, nameOf: (userId: string | null) => s
       return key ? line(key) : line('other', { kind: event.kind })
     }
   }
+}
+
+// The line of a comment. A message written inside an action names it; a
+// question by a person reads as asked (the service user's asks are answers).
+export type CommentLine = { key: 'commentAdded' | 'commentInAction' | 'askedInAction'; params: Record<string, string> }
+
+export function commentLine(comment: Comment, actions: Action[], serviceId: string | null): CommentLine {
+  if (comment.action_id === null) return { key: 'commentAdded', params: {} }
+  const action = actions.find((a) => a.id === comment.action_id)
+  const title = action ? actionParts(action).title : '?'
+  const key = comment.asks && comment.user_id !== serviceId ? 'askedInAction' : 'commentInAction'
+  return { key, params: { title } }
 }

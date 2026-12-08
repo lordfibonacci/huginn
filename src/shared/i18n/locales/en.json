@@ -422,6 +422,8 @@
       "actionCancelled": "cancelled an action",
       "rulingAdded": "added a ruling",
       "commentAdded": "wrote in the chat",
+      "commentInAction": "wrote in the action {{title}}",
+      "askedInAction": "asked Claude in the action {{title}}",
       "analysisDone": "analysed the item",
       "analysisFailed": "analysis failed: {{error}}",
       "analysisFailedBare": "analysis failed",

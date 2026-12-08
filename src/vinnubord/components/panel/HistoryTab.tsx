@@ -1,12 +1,14 @@
 import { useTranslation } from 'react-i18next'
 import { formatStamp } from '../../../shared/lib/dateUtils'
-import { describeEvent, itemHistory, type HistoryEntry } from '../../lib/history'
-import type { Comment, Event, Participant } from '../../lib/types'
+import { commentLine, describeEvent, itemHistory, type HistoryEntry } from '../../lib/history'
+import { serviceIdOf } from '../../lib/thread'
+import type { Action, Comment, Event, Participant } from '../../lib/types'
 
 type Props = {
   itemId: string
   events: Event[]
   comments: Comment[]
+  actions: Action[]
   participants: Participant[]
   fresh: (createdAt: string | null, author: string | null) => boolean
 }
@@ -14,12 +16,13 @@ type Props = {
 // "Saga": events and comments of the item together, oldest first, each with
 // the actor's short name. Entries by someone else since the viewer last opened
 // the item are marked new.
-export function HistoryTab({ itemId, events, comments, participants, fresh }: Props) {
+export function HistoryTab({ itemId, events, comments, actions, participants, fresh }: Props) {
   const { t } = useTranslation()
   const entries = itemHistory(events, comments, itemId)
   if (entries.length === 0) return <p className="hg-pn-muted">{t('vinnubord.panel.history.empty')}</p>
   const who = (id: string | null) => participants.find((p) => p.user_id === id) ?? null
   const nameOf = (id: string | null) => who(id)?.display_name ?? '?'
+  const serviceId = serviceIdOf(participants)
 
   return (
     <ol className="hg-history">
@@ -33,7 +36,7 @@ export function HistoryTab({ itemId, events, comments, participants, fresh }: Pr
             </span>
             <div className="hg-hist-main">
               <p className="hg-hist-line">
-                <b>{actor?.display_name ?? t('vinnubord.history.someone')}</b> {lineOf(entry, nameOf, t)}
+                <b>{actor?.display_name ?? t('vinnubord.history.someone')}</b> {lineOf(entry, nameOf, actions, serviceId, t)}
                 {isNew && (
                   <>
                     {' '}
@@ -53,8 +56,17 @@ export function HistoryTab({ itemId, events, comments, participants, fresh }: Pr
 
 type T = (key: string, params?: Record<string, unknown>) => string
 
-function lineOf(entry: HistoryEntry, nameOf: (id: string | null) => string, t: T): string {
-  if (entry.type === 'comment') return t('vinnubord.history.commentAdded')
+function lineOf(
+  entry: HistoryEntry,
+  nameOf: (id: string | null) => string,
+  actions: Action[],
+  serviceId: string | null,
+  t: T,
+): string {
+  if (entry.type === 'comment') {
+    const line = commentLine(entry.comment, actions, serviceId)
+    return t(`vinnubord.history.${line.key}`, line.params)
+  }
   const line = describeEvent(entry.event, nameOf)
   if (line.key === 'itemUpdated') {
     const fields = line.fields.map((f) => t(`vinnubord.history.fields.${f}`, { defaultValue: f })).join(', ')

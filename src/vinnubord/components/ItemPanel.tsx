@@ -208,6 +208,7 @@ export function ItemPanel({ data, item, viewerId, day, readerFile, onReader, rea
               itemId={item.id}
               events={data.events}
               comments={data.comments}
+              actions={data.actions}
               participants={data.participants}
               fresh={fresh}
             />

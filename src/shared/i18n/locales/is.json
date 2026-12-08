@@ -161,7 +161,9 @@
       "analysisDone": "greindi verkið",
       "analysisFailed": "greining mistókst: {{error}}",
       "analysisFailedBare": "greining mistókst",
+      "askedInAction": "spurði Claude í handtaki, {{title}}",
       "commentAdded": "skrifaði í spjallið",
+      "commentInAction": "skrifaði í handtaki, {{title}}",
       "fields": {
         "body": "lýsinguna",
         "module_id": "módulinn",
