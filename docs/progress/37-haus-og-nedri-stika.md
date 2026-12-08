@@ -58,7 +58,7 @@ tablet no open action on the first list rows, action shots skipped
 
 ## After the merge
 
-Heimir tried the bar on his phone on 8 December 2026: the Hjá þér sheet covered the bottom bar. He chose that it end above the bar, so the bar always shows and the same button closes it again (plan `docs/superpowers/plans/2026-12-08-spjald-ofan-vid-stiku.md`, commit f2cb000). Every `PanelShell` sheet does so, a card included, so the sheet does not jump when a row of Hjá þér opens its card. The filter and new item sheets still cover the bar. `npm run top:hg` checks that the Hjá þér sheet ends above the bar and that the bar closes it.
+Heimir tried the bar on his phone on 8 December 2026: the Hjá þér sheet covered the bottom bar. He chose that it end above the bar, so the bar always shows and the same button closes it again (plan `docs/superpowers/plans/2026-12-08-spjald-ofan-vid-stiku.md`, commit f2cb000). Every `PanelShell` sheet does so, a card included, so the sheet does not jump when a row of Hjá þér opens its card. The filter and new item sheets still cover the bar. On a phone the Listi and Leita buttons close an open sheet first, so they never act behind it. `npm run top:hg` checks that the Hjá þér sheet ends above the bar and that the bar closes it.
 
 The Android back button, which closes the app instead of what is open, is its own card (`627c6f1d`), for a Fable plan.
 
@@ -67,6 +67,7 @@ The Android back button, which closes the app instead of what is open, is its ow
 1. The search button of the bottom bar opens the keyboard on his iPhone.
 2. The bottom bar clears the home indicator.
 3. The project choice in the menu, on the phone and on the desktop.
+4. Skrifaðu athugasemd í spjaldi á símanum: neðri stikan situr milli reitsins og lyklaborðsins. Halda henni þar, eða fela hana á meðan skrifað er?
 
 ## Open items
 
