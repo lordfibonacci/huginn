@@ -58,7 +58,7 @@ Með `npm link` í rót repoins verður til skipunin `huginn`. Annars `node "D:/
 | `question answer <qid>` | `huginn question answer 9f8e7d6c --body "Blár"` |
 | `action add <item>` | `huginn action add 1a2b3c4d --owner H --kind yesno --title "Má þetta standa?" --body "Tvær til fjórar setningar." --advice "Já, og þá gefur Claude þetta út."` (rofar: `--owner --body --payload-file --kind check\|yesno\|text --title --advice --snooze YYYY-MM-DD --snooze-reason`) |
 | `action done <aid>` | `huginn action done 5e6f7a8b --answer yes --text "með fyrirvara"` (`--answer yes\|no` fyrir `yesno`, `--text` fyrir `text`; `check` tekur hvorugt) |
-| `action set <aid>` | `huginn action set 5e6f7a8b --body "Nýr texti" --owner Á --payload-file 0012.sql` (aðeins opið handtak, stofndagur helst, breytingin er merkt; tekur líka `--title --kind --advice --snooze --snooze-reason`) |
+| `action set <aid>` | `huginn action set 5e6f7a8b --body "Nýr texti" --owner Á --payload-file 0012.sql` (aðeins opið handtak, stofndagur helst, breytingin er merkt; tekur líka `--title --kind --advice --snooze --snooze-reason`; með `--owner` fylgir spjaldið handtakinu ef fyrri eigandi á ekkert annað opið á því og spjaldið er ekki sjálft frestað) |
 | `action snooze <aid>` | `huginn action snooze 5e6f7a8b --until 2026-12-20 --reason "Bíð eftir tilboði"` |
 | `action wake <aid>` | `huginn action wake 5e6f7a8b` (tekur frestunina af) |
 | `action ack <aid>` | `huginn action ack 5e6f7a8b` (merkir svar unnið, það hverfur úr "Svarað síðan síðast") |
