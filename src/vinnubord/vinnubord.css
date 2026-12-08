@@ -467,6 +467,18 @@
   --hg-msg-who-pad: 0 6px;
   --hg-pn-tab-dot-gap: 5px;
   --hg-pn-tab-dot-glow: 8px;
+  /* Pictures in chat: a thumbnail in a bubble, a picture that waits above a field */
+  --hg-msg-pic-w: 132px;
+  --hg-msg-pic-h: 96px;
+  --hg-msg-pic-gap: 6px;
+  --hg-msg-pic-radius: 10px;
+  --hg-pic-wait-size: 72px;
+  --hg-pic-wait-gap: 8px;
+  --hg-pic-remove-dot: 22px;
+  --hg-pic-remove-pad: 5px;
+  --hg-pic-remove-inset: 3px;
+  --hg-pic-remove-bg: rgba(15, 20, 28, 0.82);
+  --hg-pic-btn-icon: 20px;
 
   /* Markdown reader */
   --hg-md-gap: 10px;
@@ -1458,6 +1470,37 @@
 .hg-compose-row { display: flex; align-items: flex-end; gap: var(--hg-pn-list-gap); }
 .hg-compose textarea { flex: 1; max-height: var(--hg-compose-max-h); resize: none; }
 .hg-compose .hg-pn-error { margin: 0 0 var(--hg-compose-error-gap); }
+
+/* Pictures that wait for the send, above the field of a card's chat and of an action's
+   thread, and the picture button beside the field. No border, stripe or bar. The remove
+   button is a whole touch target whose visible dot sits in the corner of the thumbnail. */
+.hg-pic-tray { list-style: none; display: flex; flex-wrap: wrap; gap: var(--hg-pic-wait-gap); margin: 0 0 var(--hg-pic-wait-gap); padding: 0; }
+.hg-pic-wait {
+  position: relative; flex: none; width: var(--hg-pic-wait-size); height: var(--hg-pic-wait-size); overflow: hidden;
+  border-radius: var(--hg-msg-pic-radius); background: var(--hg-chip-bg);
+}
+.hg-pic-wait img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.hg-pic-remove {
+  position: absolute; top: 0; right: 0; width: var(--hg-touch); height: var(--hg-touch); display: grid; place-items: start end;
+  padding: var(--hg-pic-remove-inset); border: none; background: none; color: var(--hg-ink); cursor: pointer;
+}
+.hg-pic-remove svg {
+  box-sizing: border-box; width: var(--hg-pic-remove-dot); height: var(--hg-pic-remove-dot); padding: var(--hg-pic-remove-pad);
+  border-radius: 50%; background: var(--hg-pic-remove-bg); fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round;
+}
+.hg-pic-remove:focus-visible { outline: none; }
+.hg-pic-remove:hover svg, .hg-pic-remove:focus-visible svg { background: var(--hg-ink); color: var(--hg-board); }
+.hg-pic-remove:disabled { opacity: var(--hg-btn-disabled); cursor: default; }
+.hg-pic-btn {
+  flex: none; width: var(--hg-touch); height: var(--hg-touch); display: grid; place-items: center; padding: 0; border: none;
+  border-radius: var(--hg-radius-chip); background: none; color: var(--hg-ink-3); cursor: pointer;
+}
+.hg-pic-btn:hover, .hg-pic-btn:focus-visible { color: var(--hg-ink); background: var(--hg-control-hover); outline: none; }
+.hg-pic-btn:disabled { opacity: var(--hg-btn-disabled); cursor: default; }
+.hg-pic-btn svg {
+  width: var(--hg-pic-btn-icon); height: var(--hg-pic-btn-icon); fill: none; stroke: currentColor; stroke-width: 1.4;
+  stroke-linecap: round; stroke-linejoin: round;
+}
 
 /* Chat tab: bubbles, the author is the bubble colour */
 .hg-chat { display: flex; flex-direction: column; gap: var(--hg-msg-gap); }

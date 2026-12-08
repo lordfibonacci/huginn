@@ -236,7 +236,9 @@
       "new": "new",
       "empty": "No messages yet",
       "unreadTab": "Chat, unread messages",
-      "picture": "picture"
+      "picture": "picture",
+      "pictureAdd": "Add a picture",
+      "pictureRemove": "Remove {{name}}"
     },
     "panel": {
       "label": "Item panel",

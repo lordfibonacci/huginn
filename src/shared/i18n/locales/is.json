@@ -136,6 +136,8 @@
       "empty": "Engin skilaboð enn",
       "new": "nýtt",
       "picture": "mynd",
+      "pictureAdd": "Bæta mynd við",
+      "pictureRemove": "Taka {{name}} burt",
       "unreadTab": "Spjall, ólesin skilaboð",
       "you": "Þú"
     },
