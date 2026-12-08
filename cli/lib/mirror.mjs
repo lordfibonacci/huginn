@@ -4,7 +4,7 @@ import { GENITIVE, isUnhandled, oneLine, partsOf, shortId, statusMarkdown } from
 import { dayOf, isSnoozed, itemSnooze } from './snooze.mjs'
 import { PLAN_NAMES, STATUS_NAMES, isOpen } from './status.mjs'
 import { askOf, pendingAsks, serviceIdOf, threadsByAction } from './thread.mjs'
-import { documentFiles } from './files.mjs'
+import { documentFiles, messageText, pictureLines, picturesByComment } from './files.mjs'
 
 // Pure side of huginn sync: which items and files go into docs/huginn, under
 // which names, what item.md says and what needs writing. No fs and no
@@ -321,14 +321,16 @@ function planBlock(plan, rulings) {
 
 // The thread of an action, for item.md and saga.md. Empty when there is none.
 // A question carries its id because comment reply --to takes it.
-function threadLines(thread, participants, serviceId) {
+function threadLines(thread, participants, serviceId, pictures = new Map()) {
   if (!thread.length) return []
   const lines = ['Spjall í handtakinu:', '']
   for (const c of thread) {
+    const pics = pictures.get(c.id) ?? []
     const [first = '', ...rest] = multiLine(c.body).split('\n')
     const ask = c.asks && c.user_id !== serviceId ? ` (spurning) #${shortId(c.id)}` : ''
-    lines.push(`- ${iso(c.created_at)} ${person(c.user_id, participants)}${ask}: ${first}`)
+    lines.push(`- ${iso(c.created_at)} ${person(c.user_id, participants)}${ask}:${messageText(first, pics)}`)
     for (const line of rest) lines.push(line ? `  ${line}` : '')
+    lines.push(...pictureLines(pics, '  '))
   }
   lines.push('')
   return lines
@@ -337,7 +339,7 @@ function threadLines(thread, participants, serviceId) {
 // An action with its text: an open one in item.md with its payload, a closed
 // one in saga.md with the length of the payload instead of the payload. The
 // snooze line only while the snooze runs on today (0018 never clears the day).
-function actionBlock(a, participants, withPayload, today, thread = [], serviceId = null) {
+function actionBlock(a, participants, withPayload, today, thread = [], serviceId = null, pictures = new Map()) {
   const lines = [`### Handtak #${shortId(a.id)}, ${actionState(a)}`, '']
   lines.push(`- Eigandi: ${person(a.owner, participants)}`)
   if (a.kind && a.kind !== 'check') lines.push(`- Gerð: ${KIND_LABEL[a.kind] ?? oneLine(a.kind)}`)
@@ -359,7 +361,7 @@ function actionBlock(a, participants, withPayload, today, thread = [], serviceId
   const payload = multiLine(a.payload)
   if (payload && withPayload) lines.push(fenced(a.payload), '')
   if (payload && !withPayload) lines.push(`Kóði: ${payload.length} stafir, ekki speglaður. Hann er í Huginn (huginn pull --json, actions, payload).`, '')
-  lines.push(...threadLines(thread, participants, serviceId))
+  lines.push(...threadLines(thread, participants, serviceId, pictures))
   return lines
 }
 
@@ -370,6 +372,7 @@ function actionBlock(a, participants, withPayload, today, thread = [], serviceId
 // only while it runs on that day, without today never.
 export function renderItemMd(item, plans, actions, questions, rulings, participants, extra = {}) {
   const { module = null, files = [], today = null } = extra
+  const pictures = extra.pictures ?? new Map()
   const lines = [`# ${oneLine(item.title)}`, '']
   const meta = [`Auðkenni: ${oneLine(item.id)}`, `Staða: ${STATUS_NAMES[item.status] ?? oneLine(item.status)}`]
   if (item.status === 'waiting' && item.waiting_on) meta.push(`Bíður eftir: ${person(item.waiting_on, participants)}`)
@@ -420,7 +423,7 @@ export function renderItemMd(item, plans, actions, questions, rulings, participa
   const closedActions = closedActionsOf(item, actions)
   if (openActions.length || closedActions.length) {
     lines.push('## Handtök', '')
-    for (const a of openActions) lines.push(...actionBlock(a, participants, true, today, threadOf(a), serviceId))
+    for (const a of openActions) lines.push(...actionBlock(a, participants, true, today, threadOf(a), serviceId, pictures))
     if (closedActions.length) {
       lines.push(`Lokin handtök, fullur texti er í ${HISTORY_FILE}:`, '')
       for (const a of closedActions) lines.push(closedLine(a, participants, threadOf(a), serviceId))
@@ -451,9 +454,11 @@ export function renderItemMd(item, plans, actions, questions, rulings, participa
   if (chat.length) {
     lines.push('## Spjall', '')
     for (const c of chat) {
+      const pics = pictures.get(c.id) ?? []
       const [first = '', ...rest] = multiLine(c.body).split('\n')
-      lines.push(`- ${iso(c.created_at)} ${person(c.user_id, participants)}: ${first}`)
+      lines.push(`- ${iso(c.created_at)} ${person(c.user_id, participants)}:${messageText(first, pics)}`)
       for (const line of rest) lines.push(line ? `  ${line}` : '')
+      lines.push(...pictureLines(pics, '  '))
     }
     lines.push('')
   }
@@ -469,6 +474,7 @@ export function renderItemMd(item, plans, actions, questions, rulings, participa
 export function renderSagaMd(item, plans, actions, rulings, participants, extra = {}) {
   const donePlans = plansOf(item, plans).filter((p) => p.status === 'done')
   const closedActions = closedActionsOf(item, actions)
+  const pictures = extra.pictures ?? new Map()
   if (!donePlans.length && !closedActions.length) return null
   const lines = [
     `# Saga: ${oneLine(item.title)}`,
@@ -486,7 +492,7 @@ export function renderSagaMd(item, plans, actions, rulings, participants, extra 
     const threads = threadsByAction(extra.comments ?? [])
     const serviceId = serviceIdOf(participants)
     lines.push('## Lokin handtök', '')
-    for (const a of closedActions) lines.push(...actionBlock(a, participants, false, null, threads.get(a.id) ?? [], serviceId))
+    for (const a of closedActions) lines.push(...actionBlock(a, participants, false, null, threads.get(a.id) ?? [], serviceId, pictures))
   }
   return `${lines.join('\n').replace(/\n+$/, '')}\n`
 }
@@ -534,10 +540,11 @@ function itemTargets(item, data, slug, withFiles, today) {
     module,
     files,
     comments: data.comments ?? [],
+    pictures: picturesByComment(data.files ?? []),
     today,
   })
   const targets = [{ path: `${slug}/${ITEM_FILE}`, kind: 'md', source: ITEM_FILE, content, files }]
-  const saga = renderSagaMd(item, data.plans ?? [], data.actions ?? [], data.rulings ?? [], data.participants ?? [], { comments: data.comments ?? [] })
+  const saga = renderSagaMd(item, data.plans ?? [], data.actions ?? [], data.rulings ?? [], data.participants ?? [], { comments: data.comments ?? [], pictures: picturesByComment(data.files ?? []) })
   if (saga) targets.push({ path: `${slug}/${HISTORY_FILE}`, kind: 'md', source: HISTORY_FILE, content: saga })
   if (!withFiles) return targets
   for (const f of files) {

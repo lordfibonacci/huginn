@@ -492,4 +492,18 @@ describe('file rules parity with the web', () => {
     expect(cliFiles.documentFiles(rows).map((r) => r.id)).toEqual(['a', 'c', 'd'])
     for (const r of rows) expect(cliFiles.isPicture(r)).toBe(webFiles.isPicture(r))
   })
+  it('picturesByComment agrees', () => {
+    const files = [
+      { id: 'p2', comment_id: 'c1', created_at: '2026-12-08T14:33:00+00:00' },
+      { id: 'p1', comment_id: 'c1', created_at: '2026-12-08T14:32:00+00:00' },
+      { id: 'p3', comment_id: 'c2', created_at: '2026-12-08T14:30:00+00:00' },
+      { id: 'd1', comment_id: null, created_at: '2026-12-08T14:31:00+00:00' },
+      { id: 'd2', created_at: '2026-12-08T14:31:30+00:00' },
+    ]
+    const cli = cliFiles.picturesByComment(files)
+    const web = webFiles.picturesByComment(files)
+    expect([...cli.keys()]).toEqual([...web.keys()])
+    for (const [k, list] of web) expect(cli.get(k).map((f) => f.id)).toEqual(list.map((f) => f.id))
+    expect(cli.get('c1').map((f) => f.id)).toEqual(['p1', 'p2'])
+  })
 })

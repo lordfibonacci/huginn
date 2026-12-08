@@ -279,7 +279,7 @@ describe('planMirror', () => {
       [`${slug}/upptaka.mp4.pointer.json`, 'pointer'],
       ['STATUS.md', 'write'],
     ])
-    expect(plan[0].content).not.toContain('skjaskot')
+    expect(plan[0].content.slice(plan[0].content.indexOf('## Skrár'))).not.toContain('skjaskot')
     const only = fullBoard()
     only.files = [file('f9000000-0009', ITEM_ID, 'skjaskot-2026-12-08-1432.png', 2048, { comment_id: 'k1000000-0001' })]
     const alone = planMirror(only, new Map(), { now: NOW })
@@ -454,6 +454,20 @@ describe('planMirror', () => {
   })
 })
 
+const PIC_ID = 'f1aaaaaa-0000-4000-8000-000000000001'
+const pic = (commentId, extra = {}) => ({
+  id: PIC_ID,
+  name: 'skjaskot-2026-12-08-1432.png',
+  comment_id: commentId,
+  item_id: ITEM_ID,
+  project_id: 'pr',
+  size: 2048,
+  mime: 'image/png',
+  storage_path: `pr/${ITEM_ID}/x_skjaskot.png`,
+  created_at: '2026-12-08T14:32:00+00:00',
+  ...extra,
+})
+
 describe('renderItemMd', () => {
   it('renders the chat in time order after the questions and before the files', () => {
     const data = fullBoard()
@@ -468,6 +482,24 @@ describe('renderItemMd', () => {
     expect(chat).toBeLessThan(md.indexOf('## Skrár'))
     expect(md).toContain('- 2026-10-31T11:20:00.000Z Árni (Á): Fyrsta brief\n  kemur á morgun\n- 2026-10-31T11:42:00.000Z Heimir (H): Já, taktu hann með.')
     expect(md).not.toContain('annað verk')
+  })
+  it('the card chat prints a picture the same way', () => {
+    const data = fullBoard()
+    data.comments = [{ id: 'k1', item_id: ITEM_ID, module_id: null, action_id: null, body: 'Mynd úr göngu', user_id: 'u-h', created_at: '2026-12-08T14:30:00Z', project_id: 'pr' }]
+    data.files.push(pic('k1'))
+    const { md } = renderFull(data)
+    const chat = md.slice(md.indexOf('## Spjall'))
+    expect(chat).toContain('Heimir (H): Mynd úr göngu\n  Mynd: skjaskot-2026-12-08-1432.png #f1aaaaaa\n')
+  })
+  it('a printed picture is still no file of the card', () => {
+    const data = fullBoard()
+    data.files = []
+    data.comments = [{ id: 'k1', item_id: ITEM_ID, module_id: null, action_id: null, body: 'Mynd úr göngu', user_id: 'u-h', created_at: '2026-12-08T14:30:00Z', project_id: 'pr' }]
+    data.files.push(pic('k1'))
+    const { md } = renderFull(data)
+    expect(md).not.toContain('## Skrár')
+    const paths = planMirror(data, new Map(), { now: NOW }).map((e) => e.path)
+    expect(paths.some((p) => /skjaskot|\.png|pointer/.test(p))).toBe(false)
   })
   it('has no Leitarorð line without keywords', () => {
     const data = fullBoard()
@@ -650,6 +682,49 @@ describe('the thread of an action', () => {
     expect(md).not.toContain('Spurt: bíður')
     expect(md).not.toContain('ósvöruð spurning í þræði')
   })
+
+  it('a picture of a message is one line under it', () => {
+    const data = threadBoard()
+    data.comments = [msg('c1', { action_id: AID, asks: true, body: 'Sjá mynd', created_at: '2026-12-07T10:01:00Z' })]
+    data.files.push(pic('c1'))
+    expect(itemMd(data)).toContain('(spurning) #c1: Sjá mynd\n  Mynd: skjaskot-2026-12-08-1432.png #f1aaaaaa\n')
+  })
+
+  it('a message with only a picture ends at the colon', () => {
+    const data = threadBoard()
+    data.comments = [msg('c1', { action_id: AID, asks: true, body: '', created_at: '2026-12-07T10:01:00Z' })]
+    data.files.push(pic('c1'))
+    const lines = itemMd(data).split('\n')
+    const i = lines.findIndex((l) => l.includes('(spurning) #c1:'))
+    expect(lines[i].endsWith(':')).toBe(true)
+    expect(lines[i + 1]).toBe('  Mynd: skjaskot-2026-12-08-1432.png #f1aaaaaa')
+  })
+
+  it('an empty message without a picture says so', () => {
+    const data = threadBoard()
+    data.comments = [msg('c1', { action_id: AID, asks: true, body: '', created_at: '2026-12-07T10:01:00Z' })]
+    const line = itemMd(data).split('\n').find((l) => l.includes('(spurning) #c1:'))
+    expect(line.endsWith(': (tóm skilaboð, myndin vistaðist ekki)')).toBe(true)
+  })
+
+  it('two pictures of one message are two lines', () => {
+    const data = threadBoard()
+    data.comments = [msg('c1', { action_id: AID, asks: true, body: 'Tvær', created_at: '2026-12-07T10:01:00Z' })]
+    data.files.push(
+      pic('c1', { id: 'f2bbbbbb-0000-4000-8000-000000000002', name: 'image.jpg', created_at: '2026-12-08T14:40:00+00:00' }),
+      pic('c1', { id: 'f1cccccc-0000-4000-8000-000000000003', name: 'image.jpg', created_at: '2026-12-08T14:35:00+00:00' }),
+    )
+    const lines = itemMd(data).split('\n').filter((l) => l.startsWith('  Mynd: image.jpg #'))
+    expect(lines).toEqual(['  Mynd: image.jpg #f1cccccc', '  Mynd: image.jpg #f2bbbbbb'])
+  })
+
+  it('a picture name is made one line', () => {
+    const data = threadBoard()
+    data.comments = [msg('c1', { action_id: AID, asks: true, body: 'Nafn', created_at: '2026-12-07T10:01:00Z' })]
+    data.files.push(pic('c1', { name: 'a\nb #x.png' }))
+    const line = itemMd(data).split('\n').find((l) => l.startsWith('  Mynd:'))
+    expect(line).toBe('  Mynd: a b #x.png #f1aaaaaa')
+  })
 })
 
 describe('saga.md', () => {
@@ -734,6 +809,14 @@ describe('saga.md', () => {
     expect(saga).toContain('### Handtak #c4000000, fellt niður')
     expect(saga).toContain('- Fellt niður: 2026-10-09T00:00:00.000Z, af Claude (C)\n')
     expect(saga).toContain('- Lokið: 2026-10-06T00:00:00.000Z, af Heimir (H)')
+  })
+
+  it('the thread of a closed action keeps its pictures', () => {
+    const data = fullBoard()
+    data.actions = [{ id: 'e2000000-done', item_id: ITEM_ID, body: 'Lokið handtak', owner: 'u-h', payload: null, done_at: '2026-12-07T12:00:00Z', done_by: 'u-h', handled_at: null, created_at: '2026-12-06T09:00:00Z' }]
+    data.comments = [{ id: 'c1', item_id: ITEM_ID, module_id: null, action_id: 'e2000000-done', body: 'Sjá mynd', user_id: 'u-h', created_at: '2026-12-07T10:01:00Z', project_id: 'pr', asks: false, reply_to: null }]
+    data.files.push(pic('c1'))
+    expect(sagaOf(data).content).toContain('Heimir (H): Sjá mynd\n  Mynd: skjaskot-2026-12-08-1432.png #f1aaaaaa\n')
   })
 
   it('gives the same saga.md for shuffled input rows', () => {
