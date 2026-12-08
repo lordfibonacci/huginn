@@ -39,7 +39,7 @@ Mælt á huginn.pro 8. desember 2026 (þjónustunotandinn, 5 teljarar sem þurfa
 - Leitarreiturinn opnast sem önnur lína í efri hausnum þegar ýtt er á Leita, eins og hann gerir í dag.
 - Neðri stika, föst neðst undir borðinu, fimm hnappar með tákni og stuttum texta: Listi, Hjá þér (með fjölda), + (aðalhnappurinn, ljós), Leita, Síur (með fjölda valinna). Listi og Hjá þér sýna að þeir séu á þegar þeir eru opnir, Leita þegar leitarorð er í gildi.
 - Borðið endar ofan við stikuna, svo aðdráttarhnapparnir, tilkynningin, valstikan og listinn færast upp með því. Stikan ber öryggisbilið neðst (heimalína iPhone).
-- Sheet (spjald, Hjá þér, síur, nýtt verk) rís yfir stikuna og hylur hana, eins og fullt sheet hylur efri hausinn í dag.
+- Síur og nýtt verk rísa yfir stikuna og hylja hana. Spjald verks og Hjá þér enda ofan við hana, svo stikan sést alltaf og sami hnappur lokar aftur (Heimir 8. desember 2026, eftir fyrstu prófun á símanum).
 - Kassahnappurinn er áfram falinn á síma.
 
 ### Spjaldtölva (768 til 1023 px)

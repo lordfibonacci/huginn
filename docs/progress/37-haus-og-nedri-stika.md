@@ -37,7 +37,7 @@ The pictures read (`.playwright-mcp/shots/`, not in git), checked against the sp
 - `top-1024.png`: "Huginn", "Lifandi", the participants and the text of "Nýtt verk" are hidden as the spec says (under 1280 and 1100), the live dot stays, the five counters are whole on row two.
 - `tablet-1-load.png` (810 px): the tablet bar as before, raven and "Metta" as text, the icon buttons, no select, the counters on row two.
 - `top-390.png`: one row at the top, the counters fading at the right edge and the avatar; the bottom bar with Listi, Hjá þér (10), the light +, Leita and Síur at the bottom edge; the zoom control above the bar.
-- `phone-4-filters.png` and `phone-14-mine.png` (Task 3): the filter sheet and the Hjá þér sheet rise over the bottom bar and cover it.
+- `phone-4-filters.png`: the filter sheet rises over the bottom bar and covers it. `phone-14-mine.png` (after the change below): the Hjá þér sheet ends above the bottom bar.
 
 The tablet run of `npm run shots:hg` stopped after `tablet-8-list`: on the tablet the side panel opened at `5-panel` was still open after Esc, and it covered the first list row the script taps for `9-list-pick`. Main does the same (Ruling 8): one Esc only leaves a focused field in the panel. The script now presses Esc until the panel is closed, at most three times.
 
@@ -55,6 +55,12 @@ phone no open action on the first list rows, action shots skipped
 tablet {"zoom":"0.800","cards":115,"countsWidth":786}
 tablet no open action on the first list rows, action shots skipped
 ```
+
+## After the merge
+
+Heimir tried the bar on his phone on 8 December 2026: the Hjá þér sheet covered the bottom bar. He chose that it end above the bar, so the bar always shows and the same button closes it again (plan `docs/superpowers/plans/2026-12-08-spjald-ofan-vid-stiku.md`, commit f2cb000). Every `PanelShell` sheet does so, a card included, so the sheet does not jump when a row of Hjá þér opens its card. The filter and new item sheets still cover the bar. `npm run top:hg` checks that the Hjá þér sheet ends above the bar and that the bar closes it.
+
+The Android back button, which closes the app instead of what is open, is its own card (`627c6f1d`), for a Fable plan.
 
 ## For Heimir to try
 
