@@ -217,7 +217,7 @@ async function shots(browser, name, dev) {
   for (let i = 0; i < 12 && !mdRow; i++) {
     if (i > 0) {
       if (!(await page.locator('.hg-list').isVisible())) {
-        await page.keyboard.press('Escape') // a phone sheet covers the list button
+        await page.keyboard.press('Escape') // close the sheet, so the next click opens the list
         await page.waitForTimeout(500)
         await page.locator('.hg-list-btn, .hg-bot-list').click()
         await page.waitForTimeout(500)

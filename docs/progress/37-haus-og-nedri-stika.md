@@ -64,10 +64,10 @@ The Android back button, which closes the app instead of what is open, is its ow
 
 ## For Heimir to try
 
-1. The search button of the bottom bar opens the keyboard on his iPhone.
+1. The search button of the bottom bar opens the keyboard on his iPhone, also with a card or Hjá þér open (the tap closes the sheet first).
 2. The bottom bar clears the home indicator.
 3. The project choice in the menu, on the phone and on the desktop.
-4. Skrifaðu athugasemd í spjaldi á símanum: neðri stikan situr milli reitsins og lyklaborðsins. Halda henni þar, eða fela hana á meðan skrifað er?
+4. On an Android phone, write a comment in a card: the bottom bar sits between the field and the keyboard (on an iPhone the keyboard covers it). A tap on Listi, Hjá þér or Leita there closes the card and the unsent text is lost. Keep the bar there, or hide it while a field in the sheet has focus?
 
 ## Open items
 
