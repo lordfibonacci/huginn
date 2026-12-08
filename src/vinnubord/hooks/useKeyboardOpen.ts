@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { keyboardUp } from '../lib/keyboard'
+import { KEYBOARD_MIN_PX, keyboardUp } from '../lib/keyboard'
 
 // True while the on screen keyboard is up, read from the visual viewport: the
 // height against the tallest it has been at this width (lib/keyboard.ts). A
@@ -23,7 +23,11 @@ export function useKeyboardOpen(on: boolean): boolean {
         tallest = vv.height
       }
       tallest = Math.max(tallest, vv.height)
-      setUp(keyboardUp(vv.height, tallest))
+      // Only where the layout viewport follows the keyboard (Android with
+      // interactive-widget=resizes-content). On an iPhone the layout viewport
+      // keeps its height and the bar is already under the keyboard, so the bar
+      // stays as it was.
+      setUp(keyboardUp(vv.height, tallest) && window.innerHeight - vv.height < KEYBOARD_MIN_PX)
     }
     vv.addEventListener('resize', read)
     return () => vv.removeEventListener('resize', read)

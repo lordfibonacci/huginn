@@ -23,6 +23,9 @@ The layers and the history rule are in `lib/back.ts` and `hooks/backLayers.ts`, 
 2. A tap on the back arrow of the bottom bar while a dropdown was open closed the menu on the pointer down, so the arrow became the plus under the finger and the new item sheet opened. `useDismiss` now leaves a pointer down on `.hg-bot-back` to that button, whose click closes the menu as one step (1f11be9). `top:hg` checks it with a tap at the three phone widths, three checks more than the plan counted.
 3. On a phone the Listi button of the bottom bar is lit while a card page lies over the list, because the list is open under it. Kept as is.
 4. The comment above `BottomBar` says the panel page, not the panel sheet.
+5. On an iPhone the bottom bar does not hide with the keyboard. The layout viewport there keeps its height, so the bar is already under the keyboard, and hiding it would drop the page under the keyboard. `useKeyboardOpen` reports the keyboard only when the layout viewport follows it.
+6. Signing out closes the viewer menu first, so no board entry is left behind the login page.
+7. The store counts a click as a touch. A user back or forward that closes nothing also waits for a touch before an entry is added, and a traversal of the store's own that brings no popstate within a second is given up without a new one.
 
 ## Walk
 
@@ -49,3 +52,5 @@ Scripts press back with `history.back()`, which does not meet Chrome's rule abou
 3. Android: write in the chat of a card. The bottom bar is gone while the keyboard is up, and comes back with the first back.
 4. iPhone: the same walk as in 1 with the button in the middle of the bottom bar. A swipe from the left edge does the same.
 5. A computer: open a card from Hjá þér. Esc closes the card and Hjá þér shows again. The browser's back button does the same.
+6. iPhone: open a card and tap the chat field. The field stays above the keyboard and you can see what you write.
+7. Android: open the avatar menu, tap Listi, scroll the list, press back. The list closes and you stay in the app.

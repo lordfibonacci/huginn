@@ -344,6 +344,9 @@ function ViewerMenu({
 
   async function handleSignOut() {
     setBusy(true)
+    // The menu is a back layer (lib/back.ts): closed first, its history entry
+    // is taken back and no board entry is left behind the login page.
+    close()
     try {
       // The protected route sends a signed out user to /login.
       await signOut()

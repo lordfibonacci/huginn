@@ -8,7 +8,8 @@ import { closesOnPop, settle, topLayers, type Layer } from '../lib/back'
 // router's own fields, so React Router sees the same location on each.
 
 const KEY = 'hgDepth'
-// A traversal of our own that brought no popstate within this is given up.
+// A traversal of our own that brought no popstate within this is given up;
+// the next change settles the history.
 const PENDING_MS = 1000
 
 let layers: Layer[] = []
@@ -17,8 +18,9 @@ let nextId = 1
 let pending = false
 let pendingTimer: ReturnType<typeof setTimeout> | undefined
 let scheduled = false
-// False from a back press of the user until the next touch or key: no entry
-// is added in between (Chrome would skip it and the next back would leave).
+// False from a back or forward press of the user until the next touch, a
+// click or a key: no entry is added in between (Chrome would skip it and the
+// next back would leave).
 let touched = true
 const listeners = new Set<() => void>()
 
@@ -40,7 +42,6 @@ function run() {
     pending = true
     pendingTimer = setTimeout(() => {
       pending = false
-      schedule()
     }, PENDING_MS)
     window.history.go(step.delta)
   }
@@ -57,12 +58,13 @@ function onPop() {
   const own = pending
   pending = false
   clearTimeout(pendingTimer)
+  // A back or forward of the user: no entry is added before the next touch.
+  if (!own) touched = false
   const n = closesOnPop(layers.length, pos(), own)
   if (n === 0) {
     schedule()
     return
   }
-  touched = false
   for (const layer of topLayers(layers, n)) layer.close()
 }
 
@@ -75,6 +77,7 @@ function onTouch() {
 if (typeof window !== 'undefined') {
   window.addEventListener('popstate', onPop)
   window.addEventListener('pointerup', onTouch, true)
+  window.addEventListener('click', onTouch, true)
   window.addEventListener('keydown', onTouch, true)
   // An entry left over from before a reload has no layer: step back off it.
   schedule()
