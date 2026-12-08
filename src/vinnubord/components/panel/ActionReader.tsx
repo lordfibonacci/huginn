@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { formatStamp, formatStampShort } from '../../../shared/lib/dateUtils'
 import { useAsyncAction } from '../../hooks/useAsyncAction'
 import { actionParts, answerView, answerWords, paragraphs } from '../../lib/actions'
-import { answerDraft, moveTargets } from '../../lib/actionEdit'
+import { answerDraft, editStage, moveTargets } from '../../lib/actionEdit'
 import { answerAction, changeAnswer, markActionDone, moveAction, snoozeAction, wakeAction, wakeItem } from '../../lib/api'
 import { linkParts } from '../../lib/chat'
 import { readerSnooze, snoozeDay } from '../../lib/snooze'
@@ -59,8 +59,8 @@ export function ActionReader({ action, item, participants, comments, viewerId, t
   const [noteOpen, setNoteOpen] = useState(false)
   const [note, setNote] = useState('')
   const [text, setText] = useState('')
-  // A sent answer keeps the controls locked until the refetch shows the action closed,
-  // so the empty form is never live in between.
+  // A sent answer keeps the controls locked until the action shows closed, so the empty
+  // form is never live in between. The write announces its row, so that is at once.
   const [sent, setSent] = useState(false)
   // "Breyta svari": the answer form over a closed action, filled with the old answer.
   // Nothing is written until a new answer is sent.
@@ -80,7 +80,10 @@ export function ActionReader({ action, item, participants, comments, viewerId, t
   const back = backLabel ?? act('back')
 
   const closed = action.done_at !== null || action.cancelled
-  const editForm = editing && !reopened && !action.cancelled
+  // The edit form stands only over a row that reads closed (editStage): a row that reads
+  // open has no old answer left to go back to, whoever opened it.
+  const stage = editStage(editing, reopened, action)
+  const editForm = stage === 'form'
   const serviceId = serviceIdOf(participants)
   const thread = useMemo(() => threadsByAction(comments).get(action.id) ?? [], [comments, action.id])
   const waiting = askOf(action, thread, serviceId).length > 0
@@ -141,10 +144,11 @@ export function ActionReader({ action, item, participants, comments, viewerId, t
       if (editing) cancelEdit()
     })
 
-  // After the reopen has landed the local row may still read closed until the refetch,
-  // and a snoozed card would show its snooze area: neither may hide the typed text, which
-  // a plain send must be able to finish.
-  const reopenedHere = editing && reopened && !action.cancelled
+  // The edit goes on but its form has ended: the reopen landed here and the row still
+  // reads closed until the second write answers, or the row reads open. Neither the
+  // closed view nor the snooze area of a snoozed card may hide the typed text, which a
+  // plain send must be able to finish.
+  const reopenedHere = stage === 'open'
   let answerArea
   if (closed && !editForm && !reopenedHere) {
     const view = answerView(action)

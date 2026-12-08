@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { answerDraft, moveTargets } from './actionEdit'
+import { answerDraft, editStage, moveTargets } from './actionEdit'
 import type { Participant } from './types'
 
 describe('answerDraft', () => {
@@ -65,5 +65,33 @@ describe('moveTargets', () => {
 
   it('nobody else means an empty list', () => {
     expect(moveTargets([heimir], heimir.user_id)).toEqual([])
+  })
+})
+
+describe('editStage', () => {
+  const shut = { done_at: '2026-12-08T10:00:00Z', cancelled: false }
+  const open = { done_at: null, cancelled: false }
+
+  it('no edit is none', () => {
+    expect(editStage(false, false, shut)).toBe('none')
+    expect(editStage(false, true, open)).toBe('none')
+  })
+
+  it('an edit over a closed row is the form', () => {
+    expect(editStage(true, false, shut)).toBe('form')
+  })
+
+  it('the reopen landed here: the open form takes over while the row still reads closed', () => {
+    expect(editStage(true, true, shut)).toBe('open')
+    expect(editStage(true, true, open)).toBe('open')
+  })
+
+  it('a row that reads open ends the edit form', () => {
+    expect(editStage(true, false, open)).toBe('open')
+  })
+
+  it('a cancelled action has no edit', () => {
+    expect(editStage(true, false, { done_at: '2026-12-08T10:00:00Z', cancelled: true })).toBe('none')
+    expect(editStage(true, true, { done_at: null, cancelled: true })).toBe('none')
   })
 })
