@@ -21,7 +21,8 @@ type Props = {
 // The bottom bar of a phone (below 768 px): the buttons the one row top bar
 // has no room for, at the thumb. List, Hjá þér, new item, search, filters.
 // It is a flex child under the board, so the board and everything laid over
-// it (zoom control, toast, list) end above it; a sheet rises over it.
+// it (zoom control, toast, list) end above it, and so does the panel sheet
+// (a card, Hjá þér); the filter and new item sheets rise over it.
 export function BottomBar({
   listOpen,
   onToggleList,

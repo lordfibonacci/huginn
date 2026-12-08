@@ -54,12 +54,15 @@ type BodyTouch = {
 }
 
 // Full sheet height in px before the sheet has been measured, from the CSS
-// token on :root. It leaves out the safe top, which getPropertyValue cannot
-// resolve (it returns the raw env() text). Once the aside is laid out as a
-// sheet its own offsetHeight is used instead.
+// tokens on :root: the screen less the sheet top and the bottom bar. It
+// leaves out the safe areas, which getPropertyValue cannot resolve (it
+// returns the raw env() text). Once the aside is laid out as a sheet its own
+// offsetHeight is used instead.
 function sheetMaxFallback(): number {
-  const top = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--hg-sheet-top')) || 0
-  return Math.max(0, window.innerHeight - top)
+  const root = getComputedStyle(document.documentElement)
+  const top = parseFloat(root.getPropertyValue('--hg-sheet-top')) || 0
+  const bar = parseFloat(root.getPropertyValue('--hg-bot-h')) || 0
+  return Math.max(0, window.innerHeight - top - bar)
 }
 
 // The close button in the handle row. Presses on it are never a drag or a

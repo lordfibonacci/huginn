@@ -223,11 +223,15 @@ async function phone(browser, w) {
   check(w, 'filters open from the bottom bar', await page.locator('.hg-filter-head').isVisible())
   await page.keyboard.press('Escape')
   await page.waitForTimeout(400)
+  // Heimir 2026-12-08: the mine list ends above the bottom bar, and the same
+  // button closes it again.
   await page.locator('.hg-bot-mine').click()
   await page.waitForTimeout(600)
-  check(w, 'the mine list opens from the bottom bar', await page.locator('.hg-mine').isVisible())
-  await page.keyboard.press('Escape')
-  await page.waitForTimeout(500)
+  const mn = await measure(page)
+  check(w, 'the mine list opens from the bottom bar and ends above it', (await page.locator('.hg-mine').isVisible()) && mn.panel !== null && mn.panel.bottom <= mn.bot.top + 1, JSON.stringify({ panel: mn.panel?.bottom, bot: mn.bot.top }))
+  await page.locator('.hg-bot-mine').click()
+  await page.waitForTimeout(600)
+  check(w, 'the bottom bar closes the mine list', (await page.locator('.hg-panel-open').count()) === 0)
   await page.locator('.hg-bot-new').click()
   await page.waitForTimeout(500)
   check(w, 'the new item sheet opens from the bottom bar', await page.locator('.hg-new-head').first().isVisible())
