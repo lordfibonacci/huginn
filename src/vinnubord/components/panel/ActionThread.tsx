@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { formatDay, formatTime } from '../../../shared/lib/dateUtils'
 import { useComposePictures } from '../../hooks/useComposePictures'
 import { addActionComment } from '../../lib/api'
-import { linkParts, threadRows } from '../../lib/chat'
+import { drawnMessages, linkParts, threadRows } from '../../lib/chat'
 import { serviceIdOf, THREAD_MAX } from '../../lib/thread'
 import { picturesByComment } from '../../lib/files'
 import type { Action, Comment, FileRow, Item, Participant } from '../../lib/types'
@@ -46,7 +46,7 @@ export function ActionThread({ action, item, thread, participants, viewerId, wai
   const composeRef = useRef<HTMLDivElement | null>(null)
   const pics = useMemo(() => picturesByComment(files), [files])
   // A message with neither text nor picture makes no row, so no day header either.
-  const drawnThread = useMemo(() => thread.filter((c) => c.body.trim() !== '' || pics.has(c.id)), [thread, pics])
+  const drawnThread = useMemo(() => drawnMessages(thread, pics), [thread, pics])
   const rows = useMemo(() => threadRows(drawnThread, participants, viewerId), [drawnThread, participants, viewerId])
   // Without a service user nobody could answer a question, and the action
   // would leave its owner's list for good, so only the note is offered.
@@ -101,9 +101,6 @@ export function ActionThread({ action, item, thread, participants, viewerId, wai
             if (row.type !== 'message') return null
             const mine = pics.get(row.id) ?? []
             const hasText = row.body.trim() !== ''
-            // A message with neither text nor picture is not drawn: on another viewer's board
-            // the message can arrive a moment before the rows of its pictures.
-            if (!hasText && mine.length === 0) return null
             const time = row.at ? formatTime(row.at) : ''
             return (
               <div key={row.key} className={`hg-msg hg-msg-${row.who}`}>

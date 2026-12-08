@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, type ReactNode, type RefObject } from 'react'
 import { useTranslation } from 'react-i18next'
 import { formatDay, formatTime } from '../../../shared/lib/dateUtils'
-import { chatRows, linkParts } from '../../lib/chat'
+import { chatRows, drawnMessages, linkParts } from '../../lib/chat'
 import { picturesByComment } from '../../lib/files'
 import type { Comment, FileRow, Participant } from '../../lib/types'
 import { MessagePictures } from './MessagePictures'
@@ -44,7 +44,7 @@ export function ChatTab({ itemId, comments, participants, viewerId, fresh, activ
   const { t } = useTranslation()
   const pics = useMemo(() => picturesByComment(files), [files])
   // A message with neither text nor picture makes no row, so no day header or "new" row either.
-  const shown = useMemo(() => comments.filter((c) => c.body.trim() !== '' || pics.has(c.id)), [comments, pics])
+  const shown = useMemo(() => drawnMessages(comments, pics), [comments, pics])
   const rows = useMemo(
     () => chatRows(shown, participants, itemId, viewerId, fresh),
     [shown, participants, itemId, viewerId, fresh],
@@ -139,9 +139,6 @@ export function ChatTab({ itemId, comments, participants, viewerId, fresh, activ
         }
         const mine = pics.get(row.id) ?? []
         const hasText = row.body.trim() !== ''
-        // A message with neither text nor picture is not drawn: on another viewer's board
-        // the message can arrive a moment before the rows of its pictures.
-        if (!hasText && mine.length === 0) return null
         const time = row.at ? formatTime(row.at) : ''
         return (
           <div key={row.key} className={`hg-msg hg-msg-${row.who}`}>

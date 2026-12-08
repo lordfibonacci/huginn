@@ -13,6 +13,11 @@ export function cardChat(comments: Comment[], itemId: string): Comment[] {
   return comments.filter((c) => c.item_id === itemId && c.action_id === null)
 }
 
+// The messages a chat draws: a message with neither text nor picture makes no row (its pictures may not have arrived yet, or were all lost).
+export function drawnMessages<C extends { id: string; body: string }>(comments: C[], pics: ReadonlyMap<string, unknown>): C[] {
+  return comments.filter((c) => c.body.trim() !== '' || pics.has(c.id))
+}
+
 // Comments on one item in time order, with a day row whenever the local day
 // changes and one "new" row before the first fresh message. A comment without
 // a stamp sorts first and gets no day row. The day row carries the first

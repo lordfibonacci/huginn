@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { cardChat, chatRows, latestForeignCommentAt, linkParts, threadRows } from './chat'
+import { cardChat, chatRows, drawnMessages, latestForeignCommentAt, linkParts, threadRows } from './chat'
 import { formatDay, formatTime } from '../../shared/lib/dateUtils'
 import type { Comment, Participant } from './types'
 
@@ -139,5 +139,27 @@ describe('chatRows asks', () => {
     const msgs = rows.filter((r) => r.type === 'message')
     expect(msgs).toHaveLength(2)
     expect(msgs.every((r) => r.type === 'message' && r.asks === false)).toBe(true)
+  })
+})
+
+describe('drawnMessages', () => {
+  const m = (id: string, body: string) => ({ id, body })
+  const pics = new Map<string, unknown>([['p', [1]]])
+
+  it('keeps a message with text', () => {
+    expect(drawnMessages([m('t', 'hello')], new Map())).toEqual([m('t', 'hello')])
+  })
+
+  it('keeps an empty message with a picture', () => {
+    expect(drawnMessages([m('p', '')], pics)).toEqual([m('p', '')])
+  })
+
+  it('drops an empty or blank message without a picture', () => {
+    expect(drawnMessages([m('a', ''), m('b', '  ')], pics)).toEqual([])
+  })
+
+  it('keeps the order', () => {
+    const list = [m('2', 'b'), m('p', ''), m('x', ''), m('1', 'a')]
+    expect(drawnMessages(list, pics).map((c) => c.id)).toEqual(['2', 'p', '1'])
   })
 })
