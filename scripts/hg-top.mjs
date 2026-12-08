@@ -314,6 +314,13 @@ async function phone(browser, w) {
   await page.waitForTimeout(600)
   check(w, 'a layer closed on screen takes its entry back', (await depth()) === 0, String(await depth()))
   await menuCheck(page, w)
+  // Review Focus 4 by another route: a menu closes on a pointer down outside it, so the back arrow takes that press itself.
+  await page.locator('.hg-viewer').click()
+  await page.waitForSelector('.hg-viewer-menu')
+  // A tap, as on a phone: a mouse click finds its target gone and fires no click at all.
+  await page.locator('.hg-bot-back').tap()
+  await page.waitForTimeout(600)
+  check(w, 'the back arrow with a menu open closes the menu and opens no new item', (await page.locator('.hg-viewer-menu').count()) === 0 && (await page.locator('.hg-new-head').count()) === 0 && (await page.evaluate(() => history.state?.hgDepth ?? 0)) === 0)
   if (w === 390) {
     // Review Focus 3: the entry of a page left open over a reload has no layer.
     await page.locator('.hg-bot-mine').click()

@@ -6,13 +6,18 @@ import { RANK } from '../lib/back'
 // Closes a dropdown on a pointer down outside root, on Esc and on back (an
 // open dropdown is a layer, lib/back.ts). Esc is caught in the capture phase
 // and stopped there, so it closes only the menu and not the side panel
-// behind it.
+// behind it. A press on the back arrow of the phone bottom bar is left to
+// that button.
 export function useDismiss(root: RefObject<HTMLElement | null>, open: boolean, close: () => void) {
   useBackLayer(open, RANK.menu, close)
   useEffect(() => {
     if (!open) return
     const onDown = (e: PointerEvent) => {
-      if (!root.current?.contains(e.target as Node)) close()
+      const target = e.target as Element | null
+      // The back arrow of the phone bottom bar closes the menu itself, on its
+      // click: closing here first would turn it into the plus under the finger.
+      if (root.current?.contains(target) || target?.closest?.('.hg-bot-back')) return
+      close()
     }
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return
