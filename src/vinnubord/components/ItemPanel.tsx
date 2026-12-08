@@ -202,6 +202,7 @@ export function ItemPanel({ data, item, viewerId, day, readerFile, onReader, rea
               active={tab === 'chat'}
               sentAt={sentAt}
               bodyRef={bodyRef}
+              files={data.files}
             />
           </div>
           <div role="tabpanel" id="hg-tabpanel-files" aria-labelledby="hg-tab-files" hidden={tab !== 'files'}>
@@ -250,6 +251,7 @@ export function ItemPanel({ data, item, viewerId, day, readerFile, onReader, rea
           item={item}
           participants={data.participants}
           comments={data.comments}
+          files={data.files}
           viewerId={viewerId}
           today={day.today}
           sequence={groupActions(data.actions.filter((a) => a.item_id === item.id), day.today).active.map((a) => a.id)}

@@ -8,7 +8,7 @@ import { answerAction, changeAnswer, markActionDone, moveAction, snoozeAction, w
 import { linkParts } from '../../lib/chat'
 import { readerSnooze, snoozeDay } from '../../lib/snooze'
 import { askOf, serviceIdOf, threadsByAction } from '../../lib/thread'
-import type { Action, Comment, Item, Participant } from '../../lib/types'
+import type { Action, Comment, FileRow, Item, Participant } from '../../lib/types'
 import { CopyButton } from '../CopyButton'
 import { ActionThread } from './ActionThread'
 import { MoveMenu } from './MoveMenu'
@@ -19,6 +19,7 @@ type Props = {
   item: Item
   participants: Participant[]
   comments: Comment[] // every comment on the board; the action's thread is picked here
+  files: FileRow[] // every file row on the board; the pictures of the thread are picked in ActionThread
   viewerId: string
   today: string
   sequence: string[] // ids of the actions "Næsta handtak" walks, in order
@@ -53,7 +54,7 @@ export function Text({ text }: { text: string }) {
 // One action, read, answered and snoozed. It takes the panel's place like the file
 // reader. The action is looked up live by the parent, so an answer, a snooze or a
 // cancel by someone else shows here on the next refetch.
-export function ActionReader({ action, item, participants, comments, viewerId, today, sequence, onGo, onBack, onOpenItem, backLabel }: Props) {
+export function ActionReader({ action, item, participants, comments, files, viewerId, today, sequence, onGo, onBack, onOpenItem, backLabel }: Props) {
   const { t } = useTranslation()
   const { busy, error, run } = useAsyncAction()
   const [noteOpen, setNoteOpen] = useState(false)
@@ -368,7 +369,7 @@ export function ActionReader({ action, item, participants, comments, viewerId, t
             <CopyButton text={action.payload} what={t('vinnubord.panel.copyOf.payload')} />
           </div>
         )}
-        <ActionThread action={action} item={item} thread={thread} participants={participants} viewerId={viewerId} waiting={waiting} />
+        <ActionThread action={action} item={item} thread={thread} participants={participants} viewerId={viewerId} waiting={waiting} files={files} />
       </div>
       <div className="hg-ar-answer">
         {error && (

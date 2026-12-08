@@ -5,8 +5,10 @@ import { useComposePictures } from '../../hooks/useComposePictures'
 import { addActionComment } from '../../lib/api'
 import { linkParts, threadRows } from '../../lib/chat'
 import { serviceIdOf, THREAD_MAX } from '../../lib/thread'
-import type { Action, Comment, Item, Participant } from '../../lib/types'
+import { picturesByComment } from '../../lib/files'
+import type { Action, Comment, FileRow, Item, Participant } from '../../lib/types'
 import { PictureButton, PictureTray } from './ComposePictures'
+import { MessagePictures } from './MessagePictures'
 
 type Props = {
   action: Action
@@ -15,6 +17,7 @@ type Props = {
   participants: Participant[]
   viewerId: string
   waiting: boolean // the action waits on Claude now
+  files: FileRow[] // every file row on the board; the pictures of each message are picked here
 }
 
 // Plain text with http and https addresses as links (linkParts). Nothing else
@@ -36,12 +39,13 @@ function linkify(body: string): ReactNode[] {
 // this component's own state, so a realtime refetch keeps it. A sent message
 // shows when the write announces its row, and the load confirms it; nothing is
 // added here by hand.
-export function ActionThread({ action, item, thread, participants, viewerId, waiting }: Props) {
+export function ActionThread({ action, item, thread, participants, viewerId, waiting, files }: Props) {
   const { t } = useTranslation()
   const compose = useComposePictures()
   const [draft, setDraft] = useState('')
   const composeRef = useRef<HTMLDivElement | null>(null)
   const rows = useMemo(() => threadRows(thread, participants, viewerId), [thread, participants, viewerId])
+  const pics = useMemo(() => picturesByComment(files), [files])
   // Without a service user nobody could answer a question, and the action
   // would leave its owner's list for good, so only the note is offered.
   const canAsk = serviceIdOf(participants) !== null
@@ -93,10 +97,18 @@ export function ActionThread({ action, item, thread, participants, viewerId, wai
               )
             }
             if (row.type !== 'message') return null
+            const mine = pics.get(row.id) ?? []
+            const hasText = row.body.trim() !== ''
+            // A message with neither text nor picture is not drawn: on another viewer's board
+            // the message can arrive a moment before the rows of its pictures.
+            if (!hasText && mine.length === 0) return null
             const time = row.at ? formatTime(row.at) : ''
             return (
               <div key={row.key} className={`hg-msg hg-msg-${row.who}`}>
-                <div className="hg-msg-body">{linkify(row.body)}</div>
+                <div className="hg-msg-body">
+                  {hasText && linkify(row.body)}
+                  <MessagePictures pictures={mine} alone={!hasText} />
+                </div>
                 <div className="hg-msg-who">
                   {row.who === 'me' ? t('vinnubord.chat.you') : row.name}
                   {time ? `, ${time}` : ''}

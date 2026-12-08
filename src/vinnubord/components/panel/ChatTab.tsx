@@ -2,7 +2,9 @@ import { useEffect, useMemo, useRef, type ReactNode, type RefObject } from 'reac
 import { useTranslation } from 'react-i18next'
 import { formatDay, formatTime } from '../../../shared/lib/dateUtils'
 import { chatRows, linkParts } from '../../lib/chat'
-import type { Comment, Participant } from '../../lib/types'
+import { picturesByComment } from '../../lib/files'
+import type { Comment, FileRow, Participant } from '../../lib/types'
+import { MessagePictures } from './MessagePictures'
 
 type Props = {
   itemId: string
@@ -14,6 +16,8 @@ type Props = {
   // Bumped by the panel on every send, from any tab; 0 before the first.
   sentAt: number
   bodyRef: RefObject<HTMLDivElement | null>
+  // every file row on the board; the pictures of each message are picked here
+  files: FileRow[]
 }
 
 // How close to the bottom the body must be for a new message to keep it there.
@@ -36,12 +40,14 @@ function linkify(body: string): ReactNode[] {
 // "Spjall": the comments of the item as chat bubbles. It has no scroller of
 // its own, it scrolls the shared panel body. A hidden tab has no layout, so
 // everything that measures waits for `active`.
-export function ChatTab({ itemId, comments, participants, viewerId, fresh, active, sentAt, bodyRef }: Props) {
+export function ChatTab({ itemId, comments, participants, viewerId, fresh, active, sentAt, bodyRef, files }: Props) {
   const { t } = useTranslation()
   const rows = useMemo(
     () => chatRows(comments, participants, itemId, viewerId, fresh),
     [comments, participants, itemId, viewerId, fresh],
   )
+  const pics = useMemo(() => picturesByComment(files), [files])
+  const drawn = rows.reduce((n, r) => n + (r.type === 'message' ? (pics.get(r.id)?.length ?? 0) : 0), 0)
   const listRef = useRef<HTMLDivElement | null>(null)
   const nearBottomRef = useRef(true)
   // Set by a send; the opening of the tab that follows goes to the bottom
@@ -100,6 +106,7 @@ export function ChatTab({ itemId, comments, participants, viewerId, fresh, activ
   // A message that arrives while the tab is open keeps the body at the bottom
   // when it was there, and leaves it alone when the viewer scrolled up. The
   // viewer's own message always goes to the bottom, so sending shows it.
+  // A picture that arrives after its message grows a bubble, so it counts too.
   useEffect(() => {
     const body = bodyRef.current
     if (!active || !body) return
@@ -107,7 +114,7 @@ export function ChatTab({ itemId, comments, participants, viewerId, fresh, activ
       body.scrollTop = body.scrollHeight
       nearBottomRef.current = true
     }
-  }, [rows.length])
+  }, [rows.length, drawn])
 
   if (rows.length === 0) return <p className="hg-chat-empty">{t('vinnubord.chat.empty')}</p>
 
@@ -128,10 +135,18 @@ export function ChatTab({ itemId, comments, participants, viewerId, fresh, activ
             </div>
           )
         }
+        const mine = pics.get(row.id) ?? []
+        const hasText = row.body.trim() !== ''
+        // A message with neither text nor picture is not drawn: on another viewer's board
+        // the message can arrive a moment before the rows of its pictures.
+        if (!hasText && mine.length === 0) return null
         const time = row.at ? formatTime(row.at) : ''
         return (
           <div key={row.key} className={`hg-msg hg-msg-${row.who}`}>
-            <div className="hg-msg-body">{linkify(row.body)}</div>
+            <div className="hg-msg-body">
+              {hasText && linkify(row.body)}
+              <MessagePictures pictures={mine} alone={!hasText} />
+            </div>
             <div className="hg-msg-who">
               {row.who === 'me' ? t('vinnubord.chat.you') : row.name}
               {time ? `, ${time}` : ''}
