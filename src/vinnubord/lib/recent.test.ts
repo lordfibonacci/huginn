@@ -93,10 +93,7 @@ describe('lastChangeByItem', () => {
     const blank = item({ created_at: null, updated_at: 'nope' })
     expect(lastChangeByItem({ ...none, items: [blank], comments: [comment({ created_at: 'x' })] }).get('i1')).toBe(0)
   })
-})
-
-describe('a picture in a message', () => {
-  it('moves no clock of its own', () => {
+  it('a picture in a message moves no clock of its own', () => {
     const pic = file({ created_at: LATE, comment_id: 'c1' })
     expect(lastChangeByItem({ ...none, items: [item()], files: [pic] }).get('i1')).toBe(at('2026-11-02T00:00:00Z'))
     expect(lastChangeByItem({ ...none, items: [item()], files: [pic], comments: [comment({ created_at: LATE })] }).get('i1')).toBe(at(LATE))

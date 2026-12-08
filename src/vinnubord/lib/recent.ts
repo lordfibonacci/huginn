@@ -26,11 +26,12 @@ function ms(stamp: string | null | undefined): number {
 }
 
 // Epoch ms of the last movement per item id, 0 when no stamp parses. Counts
-// the item itself, its chat, documents (a replace too; a picture in a message is moved by its message), questions and answers,
-// actions (done, cancelled or edited too), plans and their rulings. Rows of
-// an item that is not loaded, and module comments, are skipped. What moves
-// no stamp in the database (a drag, keywords, a file note, a silent tag
-// change, a read mark) does not count.
+// the item itself, its chat, documents (a replace too; a picture in a
+// message is moved by its message), questions and answers, actions (done,
+// cancelled or edited too), plans and their rulings. Rows of an item that
+// is not loaded, and module comments, are skipped. What moves no stamp in
+// the database (a drag, keywords, a file note, a silent tag change, a read
+// mark) does not count.
 export function lastChangeByItem(
   data: Pick<BoardData, 'items' | 'comments' | 'files' | 'questions' | 'actions' | 'plans' | 'rulings'>,
 ): Map<string, number> {
