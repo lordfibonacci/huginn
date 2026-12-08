@@ -91,7 +91,8 @@
   --hg-blur-card: blur(8px);
   --hg-blur-control: blur(10px);
   /* Height of the bottom control row (zoom), so what floats above it clears it. */
-  --hg-control-stack: calc(2 * var(--hg-control-inset) + var(--hg-touch) + 2 * var(--hg-control-pad) + 2px + var(--hg-safe-bottom));
+  --hg-control-stack-base: calc(2 * var(--hg-control-inset) + var(--hg-touch) + 2 * var(--hg-control-pad) + 2px);
+  --hg-control-stack: calc(var(--hg-control-stack-base) + var(--hg-safe-bottom));
   --hg-zoom-icon: 14px;
   --hg-zoom-val-w: 46px;
   --hg-zoom-val-size: 12.5px;
@@ -590,7 +591,7 @@
   --hg-bot-icon: 18px;
   --hg-bot-text-size: 11px;
   --hg-bot-new-w: 52px;
-  --hg-bot-new-h: 44px;
+  --hg-bot-new-h: var(--hg-touch);
   --hg-radius-bot-new: 14px;
   --hg-bot-badge-top: -8px;
   --hg-bot-badge-overlap: 6px;
@@ -2032,11 +2033,13 @@
 }
 .hg-bot-new svg { stroke-width: 2.2; }
 /* The bar carries the safe area, so nothing on the board adds it again:
-   the zoom control, the toast, the selection bar and the list read these. */
+   the zoom control, the toast, the selection bar and the list read these.
+   The notice inside the board reads --hg-bot-h as 0, the bar is already below the board. */
 @media (max-width: 767px) {
   .hg-board-wrap {
     --hg-safe-bottom: 0px;
-    --hg-control-stack: calc(2 * var(--hg-control-inset) + var(--hg-touch) + 2 * var(--hg-control-pad) + 2px);
+    --hg-control-stack: var(--hg-control-stack-base);
+    --hg-bot-h: 0px;
   }
 }
 

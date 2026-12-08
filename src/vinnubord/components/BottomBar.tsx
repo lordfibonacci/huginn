@@ -71,6 +71,7 @@ export function BottomBar({
       <button
         type="button"
         className={`hg-bot-btn hg-bot-filter${picks > 0 ? ' hg-on' : ''}`}
+        aria-label={t('vinnubord.top.filters')}
         aria-expanded={filterSheetOpen}
         onClick={onOpenFilters}
       >
