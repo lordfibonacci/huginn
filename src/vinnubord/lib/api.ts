@@ -3,6 +3,8 @@ import { normalizeNote, storageSafeName, validateUpload } from './upload'
 import { tagErrorMessage } from './tags'
 import { CLOSED_HISTORY_DAYS, EVENTS_LIMIT } from './boardWindow'
 import { fetchAll, ordered, type BoardList } from './paging'
+import type { LocalRow } from './localWrites'
+import { announce } from './writeBus'
 import {
   moduleDeleteBlock,
   participantErrorMessage,
@@ -382,13 +384,26 @@ export type ItemPatch = Partial<
   Pick<Item, 'title' | 'summary' | 'body' | 'module_id' | 'tags' | 'status' | 'waiting_on' | 'next_step' | 'next_prompt'>
 >
 
+// The card of a write whose trigger may have moved it (an answer hands it to the service
+// user, 0003 and 0018; a new owner takes it along, 0021). Read, never computed here. A
+// failed read is no error: the refetch brings the card.
+async function cardRow(itemId: string): Promise<LocalRow[]> {
+  const { data } = await supabase.from('hg_items').select('*').eq('id', itemId).maybeSingle()
+  return data ? [{ list: 'items', row: data as Item }] : []
+}
+
+const CLOSED_ALREADY = 'Handtakið er þegar afgreitt.'
+
 export async function updateItem(id: string, patch: ItemPatch): Promise<void> {
   const userId = await currentUserId()
-  const { error } = await supabase
+  const { data, error } = await supabase
     .from('hg_items')
     .update({ ...patch, updated_by: userId })
     .eq('id', id)
+    .select('*')
   if (error) fail('Gat ekki vistað verkið.', error)
+  const row = data?.[0] as Item | undefined
+  if (row) announce([{ list: 'items', row }])
 }
 
 export async function addComment(input: {
@@ -399,14 +414,19 @@ export async function addComment(input: {
 }): Promise<void> {
   if (!input.itemId && !input.moduleId) fail('Athugasemd vantar verk eða módúl.', null)
   const userId = await currentUserId()
-  const { error } = await supabase.from('hg_comments').insert({
-    project_id: input.projectId,
-    item_id: input.itemId ?? null,
-    module_id: input.moduleId ?? null,
-    body: input.body,
-    user_id: userId,
-  })
+  const { data, error } = await supabase
+    .from('hg_comments')
+    .insert({
+      project_id: input.projectId,
+      item_id: input.itemId ?? null,
+      module_id: input.moduleId ?? null,
+      body: input.body,
+      user_id: userId,
+    })
+    .select('*')
+    .single()
   if (error) fail('Gat ekki vistað athugasemdina.', error)
+  announce([{ list: 'comments', row: data as Comment }])
 }
 
 // A message in the thread of an action. asks is true for a question to the
@@ -420,38 +440,50 @@ export async function addActionComment(input: {
   asks: boolean
 }): Promise<void> {
   const userId = await currentUserId()
-  const { error } = await supabase.from('hg_comments').insert({
-    project_id: input.projectId,
-    item_id: input.itemId,
-    action_id: input.actionId,
-    body: input.body,
-    asks: input.asks,
-    user_id: userId,
-  })
+  const { data, error } = await supabase
+    .from('hg_comments')
+    .insert({
+      project_id: input.projectId,
+      item_id: input.itemId,
+      action_id: input.actionId,
+      body: input.body,
+      asks: input.asks,
+      user_id: userId,
+    })
+    .select('*')
+    .single()
   if (error) fail('Gat ekki vistað skilaboðin.', error)
+  announce([{ list: 'comments', row: data as Comment }])
 }
 
 export async function answerQuestion(id: string, answer: string): Promise<void> {
   const userId = await currentUserId()
-  const { error } = await supabase
+  const { data, error } = await supabase
     .from('hg_questions')
     .update({ answer, answered_by: userId, answered_at: new Date().toISOString() })
     .eq('id', id)
+    .select('*')
   if (error) fail('Gat ekki vistað svarið.', error)
+  const row = data?.[0] as Question | undefined
+  if (row) announce([{ list: 'questions', row }, ...(await cardRow(row.item_id))])
 }
 
-export async function markActionDone(id: string, done: boolean): Promise<void> {
+// The done state of an action, written without announcing it. Null when no row changed.
+async function writeActionDone(id: string, done: boolean): Promise<Action | null> {
   const userId = await currentUserId()
   const patch = done
     ? { done_at: new Date().toISOString(), done_by: userId }
     : { done_at: null, done_by: null }
-  const { error } = await supabase.from('hg_actions').update(patch).eq('id', id)
+  const { data, error } = await supabase.from('hg_actions').update(patch).eq('id', id).select('*')
   if (error) fail('Gat ekki uppfært aðgerðina.', error)
+  return (data?.[0] as Action | undefined) ?? null
 }
 
-export async function answerAction(id: string, answer: { answer?: 'yes' | 'no'; text?: string }): Promise<void> {
+// The answer of an open action, written without announcing it. No row back means the
+// action was closed already.
+async function writeAnswer(id: string, answer: { answer?: 'yes' | 'no'; text?: string }): Promise<Action> {
   const userId = await currentUserId()
-  const { error } = await supabase
+  const { data, error } = await supabase
     .from('hg_actions')
     .update({
       done_at: new Date().toISOString(),
@@ -461,36 +493,72 @@ export async function answerAction(id: string, answer: { answer?: 'yes' | 'no'; 
     })
     .eq('id', id)
     .is('done_at', null)
+    .select('*')
   if (error) fail('Gat ekki vistað svarið.', error)
+  const row = data?.[0] as Action | undefined
+  if (!row) fail(CLOSED_ALREADY, null)
+  return row
+}
+
+export async function markActionDone(id: string, done: boolean): Promise<void> {
+  const row = await writeActionDone(id, done)
+  if (!row) return
+  announce([{ list: 'actions', row }, ...(done ? await cardRow(row.item_id) : [])])
+}
+
+export async function answerAction(id: string, answer: { answer?: 'yes' | 'no'; text?: string }): Promise<void> {
+  const row = await writeAnswer(id, answer)
+  announce([{ list: 'actions', row }, ...(await cardRow(row.item_id))])
 }
 
 // A changed answer on a closed action. The database freezes the answer of a closed
 // action (hg_actions_fields), so it is reopened and answered again, two writes. The
 // reopen also clears the stored answer (the trigger nulls answer and answer_text), so
 // onReopened tells the caller the old answer is gone. If the second write fails the
-// action stays open and unanswered, and a plain answerAction finishes it.
+// action stays open and unanswered, and a plain answerAction finishes it. Neither write
+// is announced on its own: the board never shows the action open in between, only the
+// new answer, or the open action when the second write failed.
 export async function changeAnswer(
   id: string,
   answer: { answer?: 'yes' | 'no'; text?: string },
   onReopened?: () => void,
 ): Promise<void> {
-  await markActionDone(id, false)
-  onReopened?.()
-  await answerAction(id, answer)
+  const reopened = await writeActionDone(id, false)
+  // Told only when the reopen changed a row: then the old answer is gone (0019b).
+  if (reopened) onReopened?.()
+  let row: Action
+  try {
+    row = await writeAnswer(id, answer)
+  } catch (e) {
+    // The action is open now and the screen must say so: the caller keeps the typed text.
+    if (reopened) announce([{ list: 'actions', row: reopened }])
+    throw e
+  }
+  announce([{ list: 'actions', row }, ...(await cardRow(row.item_id))])
 }
 
 export async function snoozeAction(id: string, until: string, reason: string | null): Promise<void> {
-  const { error } = await supabase
+  const { data, error } = await supabase
     .from('hg_actions')
     .update({ snoozed_until: until, snooze_reason: reason })
     .eq('id', id)
     .is('done_at', null)
+    .select('*')
   if (error) fail('Gat ekki frestað handtakinu.', error)
+  const row = data?.[0] as Action | undefined
+  if (!row) fail(CLOSED_ALREADY, null)
+  announce([{ list: 'actions', row }])
 }
 
 export async function wakeAction(id: string): Promise<void> {
-  const { error } = await supabase.from('hg_actions').update({ snoozed_until: null, snooze_reason: null }).eq('id', id)
+  const { data, error } = await supabase
+    .from('hg_actions')
+    .update({ snoozed_until: null, snooze_reason: null })
+    .eq('id', id)
+    .select('*')
   if (error) fail('Gat ekki tekið handtakið upp.', error)
+  const row = data?.[0] as Action | undefined
+  if (row) announce([{ list: 'actions', row }])
 }
 
 // Hands an open action to another participant. The action's own snooze is cleared, so
@@ -502,9 +570,11 @@ export async function moveAction(id: string, owner: string): Promise<void> {
     .update({ owner, snoozed_until: null, snooze_reason: null })
     .eq('id', id)
     .is('done_at', null)
-    .select('id')
+    .select('*')
   if (error) fail('Gat ekki fært handtakið.', error)
-  if (!data?.length) fail('Handtakið er þegar afgreitt.', null)
+  const row = data?.[0] as Action | undefined
+  if (!row) fail(CLOSED_ALREADY, null)
+  announce([{ list: 'actions', row }, ...(await cardRow(row.item_id))])
 }
 
 // A snooze is silent: no updated_by.
@@ -514,16 +584,25 @@ export async function snoozeItem(
   reason: string | null,
   waitsFor: string | null = null,
 ): Promise<void> {
-  const { error } = await supabase
+  const { data, error } = await supabase
     .from('hg_items')
     .update({ snoozed_until: until, snooze_reason: reason, waits_for: waitsFor })
     .eq('id', id)
+    .select('*')
   if (error) fail('Gat ekki frestað spjaldinu.', error)
+  const row = data?.[0] as Item | undefined
+  if (row) announce([{ list: 'items', row }])
 }
 
 export async function wakeItem(id: string): Promise<void> {
-  const { error } = await supabase.from('hg_items').update({ snoozed_until: null, snooze_reason: null, waits_for: null }).eq('id', id)
+  const { data, error } = await supabase
+    .from('hg_items')
+    .update({ snoozed_until: null, snooze_reason: null, waits_for: null })
+    .eq('id', id)
+    .select('*')
   if (error) fail('Gat ekki tekið spjaldið upp.', error)
+  const row = data?.[0] as Item | undefined
+  if (row) announce([{ list: 'items', row }])
 }
 
 // read_at is stamped by the database (hg_reads_stamp_trg, migration 0006), so
