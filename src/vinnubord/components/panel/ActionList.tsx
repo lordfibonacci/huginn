@@ -4,7 +4,7 @@ import { formatStampShort } from '../../../shared/lib/dateUtils'
 import { useOptimisticToggle } from '../../hooks/useOptimisticToggle'
 import { actionParts, answerView, answerWords, groupActions } from '../../lib/actions'
 import { markActionDone } from '../../lib/api'
-import { isActionFresh } from '../../lib/reads'
+import { actionRowFresh } from '../../lib/reads'
 import { isBack, snoozeDay } from '../../lib/snooze'
 import { askOf, replyOf, serviceIdOf, threadsByAction } from '../../lib/thread'
 import type { Action, Comment, Participant } from '../../lib/types'
@@ -23,7 +23,9 @@ type Group = 'active' | 'snoozed' | 'closed'
 // Actions on an item as short rows: the active ones, then the snoozed ones and the
 // closed ones folded away. A check action keeps its check box at the front; a click
 // anywhere else on the row opens the reader. Active actions someone else added or
-// changed since the viewer last opened the item are marked new.
+// changed, or wrote a message on, since the viewer last opened the item are marked
+// new. An action waiting on Claude shows the Spurt chip in place of its kind, and
+// an answer from Claude shows as a mark in the meta line.
 export function ActionList({ actions, comments, participants, today, fresh, onRead }: Props) {
   const { t } = useTranslation()
   const groups = groupActions(actions, today)
@@ -32,7 +34,6 @@ export function ActionList({ actions, comments, participants, today, fresh, onRe
   const byId = (id: string | null) => participants.find((p) => p.user_id === id) ?? null
   const row = (group: Group) => (a: Action) => {
     const thread = threads.get(a.id) ?? []
-    const threadNew = thread.some((c) => fresh(c.created_at, c.user_id))
     return (
       <ActionRow
         key={a.id}
@@ -41,7 +42,7 @@ export function ActionList({ actions, comments, participants, today, fresh, onRe
         today={today}
         owner={byId(a.owner)}
         closer={byId(a.done_by)}
-        isNew={group === 'active' && (isActionFresh(a, fresh) || threadNew)}
+        isNew={group === 'active' && actionRowFresh(a, thread, fresh)}
         asked={askOf(a, thread, serviceId).length > 0}
         reply={replyOf(a, thread, serviceId)}
         onRead={onRead}
@@ -159,7 +160,8 @@ type MetaProps = {
 }
 
 // The line under the title. Active: new, when it was added, "Komið aftur" for two days
-// after a snooze ran out. Snoozed: the day it comes back and the reason. Closed: the
+// after a snooze ran out, and when Claude answered. Snoozed: the day it comes back, the
+// reason, then the asked or answered mark. Closed: the
 // answer, its note, who closed it and when.
 function RowMeta({ action, group, today, closer, isNew, asked, reply }: MetaProps) {
   const { t } = useTranslation()
@@ -171,7 +173,7 @@ function RowMeta({ action, group, today, closer, isNew, asked, reply }: MetaProp
         <span className="hg-back-day">{t('vinnubord.panel.act.backOn', { day: snoozeDay(action.snoozed_until as string) })}</span>
         {reason !== '' && ` · ${reason}`}
         {asked && ` · ${t('vinnubord.panel.act.askedChip')}`}
-        {reply && repliedWhen && ` · ${t('vinnubord.panel.act.replied', { when: repliedWhen })}`}
+        {repliedWhen && ` · ${t('vinnubord.panel.act.replied', { when: repliedWhen })}`}
       </>
     )
   }

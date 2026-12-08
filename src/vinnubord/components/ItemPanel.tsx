@@ -6,9 +6,10 @@ import { addComment, markRead } from '../lib/api'
 import { cardChat, latestForeignCommentAt } from '../lib/chat'
 import type { BoardToday } from '../lib/mine'
 import { fileCountsByItem } from '../lib/panel'
-import { isActionFresh, isFresh, latestForeignAt, readAtOf } from '../lib/reads'
+import { actionRowFresh, isFresh, latestForeignAt, readAtOf } from '../lib/reads'
 import type { ReaderMode } from '../lib/reader'
 import { itemStatusLabel, itemTone } from '../lib/status'
+import { threadsByAction } from '../lib/thread'
 import type { Action, BoardData, FileRow, Item } from '../lib/types'
 import { ActionReader } from './panel/ActionReader'
 import { ChatTab } from './panel/ChatTab'
@@ -106,11 +107,13 @@ export function ItemPanel({ data, item, viewerId, day, readerFile, onReader, rea
   const fileCount = fileCountsByItem(data.files, data.plans).get(item.id) ?? 0
   const questions = data.questions.filter((q) => q.item_id === item.id)
   const openQuestions = questions.filter((q) => q.answer === null).length
-  // The rows ActionList marks new: only the active group (open, not snoozed).
+  // The rows ActionList marks new: only the active group (open, not snoozed), by the
+  // action itself or a fresh message in its thread.
+  const threads = threadsByAction(data.comments)
   const freshActions = groupActions(
     data.actions.filter((a) => a.item_id === item.id),
     day.today,
-  ).active.filter((a) => isActionFresh(a, fresh)).length
+  ).active.filter((a) => actionRowFresh(a, threads.get(a.id) ?? [], fresh)).length
   const moverId = item.updated_by ?? item.created_by
   const mover = data.participants.find((p) => p.user_id === moverId)
   const moduleName = module ? module.name : t('vinnubord.panel.noModule')

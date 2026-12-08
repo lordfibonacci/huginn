@@ -1,4 +1,4 @@
-import type { Action, Event, Read, UnreadRow } from './types'
+import type { Action, Comment, Event, Read, UnreadRow } from './types'
 
 // "Nýtt hjá þeim sem horfir": the server (hg_unread) counts events by other
 // authors on an item after the viewer's read mark. This file groups those rows
@@ -96,6 +96,16 @@ export function isActionFresh(
   fresh: (at: string | null, by: string | null) => boolean,
 ): boolean {
   return fresh(action.created_at, action.created_by) || fresh(action.updated_at, action.updated_by)
+}
+
+// An action row is marked new when the action is fresh or a message in its
+// thread is.
+export function actionRowFresh(
+  action: Pick<Action, 'created_at' | 'created_by' | 'updated_at' | 'updated_by'>,
+  thread: Comment[],
+  fresh: (at: string | null, by: string | null) => boolean,
+): boolean {
+  return isActionFresh(action, fresh) || thread.some((c) => fresh(c.created_at, c.user_id))
 }
 
 export function readAtOf(reads: Read[], itemId: string, viewerId: string): string | null {

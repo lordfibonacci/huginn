@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { freshChips, isActionFresh, isFresh, latestForeignAt, readAtOf, summarizeUnread, type UnreadSummary } from './reads'
-import type { Event, Read, UnreadRow } from './types'
+import { actionRowFresh, freshChips, isActionFresh, isFresh, latestForeignAt, readAtOf, summarizeUnread, type UnreadSummary } from './reads'
+import type { Comment, Event, Read, UnreadRow } from './types'
 
 const ME = 'u-me'
 const OTHER = 'u-other'
@@ -91,6 +91,21 @@ describe('isActionFresh', () => {
   it('not fresh when old, or changed by the viewer', () => {
     expect(isActionFresh(act, fresh)).toBe(false)
     expect(isActionFresh({ ...act, updated_at: '2026-11-01T10:00:00Z', updated_by: ME }, fresh)).toBe(false)
+  })
+})
+
+describe('actionRowFresh', () => {
+  const fresh = (at: string | null, by: string | null) => isFresh(at, by, '2026-11-01T09:00:00Z', ME)
+  const act = { created_at: '2026-11-01T08:00:00Z', created_by: OTHER, updated_at: null, updated_by: null }
+  const msg = (over: Partial<Comment>): Comment => ({ created_at: '2026-11-01T10:00:00Z', user_id: OTHER, ...over }) as Comment
+  it('a fresh thread message by someone else marks the row', () => {
+    expect(actionRowFresh(act, [msg({})], fresh)).toBe(true)
+  })
+  it('a message by the viewer does not', () => {
+    expect(actionRowFresh(act, [msg({ user_id: ME })], fresh)).toBe(false)
+  })
+  it('an action fresh by itself marks the row with an empty thread', () => {
+    expect(actionRowFresh({ ...act, created_at: '2026-11-01T10:00:00Z' }, [], fresh)).toBe(true)
   })
 })
 
