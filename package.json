@@ -16,6 +16,7 @@
     "test": "vitest run",
     "smoke:hg": "node scripts/hg-smoke.mjs",
     "shots:hg": "node scripts/hg-shots.mjs",
+    "timing:hg": "node scripts/hg-timing.mjs",
     "seed:metta": "node cli/seed/seed.mjs --project metta --file cli/seed/metta-2026-10-31.json"
   },
   "dependencies": {
