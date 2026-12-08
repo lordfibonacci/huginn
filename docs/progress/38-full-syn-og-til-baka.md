@@ -6,13 +6,13 @@ Plan: `docs/superpowers/plans/2026-12-08-full-syn-og-til-baka.md`. Spec: `docs/s
 
 On a phone the panel was a bottom sheet with a handle, a drag and a half stop, and the Android back button closed the app instead of what was open. Now below 768 px the panel is a page from the top edge of the screen down to the bottom bar, nothing is dragged, and what is open lies in layers that back closes one at a time.
 
-- Task 1 (b49154c)
-- Task 2 (b4e2e8e)
-- Task 3 (d88e0bb)
-- Task 4 (c65b02b)
-- Task 5 (147342d, review fix 3786a30)
-- Task 6 (21772fe)
-- Task 7 (c705f7e, review fix 1f11be9)
+- Task 1 (b49154c): the pure rules, tested: `lib/back.ts` (`RANK`, `topLayers`, `settle`, `closesOnPop`) and `lib/keyboard.ts` (`keyboardUp`).
+- Task 2 (b4e2e8e): the store of open layers and their history entries (`hooks/backLayers.ts`: `openLayer`, `useBackLayer`, `useBackDepth`, `goBack`) and `useKeyboardOpen`.
+- Task 3 (d88e0bb): the panel is a page: `PanelShell` renders `.hg-panel-page` below 768 px, with no handle, no drag and no half stop, and takes `onBack` in place of `onClose` and `onEscape`.
+- Task 4 (c65b02b): what the sheet left behind is removed: `lib/sheet.ts` and its test are deleted, and `freeRect` no longer reserves a half sheet.
+- Task 5 (147342d, review fix 3786a30): the layers in `BoardPage`: the panel, the readers and the list register layers, and an item opened from Hjá þér, its reader or a module lies over it (`.hg-layer`).
+- Task 6 (21772fe): every dropdown (`useDismiss`) and the new item sheet register layers, so back closes them.
+- Task 7 (c705f7e, review fix 1f11be9): the back button in the middle of the phone bottom bar (`.hg-bot-back`, in the plus's place while anything is open), and the bottom bar hides while the keyboard is up (`.hg-kb`).
 - Task 8: this doc, `CLAUDE.md`, `src/vinnubord/README.md` and the spec status.
 
 The layers and the history rule are in `lib/back.ts` and `hooks/backLayers.ts`, the on screen keyboard in `lib/keyboard.ts` and `hooks/useKeyboardOpen.ts`. `CLAUDE.md` has the details under Key Patterns ("Back closes the top layer").
