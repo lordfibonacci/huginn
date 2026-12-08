@@ -10,7 +10,7 @@ const TOAST_MS = 4000
 
 type Props = {
   toast: NewItemToast | null
-  // The side panel or bottom sheet is open: the toast moves out of its way.
+  // The side panel is open: the toast moves left of it. On a phone the panel page covers the toast.
   panelOpen: boolean
   // The open panel is the wide reader panel: the toast keeps left of it.
   panelWide: boolean

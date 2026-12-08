@@ -3,7 +3,6 @@
 // the board element's top left corner, world coordinates are the board's own.
 // A world point (wx, wy) is drawn at (x + wx * z, y + wy * z).
 
-import { SHEET_HALF } from './sheet'
 
 export type View = { x: number; y: number; z: number }
 export type Rect = { x: number; y: number; w: number; h: number }
@@ -102,23 +101,11 @@ export function parsePx(raw: string): number {
 }
 
 // The padding that leaves out what covers the board: the list drawer on the
-// left, the side panel on the right, and on a phone the half sheet. SHEET_HALF
-// is how far the sheet is pushed down at the half stop, so it covers the bottom
-// 1 minus SHEET_HALF of the board and the free area is the upper SHEET_HALF.
-// Written as h minus h times SHEET_HALF, which stays a whole pixel (800 gives 440).
-export function freeRect(
-  size: { w: number; h: number },
-  cover: { list: number; panel: number; sheet: boolean },
-  base: Padding = DEFAULT_PADDING,
-): Padding {
-  return {
-    top: base.top,
-    left: base.left + cover.list,
-    right: base.right + cover.panel,
-    bottom: cover.sheet ? Math.max(base.bottom, size.h - size.h * SHEET_HALF) : base.bottom,
-  }
+// left and the side panel on the right. On a phone the panel is a page over
+// the whole board, so nothing is left out for it.
+export function freeRect(cover: { list: number; panel: number }, base: Padding = DEFAULT_PADDING): Padding {
+  return { top: base.top, left: base.left + cover.list, right: base.right + cover.panel, bottom: base.bottom }
 }
-
 // The view that brings a card into the centre of the free area. A zoom already
 // readable (REVEAL_MIN_ZOOM to MAX_ZOOM) is kept, else it goes to the minimum.
 export const REVEAL_MIN_ZOOM = 0.8

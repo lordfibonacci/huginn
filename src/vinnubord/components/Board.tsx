@@ -117,7 +117,7 @@ type Props = {
   onToggleFold: (packageId: string) => void
   // The wide list drawer is open on the left of the board.
   listOpen: boolean
-  // An item or module panel is open on the right (a sheet on a phone).
+  // An item or module panel is open on the right (a page over the board on a phone).
   panelOpen: boolean
   // The open panel is the wide reader panel (--hg-panel-w-reader).
   panelWide: boolean
@@ -1126,19 +1126,16 @@ export function Board({
   }, [onBoard])
 
   // ---------- fit ----------
-  // Padding of the free area: the list drawer on the left, the side panel on
-  // the right (from 768 px, the reader width while a reader is open), the half
-  // sheet at the bottom (below). The CSS
-  // tokens are read, so a restyle moves the free area with the surfaces.
+  // Padding of the free area: the list drawer on the left and the side panel
+  // on the right (from 768 px, the reader width while a reader is open). The
+  // CSS tokens are read, so a restyle moves the free area with the surfaces.
   const padding = useCallback(
     (panel: boolean): Padding => {
-      const el = boardRef.current
-      const size = { w: el?.clientWidth ?? 0, h: el?.clientHeight ?? 0 }
       const root = getComputedStyle(document.documentElement)
       const phone = window.matchMedia('(max-width: 767px)').matches
       const list = listOpen ? parsePx(root.getPropertyValue('--hg-list-w')) : 0
       const panelW = panel && !phone ? parsePx(root.getPropertyValue(panelWide ? '--hg-panel-w-reader' : '--hg-panel-w')) + parsePx(root.getPropertyValue('--hg-panel-inset')) : 0
-      return freeRect(size, { list, panel: panelW, sheet: panel && phone }, DEFAULT_PADDING)
+      return freeRect({ list, panel: panelW }, DEFAULT_PADDING)
     },
     [listOpen, panelWide],
   )
