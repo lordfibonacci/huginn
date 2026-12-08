@@ -11,7 +11,7 @@ A picture can be pasted (Ctrl+V) or chosen with a small button into the thread o
 - Not a document (`isPicture`, `documentFiles`, `picturesByComment` in `lib/files.ts`, the CLI copy `cli/lib/files.mjs`, pinned by the parity test): the Skjöl tab and its count, the card's file chip, the search index, the last movement clock, `estimateCardHeight`, the mirror's file list and copies read documents only. `pull --json` and `filterSince` keep the raw rows for J6.
 - Writing (`writeMessage` in `lib/api.ts`, used by `addComment` and `addActionComment`): the pictures go to storage, then the message, then one row per picture, then one `announce`. A picture whose upload fails stops the send and nothing is written. A picture whose row fails is removed from storage; the message stands, the error names the picture (`PicturesLost`) and the picture stays waiting for a second send. A message may have an empty text when it has a picture.
 - Compose (`useComposePictures`, `ComposePictures` with `PictureTray` and `PictureButton`): the waiting pictures stand above the field with a remove button each, and either chat button is enabled by a picture alone.
-- Bubbles (`MessagePictures`, `usePictureUrls`): a bubble looks its pictures up by the comment id and draws fixed size thumbnails from signed urls kept for the life of the tab (asked again after 45 minutes, and again when a thumbnail fails to load). A click opens a fresh url in a new tab. A message with neither text nor picture is not drawn. A card line whose last message has only a picture reads "mynd".
+- Bubbles (`MessagePictures`, `usePictureUrls`): a bubble looks its pictures up by the comment id and draws fixed size thumbnails from signed urls kept for the life of the tab (asked again after 45 minutes, and when a thumbnail fails to load only if its url is older than 45 minutes: a fresh url that fails is left alone so a broken picture cannot loop). A click opens a fresh url in a new tab. A message with neither text nor picture is not drawn. A card line whose last message has only a picture reads "mynd".
 - The help line (`.hg-ar-help`, `threadHelp` and `threadHelpNote`): under the two buttons of an action's thread. Without a service user on the board only the note sentence shows.
 - Module comments take no pictures and Claude sends none.
 
@@ -31,7 +31,6 @@ Applied through the MCP `apply_migration` on 2026-12-08 by the controller after 
 - The results of `bucket.remove` stay unchecked, as in `uploadFile`. Cost if wrong: an orphan object in storage.
 - One `createSignedUrls` request per message, and the fallback link keeps a url that expires, as the Skjöl tab does. Cost if wrong: a few more requests on a chat with many pictures.
 - A late picture may scroll a reader who scrolled up to the bottom (the same rule as a new row before). Cost if wrong: one unwanted scroll.
-- The walk runs in the Playwright MCP browser, signed in by putting the smoke user's session in `localStorage` from a gitignored script under `.playwright-mcp/` that signs in the way `scripts/hg-shots.mjs` does, so the password never left that process. Cost if wrong: none, nothing of it ships.
 
 ## Walk (Task 12)
 
@@ -42,7 +41,7 @@ On the worktree's preview (port 4174, 4173 was held by another worktree) at 1440
 3. "Sjá mynd" with a picture: one bubble with the text and one thumbnail, field and tray empty. SQL: one row `skjaskot-2026-12-08-1222.png` with body `Sjá mynd`; `file.added` events 0.
 4. A picture alone, "Spyrja Claude": a bubble with only the thumbnail (`hg-msg-pics-alone`, no text block). SQL: body `''`, asks `true`.
 5. A thumbnail click opened a new tab under `/storage/v1/object/sign/hg-files/` showing the 640 by 400 picture.
-6. Five files: four thumbnails and `Mest 4 myndir í einum skilaboðum.`; the PDF and the 10485761 byte file: `Aðeins PNG, JPEG, WebP eða GIF, mest 10 MB.` and still four. "Vista athugasemd": one bubble with four thumbnails. Failed in one part: at 390 the four thumbnails stand one per row, not two in a row. The bubble is at most 82% of the thread (284 px), so its picture row is 258 px wide after the padding, and two thumbnails of 132 px with a 6 px gap need 270 px. Fixed after the walk: below 768 px the thumbnail is 112 by 82 px, so two need 230 px and stand side by side down to a 360 px wide phone. Not walked again in the browser; Heimir sees it on his phone. At 1440 they stand three and one.
+6. Five files: four thumbnails and `Mest 4 myndir í einum skilaboðum.`; the PDF and the 10485761 byte file: `Aðeins PNG, JPEG, WebP eða GIF, mest 10 MB.` and still four. "Vista athugasemd": one bubble with four thumbnails. Failed in one part: at 390 the four thumbnails stand one per row, not two in a row. The bubble is at most 82% of the thread (284 px), so its picture row is 258 px wide after the padding, and two thumbnails of 132 px with a 6 px gap need 270 px. Fixed after the walk: below 768 px the thumbnail is 108 by 79 px, so two need 222 px; the tightest row is a card's chat at 360 px, 228 px, so they stand side by side down to a 360 px wide phone. Not walked again in the browser; Heimir sees it on his phone. At 1440 they stand three and one.
 7. A paste with `text/plain` beside the picture adds no thumbnail.
 8. The card's chat: picture and `Mynd á spjaldi`, Enter at 1440 and "Senda" at 390. The panel is on Spjall, the bubble holds the text and the thumbnail, the field and tray are empty and the chat stands at the bottom.
 9. The tab reads "Skjöl" with no number and "Engin skjöl ennþá."; the card on the board carries no file chip (only "1 hjá þér"); the board search for `skjaskot` dims the card (it lights for "mynd í spjalli J5").
@@ -58,6 +57,7 @@ Screenshots in `.playwright-mcp/shots/` (gitignored): `j5-3-wide.png`, `j5-3-pho
 2. Choose a picture with the picture button on the phone, a photo from the camera roll too.
 3. Click a thumbnail: the picture opens in a new tab.
 4. The Skjöl tab and the card's file chip do not count the pictures.
+5. On the phone, four pictures in one message stand two by two, in an action's thread and in a card's chat.
 
 ## Open
 
@@ -66,3 +66,5 @@ Screenshots in `.playwright-mcp/shots/` (gitignored): `j5-3-wide.png`, `j5-3-pho
 3. The CLI prints such a message and every picture message as a line without the picture until J6.
 4. `hg-analyse` lists a chat picture of a card that is still `new` as a file line.
 5. Live residue: the walk left 9 picture objects and 9 rows, 7 messages and their history on the dropped scratch card `ade136a6`. Never unread for anyone else; harmless if left.
+6. Thumbnails load the full picture (up to 10 MB each, again when the url is signed anew after 45 minutes); the project has no image transforms, and `loading="lazy"` limits it.
+7. For J6: `huginn file get` downloads the `storage_path` of any row it is given; it should refuse a row whose path fails `storagePathOk` for its own project and card, the rule the mirror and `putFile` already use, before Claude is told to fetch pictures.

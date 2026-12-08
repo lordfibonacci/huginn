@@ -685,11 +685,11 @@
 
 /* Phones: a bubble is at most 82% of a narrow thread, so a thumbnail of a
    chat picture shrinks until two stand side by side, down to a 360 px wide
-   phone. */
+   phone, in a card's chat and an action's thread. */
 @media (max-width: 767px) {
   :root {
-    --hg-msg-pic-w: 112px;
-    --hg-msg-pic-h: 82px;
+    --hg-msg-pic-w: 108px;
+    --hg-msg-pic-h: 79px;
   }
 }
 
