@@ -80,8 +80,16 @@ export function formatTime(dateString: string): string {
   return clock(d)
 }
 
+// Chrome has no Icelandic Intl data and writes "November 3" for is-IS, so the
+// Icelandic day is written here. The clock is digits and still comes from Intl.
+const IS_MONTHS = ['janúar', 'febrúar', 'mars', 'apríl', 'maí', 'júní', 'júlí', 'ágúst', 'september', 'október', 'nóvember', 'desember']
+
 // "30. október" this year, "30. október 2025" in another year.
 function formatDate(d: Date, now: Date): string {
+  if (activeLocale() === 'is-IS') {
+    const day = `${d.getDate()}. ${IS_MONTHS[d.getMonth()]}`
+    return d.getFullYear() !== now.getFullYear() ? `${day} ${d.getFullYear()}` : day
+  }
   const opts: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'long' }
   if (d.getFullYear() !== now.getFullYear()) opts.year = 'numeric'
   return new Intl.DateTimeFormat(activeLocale(), opts).format(d)

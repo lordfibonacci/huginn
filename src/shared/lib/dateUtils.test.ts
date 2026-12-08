@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { formatStamp, formatStampShort } from './dateUtils'
+import { formatStamp, formatStampShort, formatDay } from './dateUtils'
 
 // dateUtils reads i18n; a stub keeps the test free of the browser language detector.
 // It is hoisted and mutable so one case can switch the language.
@@ -9,6 +9,25 @@ vi.mock('../i18n', () => ({ default: i18nStub }))
 // Local noon, so the local day never shifts with the time zone.
 const now = new Date(2026, 10, 13, 12, 0)
 const at = (y: number, m: number, d: number, h: number, min: number) => new Date(y, m, d, h, min).toISOString()
+
+// Records the options of every Intl.DateTimeFormat built while it is installed.
+function recordFormats(): { seen: (Intl.DateTimeFormatOptions | undefined)[]; restore: () => void } {
+  const Real = Intl.DateTimeFormat
+  const seen: (Intl.DateTimeFormatOptions | undefined)[] = []
+  class Recording extends Real {
+    constructor(locales?: string | string[], options?: Intl.DateTimeFormatOptions) {
+      super(locales, options)
+      seen.push(options)
+    }
+  }
+  Intl.DateTimeFormat = Recording as typeof Intl.DateTimeFormat
+  return {
+    seen,
+    restore: () => {
+      Intl.DateTimeFormat = Real
+    },
+  }
+}
 
 describe('formatStamp', () => {
   it('today and yesterday by name, with the clock', () => {
@@ -57,5 +76,29 @@ describe('stamps in Icelandic', () => {
     expect(formatStamp(at(2026, 10, 11, 23, 59), now)).toBe('11. nóvember, 23:59')
     expect(formatStamp(at(2025, 9, 30, 16, 5), now)).toBe('30. október 2025, 16:05')
     expect(formatStampShort(at(2025, 9, 30, 16, 5), now)).toBe('30. október 2025')
+  })
+  it('the month is not asked of Intl', () => {
+    i18nStub.language = 'is'
+    const rec = recordFormats()
+    const out = formatStamp(at(2026, 10, 3, 16, 26), now)
+    rec.restore()
+    expect(out).toBe('3. nóvember, 16:26')
+    expect(rec.seen.some((o) => o !== undefined && 'month' in o)).toBe(false)
+  })
+  it('every month by its own name', () => {
+    i18nStub.language = 'is'
+    const names = ['janúar', 'febrúar', 'mars', 'apríl', 'maí', 'júní', 'júlí', 'ágúst', 'september', 'október', 'nóvember', 'desember']
+    for (let m = 0; m < 12; m++) {
+      expect(formatStampShort(at(2026, m, 3, 12, 0), new Date(2026, 11, 31, 12, 0))).toBe(`3. ${names[m]}`)
+    }
+  })
+  it('another year carries the year', () => {
+    i18nStub.language = 'is'
+    expect(formatStampShort(at(2025, 10, 3, 12, 0), now)).toBe('3. nóvember 2025')
+    expect(formatStamp(at(2025, 10, 3, 16, 26), now)).toBe('3. nóvember 2025, 16:26')
+  })
+  it('the chat day row reads the same day', () => {
+    i18nStub.language = 'is'
+    expect(formatDay(at(2026, 10, 3, 9, 0), now)).toBe('3. nóvember')
   })
 })
