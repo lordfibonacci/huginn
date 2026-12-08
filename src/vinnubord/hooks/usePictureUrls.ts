@@ -1,6 +1,6 @@
 import { useEffect, useSyncExternalStore } from 'react'
 import { fileUrls } from '../lib/api'
-import { urlsToAsk } from '../lib/pictures'
+import { PICTURE_URL_REUSE_MS, urlsToAsk } from '../lib/pictures'
 
 // Signed thumbnail urls of chat pictures, kept for the life of the tab. A render, a refetch
 // or a reopened panel asks nothing; an entry is asked again PICTURE_URL_REUSE_MS after it
@@ -20,6 +20,18 @@ const subscribe = (listener: () => void): (() => void) => {
 }
 
 const getVersion = (): number => version
+
+// A thumbnail failed to load. When its url was signed more than PICTURE_URL_REUSE_MS ago it
+// may have run out with no render since (a lazy img scrolled into view), so the entry goes and
+// every user draws again, which asks a fresh url. A fresh url that fails is left alone, so a
+// picture that will not decode never loops.
+export function staleUrl(path: string): void {
+  const got = cache.get(path)
+  if (!got || Date.now() - got.at <= PICTURE_URL_REUSE_MS) return
+  cache.delete(path)
+  version += 1
+  for (const listener of listeners) listener()
+}
 
 // The url of each path as soon as it is signed. Every mounted user draws again when a batch
 // lands. A failed batch changes nothing, so it never loops: the next render asks again.

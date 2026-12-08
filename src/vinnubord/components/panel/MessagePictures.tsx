@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { usePictureUrls } from '../../hooks/usePictureUrls'
+import { staleUrl, usePictureUrls } from '../../hooks/usePictureUrls'
 import { fileUrl } from '../../lib/api'
 import type { FileRow } from '../../lib/types'
 
@@ -59,7 +59,7 @@ export function MessagePictures({ pictures, alone }: Props) {
             title={p.name}
             onClick={() => void open(p)}
           >
-            {src && <img src={src} alt="" loading="lazy" />}
+            {src && <img src={src} alt="" loading="lazy" onError={() => staleUrl(p.storage_path)} />}
           </button>
         )
       })}
