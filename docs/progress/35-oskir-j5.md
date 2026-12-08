@@ -15,7 +15,7 @@ A picture can be pasted (Ctrl+V) or chosen with a small button into the thread o
 - The help line (`.hg-ar-help`, `threadHelp` and `threadHelpNote`): under the two buttons of an action's thread. Without a service user on the board only the note sentence shows.
 - Module comments take no pictures and Claude sends none.
 
-1084 vitest tests, `npm run build` green, `npm run smoke:hg` printed `ok 20/20`.
+1088 vitest tests, `npm run build` green, `npm run smoke:hg` printed `ok 20/20`.
 
 ## The migration
 
