@@ -63,7 +63,7 @@ Screenshots in `.playwright-mcp/shots/` (gitignored): `j5-3-wide.png`, `j5-3-pho
 
 1. The storage object of a picture outlives a deleted message (nothing deletes a message today).
 2. A message whose only picture failed stays in the database as an empty message that the web does not draw.
-3. The CLI prints such a message and every picture message as a line without the picture until J6.
+3. The CLI prints such a message and every picture message as a line without the picture until J6. Done in plan J6 (Tasks 1 and 2, the `Mynd:` line).
 4. `hg-analyse` lists a chat picture of a card that is still `new` as a file line.
 5. Live residue: the walk left 9 picture objects and 9 rows, 7 messages and their history on the dropped scratch card `ade136a6`. Never unread for anyone else; harmless if left.
 6. Thumbnails load the full picture (up to 10 MB each, again when the url is signed anew after 45 minutes); the project has no image transforms, and `loading="lazy"` limits it.
