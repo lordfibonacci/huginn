@@ -2,7 +2,15 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { RealtimeChannel } from '@supabase/supabase-js'
 import { supabase } from '../../shared/lib/supabase'
 import { loadBoard } from '../lib/api'
-import { channelStep, healDelay, isPostgresReady, wakePlan } from '../lib/realtime'
+import {
+  applyRows,
+  applyWrites,
+  keepWrites,
+  rowsOfProject,
+  type LocalWrite,
+} from '../lib/localWrites'
+import { channelStep, healDelay, isPostgresReady, takesLoad, wakePlan } from '../lib/realtime'
+import { onWrite } from '../lib/writeBus'
 import type { BoardData } from '../lib/types'
 
 // Tables in the supabase_realtime publication. hg_projects and hg_participants
@@ -35,42 +43,63 @@ export function useBoardData(projectId: string | null | undefined) {
   const [error, setError] = useState<string | null>(null)
   // Whether the realtime channel is subscribed (ruling R17), for the "Lifandi" dot.
   const [live, setLive] = useState(false)
-  // Only the newest request may write state, so a slow older response
-  // cannot overwrite a newer board.
+  // Numbers the load requests in the order they began.
   const requestRef = useRef(0)
+  // The newest request whose result was used, and the last request of an earlier project
+  // or mount. A finished load is used when it is newer than both (takesLoad), also while
+  // a newer one is on its way: one change sends several realtime events, and a load that
+  // every later event threw away is what made the board slow to follow.
+  const appliedRef = useRef(0)
+  const voidRef = useRef(0)
+  // Rows this browser wrote and shows already, kept until a load that began after them
+  // holds them.
+  const writesRef = useRef<LocalWrite[]>([])
   // When the last load began, or 0 after one that failed, for the wake rule.
   const loadAtRef = useRef(0)
 
   const reload = useCallback(async () => {
     if (!projectId) return
     const request = ++requestRef.current
-    loadAtRef.current = Date.now()
+    const began = Date.now()
+    loadAtRef.current = began
     try {
       const board = await loadBoard(projectId)
-      if (request !== requestRef.current) return
-      setData(board)
+      if (!takesLoad(request, appliedRef.current, voidRef.current)) return
+      appliedRef.current = request
+      writesRef.current = keepWrites(writesRef.current, began)
+      setData(applyWrites(board, writesRef.current))
       setError(null)
+      setLoading(false)
     } catch (e) {
-      if (request !== requestRef.current) return
+      // Only the newest request of this project reports a failure.
+      if (request !== requestRef.current || request <= voidRef.current) return
       // A failed load counts as no load, so the next wake tries again.
       loadAtRef.current = 0
       setError(e instanceof Error ? e.message : String(e))
-    } finally {
-      if (request === requestRef.current) setLoading(false)
+      setLoading(false)
     }
   }, [projectId])
 
   useEffect(() => {
     setData(null)
+    writesRef.current = []
     setError(null)
     setLive(false)
     if (!projectId) {
-      requestRef.current++
+      voidRef.current = requestRef.current
       setLoading(false)
       return
     }
     setLoading(true)
     void reload()
+
+    // A write of this browser shows at once; the load that follows confirms it.
+    const offWrite = onWrite((rows) => {
+      const mine = rowsOfProject(rows, projectId)
+      if (mine.length === 0) return
+      writesRef.current = [...writesRef.current, { rows: mine, at: Date.now() }]
+      setData((d) => (d ? applyRows(d, mine) : d))
+    })
 
     let active = true
     let timer: ReturnType<typeof setTimeout> | null = null
@@ -224,7 +253,8 @@ export function useBoardData(projectId: string | null | undefined) {
       window.removeEventListener('focus', onShow)
       window.removeEventListener('online', onShow)
       window.removeEventListener('pointerdown', onPress, true)
-      requestRef.current++
+      offWrite()
+      voidRef.current = requestRef.current
       if (channel) void supabase.removeChannel(channel)
     }
   }, [projectId, reload])
