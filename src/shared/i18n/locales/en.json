@@ -521,6 +521,10 @@
       "undo": "Undo",
       "cancel": "Cancel"
     },
+    "bottom": {
+      "label": "Actions",
+      "mine": "With you"
+    },
     "top": {
       "project": "Project",
       "counters": "Status filter",

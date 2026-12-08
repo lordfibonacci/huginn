@@ -96,6 +96,10 @@
       "zoomLevel": "Aðdráttur",
       "zoomOut": "Minnka"
     },
+    "bottom": {
+      "label": "Aðgerðir",
+      "mine": "Hjá þér"
+    },
     "card": {
       "actionsMine_one": "{{count}} hjá þér",
       "actionsMine_other": "{{count}} hjá þér",

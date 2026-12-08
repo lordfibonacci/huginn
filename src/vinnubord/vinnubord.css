@@ -583,6 +583,18 @@
   --hg-clear-pad: 0 10px;
   --hg-clear-size: 12.5px;
 
+  /* ---------- Bottom bar (phones) ---------- */
+  --hg-bot-h: 60px;
+  --hg-bot-pad-x: 6px;
+  --hg-bot-gap: 4px;
+  --hg-bot-icon: 18px;
+  --hg-bot-text-size: 11px;
+  --hg-bot-new-w: 52px;
+  --hg-bot-new-h: 44px;
+  --hg-radius-bot-new: 14px;
+  --hg-bot-badge-top: -8px;
+  --hg-bot-badge-overlap: 6px;
+
   /* ---------- New item sheet ---------- */
   --hg-new-w: 560px;
   --hg-new-pad: 22px;
@@ -1054,7 +1066,7 @@
 }
 .hg-notice button:hover, .hg-notice button:focus-visible { background: var(--hg-surface-2); outline: none; }
 @media (max-width: 767px) {
-  .hg-notice { bottom: var(--hg-control-stack); right: var(--hg-control-inset); max-width: none; }
+  .hg-notice { bottom: calc(var(--hg-control-stack) + var(--hg-bot-h)); right: var(--hg-control-inset); max-width: none; }
 }
 
 /* New item toast, inside the board area: centred above the control row, a
@@ -1980,6 +1992,51 @@
   .hg-mine-badge {
     position: absolute; top: var(--hg-filter-badge-offset); right: var(--hg-filter-badge-offset);
     min-width: var(--hg-filter-badge-size); height: var(--hg-filter-badge-size); padding: var(--hg-ddb-badge-pad);
+  }
+}
+
+/* ---------- Bottom bar: the buttons of a phone, under the board ----------
+   Rendered below 768 px only (BoardPage). A flex child after the board, so
+   the board ends above it. No z-index: a sheet (--hg-panel-z, --hg-new-z)
+   rises over it. It carries the bottom safe area for the whole page. */
+.hg-bot {
+  flex: none; display: flex; align-items: stretch; height: calc(var(--hg-bot-h) + var(--hg-safe-bottom));
+  padding: 0 calc(var(--hg-bot-pad-x) + var(--hg-safe-right)) var(--hg-safe-bottom) calc(var(--hg-bot-pad-x) + var(--hg-safe-left));
+  background: var(--hg-top-bg); border-top: 1px solid var(--hg-line); color: var(--hg-ink-2); font-family: var(--hg-font);
+}
+.hg-bot-btn {
+  flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--hg-bot-gap);
+  border: none; background: none; color: var(--hg-ink-2); font: inherit; font-size: var(--hg-bot-text-size); font-weight: 600; cursor: pointer;
+}
+.hg-bot-btn.hg-on { color: var(--hg-ink); }
+.hg-bot-btn:focus-visible, .hg-bot-new:focus-visible { outline: 2px solid var(--hg-pill-hover); outline-offset: -4px; }
+.hg-bot-icon { position: relative; display: grid; place-items: center; }
+.hg-bot svg {
+  width: var(--hg-bot-icon); height: var(--hg-bot-icon); stroke: currentColor; stroke-width: 1.8; fill: none; stroke-linecap: round;
+}
+.hg-bot-list circle { fill: currentColor; stroke: none; }
+.hg-bot-filter circle { fill: var(--hg-top-bg); }
+.hg-bot-text { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* The number on Hjá þér and on Síur: at the upper right of the icon. */
+.hg-bot-badge {
+  position: absolute; top: var(--hg-bot-badge-top); left: calc(100% - var(--hg-bot-badge-overlap));
+  min-width: var(--hg-filter-badge-size); height: var(--hg-filter-badge-size); padding: var(--hg-ddb-badge-pad);
+  border-radius: var(--hg-radius-mine-badge); background: var(--hg-ink); color: var(--hg-board);
+  font-size: var(--hg-mine-badge-size); font-style: normal; font-weight: 800; display: grid; place-items: center;
+}
+.hg-bot-badge-mine { background: var(--hg-coral); }
+.hg-bot-slot { flex: 1; display: grid; place-items: center; }
+.hg-bot-new {
+  width: var(--hg-bot-new-w); height: var(--hg-bot-new-h); display: grid; place-items: center; border: none; cursor: pointer;
+  border-radius: var(--hg-radius-bot-new); background: var(--hg-btn-primary-bg); color: var(--hg-btn-primary-ink);
+}
+.hg-bot-new svg { stroke-width: 2.2; }
+/* The bar carries the safe area, so nothing on the board adds it again:
+   the zoom control, the toast, the selection bar and the list read these. */
+@media (max-width: 767px) {
+  .hg-board-wrap {
+    --hg-safe-bottom: 0px;
+    --hg-control-stack: calc(2 * var(--hg-control-inset) + var(--hg-touch) + 2 * var(--hg-control-pad) + 2px);
   }
 }
 

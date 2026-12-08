@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useMediaQuery } from '../../shared/hooks/useMediaQuery'
+import { useIsMobile } from '../../shared/hooks/useIsMobile'
 import { useViewer } from '../hooks/useViewer'
 import { useActiveView } from '../hooks/useActiveView'
 import { useBoardData } from '../hooks/useBoardData'
@@ -27,6 +28,7 @@ import type { Item, View } from '../lib/types'
 import { itemsInView, viewCounts } from '../lib/views'
 import { DEFAULT_ZONE_COLOR, DEFAULT_ZONE_TITLE } from '../lib/zones'
 import { Board, type BoardHandle } from '../components/Board'
+import { BottomBar } from '../components/BottomBar'
 import { FilterSheet } from '../components/FilterSheet'
 import { ListDrawer } from '../components/ListDrawer'
 import { ItemPanel } from '../components/ItemPanel'
@@ -95,6 +97,8 @@ export function BoardPage() {
   // The filter sheet belongs to the two row bar: past 1024 px (a tablet
   // turned to landscape) its button is gone, so the sheet closes too.
   const narrow = useMediaQuery('(max-width: 1023px)')
+  // Below 768 px the bottom bar carries the buttons of the top bar.
+  const phone = useIsMobile()
   useEffect(() => {
     if (!narrow) setFiltersOpen(false)
   }, [narrow])
@@ -538,6 +542,21 @@ export function BoardPage() {
           onDone={newItemToast.dismiss}
         />
       </Board>
+      {phone && (
+        <BottomBar
+          listOpen={listShown}
+          onToggleList={toggleListWithReader}
+          mineCount={mineCount}
+          mineOpen={mineOpen}
+          onToggleMine={toggleMine}
+          onNewItem={() => setNewOpen(true)}
+          searchOn={filterApi.filter.q !== ''}
+          onSearch={() => setSearchRequest((n) => n + 1)}
+          picks={picks}
+          filterSheetOpen={filtersOpen}
+          onOpenFilters={() => setFiltersOpen(true)}
+        />
+      )}
       <PanelShell
         open={mineOpen || selectedItem !== null || openModuleRow !== null || openZoneRow !== null}
         onClose={closePanel}
