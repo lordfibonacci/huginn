@@ -3,7 +3,8 @@ import { useTranslation } from 'react-i18next'
 import { formatStamp, formatStampShort } from '../../../shared/lib/dateUtils'
 import { useAsyncAction } from '../../hooks/useAsyncAction'
 import { actionParts, answerView, answerWords, paragraphs } from '../../lib/actions'
-import { answerAction, markActionDone, snoozeAction, wakeAction, wakeItem } from '../../lib/api'
+import { answerDraft } from '../../lib/actionEdit'
+import { answerAction, changeAnswer, markActionDone, snoozeAction, wakeAction, wakeItem } from '../../lib/api'
 import { linkParts } from '../../lib/chat'
 import { readerSnooze, snoozeDay } from '../../lib/snooze'
 import { askOf, serviceIdOf, threadsByAction } from '../../lib/thread'
@@ -60,6 +61,10 @@ export function ActionReader({ action, item, participants, comments, viewerId, t
   // A sent answer keeps the controls locked until the refetch shows the action closed,
   // so the empty form is never live in between.
   const [sent, setSent] = useState(false)
+  // "Breyta svari": the answer form over a closed action, filled with the old answer.
+  // Nothing is written until a new answer is sent.
+  const [editing, setEditing] = useState(false)
+  const [was, setWas] = useState<'yes' | 'no' | null>(null)
 
   const act = (key: string, opts?: Record<string, unknown>) => t(`vinnubord.panel.act.${key}`, opts)
   const byId = (id: string | null) => participants.find((p) => p.user_id === id) ?? null
@@ -70,6 +75,7 @@ export function ActionReader({ action, item, participants, comments, viewerId, t
   const back = backLabel ?? act('back')
 
   const closed = action.done_at !== null || action.cancelled
+  const editForm = editing && !action.cancelled
   const serviceId = serviceIdOf(participants)
   const thread = useMemo(() => threadsByAction(comments).get(action.id) ?? [], [comments, action.id])
   const waiting = askOf(action, thread, serviceId).length > 0
@@ -88,24 +94,46 @@ export function ActionReader({ action, item, participants, comments, viewerId, t
           ? act('position', { index: index + 1, total: sequence.length })
           : ''
 
-  // Whenever the action turns closed or open again the fields clear and the lock lifts,
-  // so "Breyta svari" opens it with empty, live fields. Also on reopen, in case the
-  // refetch showed it closed before the write's promise settled.
+  // Whenever the action turns closed or open again the lock lifts and the fields clear,
+  // except under the edit form, whose text must survive the reopen between its two writes.
   useEffect(() => {
     setSent(false)
+    if (editing) return
     setNote('')
     setNoteOpen(false)
     setText('')
   }, [closed])
   const locked = busy || sent
 
+  const clearFields = () => {
+    setNote('')
+    setNoteOpen(false)
+    setText('')
+  }
+  const startEdit = () => {
+    const draft = answerDraft(action)
+    setText(draft.text)
+    setNote(draft.note)
+    setNoteOpen(draft.noteOpen)
+    setWas(draft.was)
+    setSent(false)
+    setEditing(true)
+  }
+  const cancelEdit = () => {
+    setEditing(false)
+    clearFields()
+  }
+  // Under the edit form a closed action takes the two writes; one left open by a failed
+  // second write takes the plain answer.
   const answer = (value: { answer?: 'yes' | 'no'; text?: string }) =>
-    void run(() => answerAction(action.id, value)).then((ok) => {
-      if (ok) setSent(true)
+    void run(() => (editForm && closed ? changeAnswer(action.id, value) : answerAction(action.id, value))).then((ok) => {
+      if (!ok) return
+      setSent(true)
+      if (editForm) cancelEdit()
     })
 
   let answerArea
-  if (closed) {
+  if (closed && !editForm) {
     const view = answerView(action)
     const words = view ? answerWords(view, t) : null
     const closer = byId(action.done_by) ?? byId(action.owner)
@@ -133,16 +161,21 @@ export function ActionReader({ action, item, participants, comments, viewerId, t
             {action.handled_at && !doneBy?.is_service && <p className="hg-ar-when">{act('handled')}</p>}
           </div>
           <span className="hg-ar-spacer" />
-          {!action.cancelled && (
-            <button
-              type="button"
-              className="hg-btn hg-btn-ghost"
-              disabled={busy}
-              onClick={() => void run(() => markActionDone(action.id, false))}
-            >
-              {act('change')}
-            </button>
-          )}
+          {!action.cancelled &&
+            (action.kind === 'check' ? (
+              <button
+                type="button"
+                className="hg-btn hg-btn-ghost"
+                disabled={busy}
+                onClick={() => void run(() => markActionDone(action.id, false))}
+              >
+                {act('reopen')}
+              </button>
+            ) : (
+              <button type="button" className="hg-btn hg-btn-ghost" disabled={busy} onClick={startEdit}>
+                {act('change')}
+              </button>
+            ))}
           {next ? (
             <button type="button" className="hg-btn hg-btn-primary" onClick={() => onGo(next)}>
               {act('next')}
@@ -155,7 +188,7 @@ export function ActionReader({ action, item, participants, comments, viewerId, t
         </div>
       </>
     )
-  } else if (snooze) {
+  } else if (snooze && !editForm) {
     const onAction = snooze.on === 'action'
     const reason = snooze.reason?.trim() ?? ''
     answerArea = (
@@ -208,6 +241,7 @@ export function ActionReader({ action, item, participants, comments, viewerId, t
             onChange={(e) => setText(e.target.value)}
           />
         )}
+        {editForm && was && <p className="hg-ar-when">{act('answerWas', { answer: act(was) })}</p>}
         <div className="hg-ar-btns">
           {action.kind === 'yesno' && (
             <>
@@ -235,13 +269,19 @@ export function ActionReader({ action, item, participants, comments, viewerId, t
             </button>
           )}
           <span className="hg-ar-spacer" />
-          <SnoozeMenu
-            up
-            today={today}
-            label={act('snooze')}
-            busy={locked}
-            onPick={(until, reason) => void run(() => snoozeAction(action.id, until, reason)).then((ok) => ok && onBack())}
-          />
+          {editForm ? (
+            <button type="button" className="hg-btn hg-btn-ghost" disabled={busy} onClick={cancelEdit}>
+              {act('cancelEdit')}
+            </button>
+          ) : (
+            <SnoozeMenu
+              up
+              today={today}
+              label={act('snooze')}
+              busy={locked}
+              onPick={(until, reason) => void run(() => snoozeAction(action.id, until, reason)).then((ok) => ok && onBack())}
+            />
+          )}
         </div>
       </>
     )

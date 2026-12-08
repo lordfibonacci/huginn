@@ -464,6 +464,14 @@ export async function answerAction(id: string, answer: { answer?: 'yes' | 'no'; 
   if (error) fail('Gat ekki vistað svarið.', error)
 }
 
+// A changed answer on a closed action. The database freezes the answer of a closed
+// action (hg_actions_fields), so it is reopened and answered again, two writes. If the
+// second one fails the action stays open, and a plain answerAction finishes it.
+export async function changeAnswer(id: string, answer: { answer?: 'yes' | 'no'; text?: string }): Promise<void> {
+  await markActionDone(id, false)
+  await answerAction(id, answer)
+}
+
 export async function snoozeAction(id: string, until: string, reason: string | null): Promise<void> {
   const { error } = await supabase
     .from('hg_actions')
