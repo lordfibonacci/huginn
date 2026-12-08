@@ -4,6 +4,7 @@ import { formatStampShort } from '../../shared/lib/dateUtils'
 import { actionParts, answerView, answerWords } from '../lib/actions'
 import { mineAsked, mineDone, mineNow, mineSnoozed, type BoardToday, type MineLine } from '../lib/mine'
 import { isSnoozed, snoozeDay } from '../lib/snooze'
+import { replyOf, serviceIdOf, threadsByAction } from '../lib/thread'
 import type { Action, BoardData, Comment, Item } from '../lib/types'
 import { ActionCheck, useActionDone } from './panel/ActionList'
 import { ActionReader } from './panel/ActionReader'
@@ -45,6 +46,8 @@ export function MinePanel({ data, viewerId, day, now, reading, onRead, onOpenIte
   const asked = mineAsked(data, viewerId)
   const later = mineSnoozed(data, viewerId, day.today)
   const done = mineDone(data, viewerId, now)
+  const threads = threadsByAction(data.comments)
+  const serviceId = serviceIdOf(data.participants)
 
   const openAction = reading?.kind === 'action' ? (data.actions.find((a) => a.id === reading.id) ?? null) : null
   const openQuestion = reading?.kind === 'question' ? (data.questions.find((q) => q.id === reading.id) ?? null) : null
@@ -89,6 +92,14 @@ export function MinePanel({ data, viewerId, day, now, reading, onRead, onOpenIte
         <>
           {l.item.title}
           {l.at && ` · ${t('vinnubord.mine.set', { when: formatStampShort(l.at) })}`}
+          {l.kind === 'action' && l.reply?.created_at && (
+            <>
+              {' · '}
+              <span className="hg-back-day">
+                {t('vinnubord.panel.act.replied', { when: formatStampShort(l.reply.created_at) })}
+              </span>
+            </>
+          )}
         </>
       ),
       kind,
@@ -133,6 +144,7 @@ export function MinePanel({ data, viewerId, day, now, reading, onRead, onOpenIte
 
   const snoozedRow = (s: { action: Action; item: Item; until: string; reason: string | null }) => {
     const reason = s.reason?.trim() ?? ''
+    const reply = replyOf(s.action, threads.get(s.action.id) ?? [], serviceId)
     return (
       <Row
         key={`snoozed:${s.action.id}`}
@@ -144,6 +156,7 @@ export function MinePanel({ data, viewerId, day, now, reading, onRead, onOpenIte
           <>
             <span className="hg-back-day">{t('vinnubord.panel.act.backOn', { day: snoozeDay(s.until) })}</span>
             {reason !== '' && ` · ${reason}`}
+            {reply?.created_at && ` · ${t('vinnubord.panel.act.replied', { when: formatStampShort(reply.created_at) })}`}
             {` · ${s.item.title}`}
           </>
         }

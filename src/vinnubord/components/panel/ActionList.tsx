@@ -1,3 +1,4 @@
+import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { formatStampShort } from '../../../shared/lib/dateUtils'
 import { useOptimisticToggle } from '../../hooks/useOptimisticToggle'
@@ -5,10 +6,12 @@ import { actionParts, answerView, answerWords, groupActions } from '../../lib/ac
 import { markActionDone } from '../../lib/api'
 import { isActionFresh } from '../../lib/reads'
 import { isBack, snoozeDay } from '../../lib/snooze'
-import type { Action, Participant } from '../../lib/types'
+import { askOf, replyOf, serviceIdOf, threadsByAction } from '../../lib/thread'
+import type { Action, Comment, Participant } from '../../lib/types'
 
 type Props = {
   actions: Action[]
+  comments: Comment[]
   participants: Participant[]
   today: string
   fresh: (createdAt: string | null, author: string | null) => boolean
@@ -21,22 +24,30 @@ type Group = 'active' | 'snoozed' | 'closed'
 // closed ones folded away. A check action keeps its check box at the front; a click
 // anywhere else on the row opens the reader. Active actions someone else added or
 // changed since the viewer last opened the item are marked new.
-export function ActionList({ actions, participants, today, fresh, onRead }: Props) {
+export function ActionList({ actions, comments, participants, today, fresh, onRead }: Props) {
   const { t } = useTranslation()
   const groups = groupActions(actions, today)
+  const threads = useMemo(() => threadsByAction(comments), [comments])
+  const serviceId = useMemo(() => serviceIdOf(participants), [participants])
   const byId = (id: string | null) => participants.find((p) => p.user_id === id) ?? null
-  const row = (group: Group) => (a: Action) => (
-    <ActionRow
-      key={a.id}
-      action={a}
-      group={group}
-      today={today}
-      owner={byId(a.owner)}
-      closer={byId(a.done_by)}
-      isNew={group === 'active' && isActionFresh(a, fresh)}
-      onRead={onRead}
-    />
-  )
+  const row = (group: Group) => (a: Action) => {
+    const thread = threads.get(a.id) ?? []
+    const threadNew = thread.some((c) => fresh(c.created_at, c.user_id))
+    return (
+      <ActionRow
+        key={a.id}
+        action={a}
+        group={group}
+        today={today}
+        owner={byId(a.owner)}
+        closer={byId(a.done_by)}
+        isNew={group === 'active' && (isActionFresh(a, fresh) || threadNew)}
+        asked={askOf(a, thread, serviceId).length > 0}
+        reply={replyOf(a, thread, serviceId)}
+        onRead={onRead}
+      />
+    )
+  }
   return (
     <>
       {groups.active.length > 0 && <ul className="hg-pn-list">{groups.active.map(row('active'))}</ul>}
@@ -63,6 +74,8 @@ type RowProps = {
   owner: Participant | null
   closer: Participant | null
   isNew: boolean
+  asked: boolean
+  reply: Comment | null
   onRead: (actionId: string) => void
 }
 
@@ -91,7 +104,7 @@ export function ActionCheck({ title, done, busy, onToggle }: CheckProps) {
   )
 }
 
-function ActionRow({ action, group, today, owner, closer, isNew, onRead }: RowProps) {
+function ActionRow({ action, group, today, owner, closer, isNew, asked, reply, onRead }: RowProps) {
   const { t } = useTranslation()
   const { checked: done, busy, error, toggle } = useActionDone(action)
   const parts = actionParts(action)
@@ -115,10 +128,15 @@ function ActionRow({ action, group, today, owner, closer, isNew, onRead }: RowPr
           <span className="hg-act-main">
             <div className="hg-act-title">{parts.title}</div>
             <div className="hg-act-meta">
-              <RowMeta action={action} group={group} today={today} closer={closer ?? owner} isNew={isNew} />
+              <RowMeta action={action} group={group} today={today} closer={closer ?? owner} isNew={isNew} asked={asked} reply={reply} />
             </div>
           </span>
-          {!quiet && <span className={`hg-kind hg-kind-${action.kind}`}>{t(`vinnubord.panel.act.kind.${action.kind}`)}</span>}
+          {!quiet &&
+            (asked ? (
+              <span className="hg-kind hg-kind-asked">{t('vinnubord.panel.act.askedChip')}</span>
+            ) : (
+              <span className={`hg-kind hg-kind-${action.kind}`}>{t(`vinnubord.panel.act.kind.${action.kind}`)}</span>
+            ))}
         </button>
       </div>
       {error && (
@@ -130,19 +148,30 @@ function ActionRow({ action, group, today, owner, closer, isNew, onRead }: RowPr
   )
 }
 
-type MetaProps = { action: Action; group: Group; today: string; closer: Participant | null; isNew: boolean }
+type MetaProps = {
+  action: Action
+  group: Group
+  today: string
+  closer: Participant | null
+  isNew: boolean
+  asked: boolean
+  reply: Comment | null
+}
 
 // The line under the title. Active: new, when it was added, "Komið aftur" for two days
 // after a snooze ran out. Snoozed: the day it comes back and the reason. Closed: the
 // answer, its note, who closed it and when.
-function RowMeta({ action, group, today, closer, isNew }: MetaProps) {
+function RowMeta({ action, group, today, closer, isNew, asked, reply }: MetaProps) {
   const { t } = useTranslation()
+  const repliedWhen = reply?.created_at ? formatStampShort(reply.created_at) : null
   if (group === 'snoozed') {
     const reason = action.snooze_reason?.trim() ?? ''
     return (
       <>
         <span className="hg-back-day">{t('vinnubord.panel.act.backOn', { day: snoozeDay(action.snoozed_until as string) })}</span>
         {reason !== '' && ` · ${reason}`}
+        {asked && ` · ${t('vinnubord.panel.act.askedChip')}`}
+        {reply && repliedWhen && ` · ${t('vinnubord.panel.act.replied', { when: repliedWhen })}`}
       </>
     )
   }
@@ -167,6 +196,12 @@ function RowMeta({ action, group, today, closer, isNew }: MetaProps) {
         <>
           {' · '}
           <span className="hg-back-day">{t('vinnubord.panel.act.isBack')}</span>
+        </>
+      )}
+      {repliedWhen && (
+        <>
+          {' · '}
+          <span className="hg-back-day">{t('vinnubord.panel.act.replied', { when: repliedWhen })}</span>
         </>
       )}
     </>

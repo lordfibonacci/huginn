@@ -59,6 +59,7 @@ export function StatusTab({ data, item, module, tone, label, fresh, freshActions
           </h3>
           <ActionList
             actions={actions}
+            comments={data.comments}
             participants={data.participants}
             today={day.today}
             fresh={fresh}

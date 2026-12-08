@@ -352,6 +352,8 @@
         "snoozedCount": "Snoozed ({{count}})",
         "backOn": "Back {{day}}",
         "isBack": "Back again",
+        "askedChip": "Asked",
+        "replied": "Claude answered {{when}}",
         "open": "Open {{title}}",
         "back": "Back",
         "position": "Action {{index}} of {{total}}",

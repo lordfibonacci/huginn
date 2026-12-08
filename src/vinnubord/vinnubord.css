@@ -1284,6 +1284,7 @@
 .hg-kind-yesno { color: var(--hg-gold); }
 .hg-kind-text { color: var(--hg-lilac); }
 .hg-kind-check { color: var(--hg-teal); }
+.hg-kind-asked { color: var(--hg-lilac); }
 .hg-ans-yes, .hg-ans-done, .hg-ans-text { color: var(--hg-teal); font-weight: 700; }
 .hg-ans-no { color: var(--hg-coral); font-weight: 700; }
 .hg-back-day { color: var(--hg-gold); }
