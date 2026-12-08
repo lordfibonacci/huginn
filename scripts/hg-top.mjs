@@ -134,12 +134,31 @@ async function wide(browser, w) {
   })
   const e = await measure(page)
   check(w, 'eight counters', e.docW <= e.vw && e.topScrollW <= e.vw && (w < 1280 || e.countsScroll <= e.countsClient), `${e.countsScroll} in ${e.countsClient}`)
-  // Review Focus 1: a long project name.
+  // Review Focus 1: a long project name, a long view name and picks on Pakki
+  // and Tögg. DOM only, like the counter clones, never clicked: the view name
+  // and the pick counts are the em badges the menus render.
   await page.evaluate(() => {
     document.querySelector('.hg-top-a .hg-proj').textContent = 'Fasteignasala Austurlands og nágrennis, aðalverkefni ársins'
+    const badge = (btn, text) => {
+      let em = btn.querySelector('em')
+      if (!em) {
+        em = document.createElement('em')
+        btn.insertBefore(em, btn.querySelector('svg'))
+      }
+      em.textContent = text
+      em.title = text
+      btn.classList.add('hg-on')
+    }
+    const viewName = 'Allt sem bíður eftir svari frá viðskiptavininum nú' // 50 characters
+    badge(document.querySelector('.hg-top-g .hg-view-ddb'), viewName)
+    for (const btn of document.querySelectorAll('.hg-top-g .hg-ddb:not(.hg-view-ddb)')) badge(btn, '3')
   })
   const l = await measure(page)
-  check(w, 'a long project name ends in an ellipsis', l.topScrollW <= l.vw && l.docW <= l.vw && l.newBtn.right <= l.vw && l.a.right <= l.vw / 2, JSON.stringify({ top: l.topScrollW, newRight: l.newBtn.right, a: l.a.right }))
+  const rowOne = await page.evaluate(() => ({
+    brand: document.querySelector('.hg-brand').getBoundingClientRect().right,
+    search: document.querySelector('.hg-top-s').getBoundingClientRect().left,
+  }))
+  check(w, 'a long project name and view name keep row one on screen', l.topScrollW <= l.vw && l.docW <= l.vw && l.newBtn.right <= l.vw && l.a.right <= l.vw / 2 && rowOne.brand <= rowOne.search, JSON.stringify({ top: l.topScrollW, newRight: l.newBtn.right, a: l.a.right, ...rowOne }))
   await ctx.close()
 }
 

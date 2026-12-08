@@ -58,7 +58,9 @@ const COUNT_ORDER: (keyof Counts)[] = ['unread', 'new', 'mine', 'others', 'build
 // second row, with "Hreinsa" last while a filter is on. Below 1024 px search
 // sits behind a magnifier button and the package, tag and view menus behind a
 // filter button that opens the filter sheet. The project is chosen in the
-// viewer menu. Below 768 px the bar is one row, the counters and the viewer menu, and BottomBar carries the buttons; the search field then opens as a second row. The bar sits outside the board element, so its clicks never
+// viewer menu. Below 768 px the bar is one row, the counters and the viewer
+// menu, and BottomBar carries the buttons; the search field then opens as a
+// second row. The bar sits outside the board element, so its clicks never
 // reach the board's pan or deselect.
 export function TopBar({
   project,
@@ -136,7 +138,7 @@ export function TopBar({
             </svg>
             <span className="hg-brand-name">Huginn</span>
           </span>
-          <span className="hg-proj">{project.name}</span>
+          <span className="hg-proj" title={project.name}>{project.name}</span>
         </div>
       )}
 
@@ -392,9 +394,9 @@ function ViewerMenu({
                   navigate(`/p/${e.target.value}`)
                 }}
               >
-                {projects.map((p) => (
-                  <option key={p.id} value={p.slug}>
-                    {p.name}
+                {projects.map((pr) => (
+                  <option key={pr.id} value={pr.slug}>
+                    {pr.name}
                   </option>
                 ))}
               </select>

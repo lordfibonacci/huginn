@@ -183,8 +183,12 @@ async function shots(browser, name, dev) {
       await page.waitForTimeout(900)
       await shot('5b-panel-half')
     }
-    await page.keyboard.press('Escape')
-    await page.waitForTimeout(600)
+    // One Esc only leaves a focused field (PanelShell), so press it until the
+    // panel is closed, at most three times: an open panel covers the list later.
+    for (let i = 0; i < 3 && (await page.locator('.hg-panel-open').count()); i++) {
+      await page.keyboard.press('Escape')
+      await page.waitForTimeout(600)
+    }
   } else console.log(name, 'no card on screen to tap')
   const sbtn = page.locator('.hg-search-btn, .hg-bot-search')
   if (await sbtn.isVisible()) {
@@ -271,7 +275,7 @@ async function shots(browser, name, dev) {
     await page.keyboard.press('Escape')
     await page.waitForTimeout(600)
   } else console.log(name, 'no open action on the first list rows, action shots skipped')
-  // The mine list: open it from the top bar button and close it again. Read only: it never opens a row
+  // The mine list: open it from its button (top bar or bottom bar) and close it again. Read only: it never opens a row
   // or presses an answer, check or snooze button.
   await page.keyboard.press('Escape')
   await page.waitForTimeout(500)

@@ -48,12 +48,12 @@ import { NoAccessPage } from './NoAccessPage'
 // view key is never cleared against a placeholder.
 const NO_VIEWS: View[] = []
 
-// When focus is inside the list drawer, move it to the top bar list button
-// before the drawer closes.
+// When focus is inside the list drawer, move it to the list button of either
+// bar before the drawer closes (only one of the two is rendered at any width).
 function focusListButton() {
   const active = document.activeElement
   if (!(active instanceof Element) || !active.closest('.hg-list')) return
-  document.querySelector<HTMLElement>('.hg-list-btn')?.focus()
+  document.querySelector<HTMLElement>('.hg-list-btn, .hg-bot-list')?.focus()
 }
 
 // The whiteboard of one project: the top bar with counters and filters, the
@@ -282,8 +282,8 @@ export function BoardPage() {
     setListOpen(false)
     boardRef.current?.peek(null)
   }, [setListOpen])
-  // The close button and Escape: focus inside the drawer goes back to the top
-  // bar list button, so it does not fall to the page when the drawer unmounts.
+  // The close button and Escape: focus inside the drawer goes back to the list
+  // button of either bar, so it does not fall to the page when the drawer unmounts.
   const closeList = useCallback(() => {
     focusListButton()
     hideList()
