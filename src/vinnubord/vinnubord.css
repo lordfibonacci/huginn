@@ -511,7 +511,10 @@
   --hg-reader-toc-pad-phone: 0 0 12px;
 
   /* ---------- Top bar and filter menus ---------- */
-  --hg-top-h: 64px;
+  /* Two rows from 1024 px: the padding twice, two touch high rows, the row gap and the border. */
+  --hg-top-pad-y: 10px;
+  --hg-top-row-gap: 8px;
+  --hg-top-h: calc(2 * var(--hg-top-pad-y) + 2 * var(--hg-touch) + var(--hg-top-row-gap) + 1px);
   --hg-top-size: 13px;
   --hg-top-pad-x: 20px;
   --hg-top-pad-x-phone: 12px;
@@ -526,12 +529,9 @@
   --hg-brand-mark: 28px;
   --hg-brand-mark-phone: 26px;
   --hg-proj-size: 14px;
-  --hg-proj-pad-phone: 0 12px;
-  --hg-proj-select-pad: 0 34px 0 14px;
-  --hg-proj-max-w-phone: 40vw;
-  --hg-proj-select-pad-tight: 0 8px;
+  /* The project select in the viewer menu never grows past this. */
+  --hg-proj-row-max-w: 190px;
   --hg-caret: 12px;
-  --hg-caret-inset: 12px;
   --hg-pill-bg: rgba(22, 30, 43, 0.8);
   --hg-pill-hover: #34435e;
   --hg-pill-on-bg: rgba(255, 255, 255, 0.1);
@@ -541,6 +541,8 @@
   --hg-pill-glow: 10px;
   --hg-count-size: 14px;
   --hg-count-pad-phone: 0 11px;
+  /* The counter row fades out over this width at its right edge, where it scrolls. */
+  --hg-counts-fade: 24px;
   /* The recently changed pill: a clock in place of the dot, no status tone. */
   --hg-count-recent-color: var(--hg-ink-2);
   --hg-count-recent-icon: 14px;
@@ -1657,11 +1659,12 @@
 }
 .hg-list-title { flex: 1; min-width: 0; margin: 0; font-size: var(--hg-list-title-size); font-weight: 800; }
 .hg-list-count { margin-left: var(--hg-list-meta-gap); font-size: var(--hg-list-meta-size); font-weight: 500; color: var(--hg-ink-3); }
-.hg-list-sort select, .hg-recent-row select {
+.hg-list-sort select, .hg-recent-row select, .hg-proj-row select {
   appearance: none; -webkit-appearance: none; height: var(--hg-list-sort-h); padding: var(--hg-list-sort-pad); border-radius: var(--hg-list-sort-radius);
   background: var(--hg-pill-bg); border: 1px solid var(--hg-line); color: var(--hg-ink-2); font: inherit; font-size: var(--hg-list-meta-size); cursor: pointer;
 }
-.hg-list-sort select:hover, .hg-list-sort select:focus-visible, .hg-recent-row select:hover, .hg-recent-row select:focus-visible { color: var(--hg-ink); border-color: var(--hg-pill-hover); outline: none; }
+.hg-list-sort select:hover, .hg-list-sort select:focus-visible, .hg-recent-row select:hover, .hg-recent-row select:focus-visible, .hg-proj-row select:hover, .hg-proj-row select:focus-visible { color: var(--hg-ink); border-color: var(--hg-pill-hover); outline: none; }
+.hg-proj-row select { min-width: 0; max-width: var(--hg-proj-row-max-w); text-overflow: ellipsis; color: var(--hg-ink); }
 .hg-list-close {
   width: var(--hg-touch); height: var(--hg-touch); display: grid; place-items: center; flex: none; padding: 0; border: none;
   background: none; color: var(--hg-ink-3); cursor: pointer; border-radius: var(--hg-radius-control-inner);
@@ -1714,42 +1717,46 @@
    (--hg-menu-z) open above the side panel, while the phone bottom sheet at full
    height still covers the bar itself. */
 .hg-top {
-  position: relative; flex: none; display: flex; align-items: center; gap: var(--hg-top-gap);
-  height: calc(var(--hg-top-h) + var(--hg-safe-top));
-  padding: var(--hg-safe-top) calc(var(--hg-top-pad-x) + var(--hg-safe-right)) 0 calc(var(--hg-top-pad-x) + var(--hg-safe-left));
+  position: relative; flex: none; display: grid; align-items: center;
+  /* Row one: the name gives way first (it ends in an ellipsis), the empty
+     fourth track takes what is left, the buttons keep their width. */
+  grid-template-columns: minmax(0, auto) auto auto minmax(0, 1fr) auto;
+  grid-template-areas: "a s g . b" "f f f f f";
+  gap: var(--hg-top-row-gap) var(--hg-top-gap);
+  padding: calc(var(--hg-top-pad-y) + var(--hg-safe-top)) calc(var(--hg-top-pad-x) + var(--hg-safe-right)) var(--hg-top-pad-y) calc(var(--hg-top-pad-x) + var(--hg-safe-left));
   background: var(--hg-top-bg);
   border-bottom: 1px solid var(--hg-top-border); color: var(--hg-ink); font-family: var(--hg-font); font-size: var(--hg-top-size);
 }
 .hg-top button, .hg-top select, .hg-top input { font: inherit; }
 .hg-top-a, .hg-top-g, .hg-top-b, .hg-top-s { display: flex; align-items: center; gap: var(--hg-top-gap); flex: none; }
-.hg-top-b { margin-left: auto; }
+.hg-top-a { grid-area: a; min-width: 0; }
+.hg-top-s { grid-area: s; }
+.hg-top-g { grid-area: g; }
+.hg-top-b { grid-area: b; }
 .hg-brand {
-  display: flex; align-items: center; gap: var(--hg-brand-gap); font-weight: 800; font-size: var(--hg-brand-size);
+  flex: none; display: flex; align-items: center; gap: var(--hg-brand-gap); font-weight: 800; font-size: var(--hg-brand-size);
   letter-spacing: -0.025em;
 }
 .hg-brand svg { width: var(--hg-brand-mark); height: var(--hg-brand-mark); fill: var(--hg-ink); }
 .hg-brand svg circle { fill: var(--hg-board); }
+/* The project name: text beside the raven. It is chosen in the viewer menu. */
 .hg-proj {
-  display: flex; align-items: center; min-height: var(--hg-touch); padding: var(--hg-pill-pad); border-radius: var(--hg-radius-control);
-  background: var(--hg-pill-bg); border: 1px solid var(--hg-line); font-weight: 700; font-size: var(--hg-proj-size); white-space: nowrap;
+  min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-weight: 700; font-size: var(--hg-proj-size); color: var(--hg-ink-2);
 }
-.hg-proj-select { position: relative; padding: 0; }
-.hg-proj-select select {
-  appearance: none; -webkit-appearance: none; min-height: var(--hg-touch); padding: var(--hg-proj-select-pad); border: none;
-  background: transparent; color: var(--hg-ink); font-weight: 700; font-size: var(--hg-proj-size); cursor: pointer;
-  border-radius: var(--hg-radius-control);
-}
-.hg-proj-select select:focus-visible { outline: 2px solid var(--hg-line); }
-.hg-proj-select select option { background: var(--hg-surface); }
-.hg-proj-select svg, .hg-ddb svg {
+.hg-ddb svg {
   width: var(--hg-caret); height: var(--hg-caret); stroke: currentColor; stroke-width: 1.6; fill: none;
   stroke-linecap: round; stroke-linejoin: round;
 }
-.hg-proj-select svg { position: absolute; right: var(--hg-caret-inset); pointer-events: none; color: var(--hg-ink-3); }
 
-/* Counters, the status filter. They scroll sideways when the bar is short of room. */
+/* Counters, the status filter: the second row. They scroll sideways when the
+   row is short of room, and fade out at the right edge so a cut pill reads
+   as more to come; the padding lets the last one scroll clear of the fade. */
 .hg-counts {
-  display: flex; align-items: center; gap: var(--hg-top-gap-phone); flex: 0 1 auto; min-width: 0; overflow-x: auto;
+  grid-area: f; display: flex; align-items: center; gap: var(--hg-top-gap-phone); min-width: 0; overflow-x: auto;
+  padding-right: var(--hg-counts-fade);
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - var(--hg-counts-fade)), transparent);
+  mask-image: linear-gradient(to right, #000 calc(100% - var(--hg-counts-fade)), transparent);
   scrollbar-width: none; -webkit-overflow-scrolling: touch;
 }
 .hg-counts::-webkit-scrollbar { display: none; }
@@ -1879,7 +1886,7 @@
 /* The shared LanguageToggle, sized for touch inside the menu. */
 .hg-lang button { min-width: var(--hg-touch); min-height: var(--hg-touch); }
 .hg-clear {
-  min-height: var(--hg-touch); padding: var(--hg-clear-pad); border: none; background: none; color: var(--hg-ink-3);
+  flex: none; min-height: var(--hg-touch); padding: var(--hg-clear-pad); border: none; background: none; color: var(--hg-ink-3);
   font-size: var(--hg-clear-size); cursor: pointer; white-space: nowrap; border-radius: var(--hg-radius-control-inner);
 }
 .hg-clear:hover, .hg-clear:focus-visible { color: var(--hg-ink); background: var(--hg-control-hover); outline: none; }
@@ -1930,11 +1937,11 @@
   .hg-zone-btn { display: none; }
 }
 
-/* Below 1024 px: two rows. Row one: brand, project | live dot, search button,
-   filter button, viewer, new item. Row two: the counters alone across the full
-   width, scrolling sideways. The package, tag and view menus live in the
-   filter sheet (the group is not rendered here). The search field opens as a
-   third row. */
+/* Below 1024 px: two rows of another kind. Row one: raven, project name |
+   mine, box, list, live dot, search button, filter button, viewer, new item.
+   Row two: the counters across the full width. The package, tag and view
+   menus live in the filter sheet (the group is not rendered here). The search
+   field opens as a third row. */
 @media (max-width: 1023px) {
   /* The side panel (768 to 1023 px) starts below both rows: two touch high
      rows, two row gaps (the closed search row is an empty track that still
@@ -1944,33 +1951,23 @@
     --hg-panel-top: calc(var(--hg-top-pad-top-phone) + 2 * var(--hg-touch) + 2 * var(--hg-top-gap-phone) + var(--hg-top-pad-bottom-phone) + 1px + var(--hg-safe-top) + 12px);
   }
   .hg-top {
-    height: auto; display: grid; grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr) auto;
     grid-template-areas: "a b" "f f" "s s"; gap: var(--hg-top-gap-phone);
     padding: calc(var(--hg-top-pad-top-phone) + var(--hg-safe-top)) calc(var(--hg-top-pad-x-phone) + var(--hg-safe-right)) var(--hg-top-pad-bottom-phone) calc(var(--hg-top-pad-x-phone) + var(--hg-safe-left));
   }
-  .hg-top-a { grid-area: a; min-width: 0; gap: var(--hg-top-gap-phone); }
-  .hg-top-b { grid-area: b; gap: var(--hg-top-gap-phone); }
-  .hg-counts { grid-area: f; }
-  .hg-top-s { grid-area: s; display: none; }
+  .hg-top-a, .hg-top-b { gap: var(--hg-top-gap-phone); }
+  .hg-top-s { display: none; }
   .hg-top-searching .hg-top-s { display: flex; }
-  /* 16 px keeps iOS from zooming into a focused field or select. */
-  .hg-top .hg-search, .hg-top .hg-proj-select select { font-size: var(--hg-fs-field); }
+  /* 16 px keeps iOS from zooming into a focused field. */
+  .hg-top .hg-search { font-size: var(--hg-fs-field); }
   .hg-search { width: 100%; }
   /* The list takes the whole board under the two row bar, opaque, no blur. */
   .hg-list { left: var(--hg-safe-left); right: var(--hg-safe-right); width: auto; background: var(--hg-board); backdrop-filter: none; -webkit-backdrop-filter: none; border-right: none; }
   .hg-list-row { min-height: var(--hg-touch); }
-  /* 16 px keeps iOS from zooming into the sort field. */
-  .hg-list-sort select, .hg-recent-row select { font-size: var(--hg-fs-field); }
+  /* 16 px keeps iOS from zooming into the sort field or a select of the menu. */
+  .hg-list-sort select, .hg-recent-row select, .hg-proj-row select { font-size: var(--hg-fs-field); }
   .hg-search-btn, .hg-filter-btn { display: grid; }
   .hg-brand svg { width: var(--hg-brand-mark-phone); height: var(--hg-brand-mark-phone); }
-  /* The box shrinks to what the row leaves and the name ends inside it: the
-     select must never reach over the buttons beside it. */
-  .hg-proj { min-width: 0; padding: var(--hg-proj-pad-phone); overflow: hidden; }
-  /* A name that is not a select: a block, so a long one ends in an ellipsis. */
-  .hg-proj:not(.hg-proj-select) { display: block; line-height: calc(var(--hg-touch) - 2px); text-overflow: ellipsis; }
-  .hg-proj-select { padding: 0; }
-  .hg-proj-select select { min-width: 0; max-width: var(--hg-proj-max-w-phone); text-overflow: ellipsis; }
-  .hg-proj-select select:focus-visible { outline-offset: -2px; }
   .hg-count { padding: var(--hg-count-pad-phone); }
 }
 /* Phones: the raven, the caret and the live dot give their place to the project name,
@@ -1978,8 +1975,6 @@
    The dot is clipped, not removed: a screen reader still hears the status. */
 @media (max-width: 479px) {
   .hg-brand { display: none; }
-  .hg-proj-select select { padding: var(--hg-proj-select-pad-tight); }
-  .hg-proj-select svg { display: none; }
   .hg-live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .hg-mine-btn { position: relative; width: var(--hg-touch); display: grid; padding: 0; }
   .hg-mine-badge {

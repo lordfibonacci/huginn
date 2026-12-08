@@ -49,14 +49,15 @@ type Props = {
 // unread, new, waiting on you, waiting on others, in build, on hold.
 const COUNT_ORDER: (keyof Counts)[] = ['unread', 'new', 'mine', 'others', 'build', 'parked']
 
-// The top bar above the board: brand, project switcher, the counters (which
-// are the status filter), search, the Hjá þér núna button, the Kassi button, package and tag menus, the view menu, "Hreinsa" while a
-// filter is on, the live dot, participants, the viewer menu and "+ Nýtt verk".
-// From 1024 px one row; below it two rows, the counters alone in the second
-// row scrolling sideways, search behind a magnifier button and the package,
-// tag and view menus behind a filter button that opens the filter sheet. It
-// sits outside the board element, so its clicks never reach the board's pan
-// or deselect.
+// The top bar above the board. From 1024 px two rows: brand, project name,
+// search, package and tag menus, the view menu, then the Hjá þér núna button,
+// the Kassi button, the list button, the live dot, participants, the viewer
+// menu and "+ Nýtt verk"; the counters (which are the status filter) fill the
+// second row, with "Hreinsa" last while a filter is on. Below 1024 px search
+// sits behind a magnifier button and the package, tag and view menus behind a
+// filter button that opens the filter sheet. The project is chosen in the
+// viewer menu. The bar sits outside the board element, so its clicks never
+// reach the board's pan or deselect.
 export function TopBar({
   project,
   projects,
@@ -83,7 +84,6 @@ export function TopBar({
   onToggleMine,
 }: Props) {
   const { t, i18n } = useTranslation()
-  const navigate = useNavigate()
   const narrow = useMediaQuery('(max-width: 1023px)')
   const [searchOpen, setSearchOpen] = useState(false)
   const searchRef = useRef<HTMLInputElement | null>(null)
@@ -128,23 +128,7 @@ export function TopBar({
           </svg>
           <span className="hg-brand-name">Huginn</span>
         </span>
-        {projects.length > 1 ? (
-          <label className="hg-proj hg-proj-select">
-            <span className="hg-sr">{t('vinnubord.top.project')}</span>
-            <select value={project.slug} onChange={(e) => navigate(`/p/${e.target.value}`)}>
-              {projects.map((p) => (
-                <option key={p.id} value={p.slug}>
-                  {p.name}
-                </option>
-              ))}
-            </select>
-            <svg viewBox="0 0 12 12" aria-hidden="true">
-              <path d="M3 4.5l3 3 3-3" />
-            </svg>
-          </label>
-        ) : (
-          <span className="hg-proj">{project.name}</span>
-        )}
+        <span className="hg-proj">{project.name}</span>
       </div>
 
       <div className="hg-counts" role="group" aria-label={t('vinnubord.top.counters')}>
@@ -183,6 +167,11 @@ export function TopBar({
             </button>
           )
         })}
+        {!narrow && filter.active && (
+          <button type="button" className="hg-clear" onClick={filter.clear}>
+            {t('vinnubord.top.clear')}
+          </button>
+        )}
       </div>
 
       <div className="hg-top-s">
@@ -228,11 +217,6 @@ export function TopBar({
             empty={t('vinnubord.top.noTags')}
           />
           {viewMenu}
-          {filter.active && (
-            <button type="button" className="hg-clear" onClick={filter.clear}>
-              {t('vinnubord.top.clear')}
-            </button>
-          )}
         </div>
       )}
 
@@ -325,7 +309,7 @@ export function TopBar({
             ))}
           </ul>
         )}
-        <ViewerMenu slug={project.slug} projectId={project.id} viewer={viewer} recent={recent} />
+        <ViewerMenu project={project} projects={projects} viewer={viewer} recent={recent} />
         <button type="button" className="hg-new" onClick={onNewItem} aria-label={t('vinnubord.top.newItem')}>
           <svg viewBox="0 0 16 16" aria-hidden="true">
             <path d="M8 3v10M3 8h10" />
@@ -337,19 +321,20 @@ export function TopBar({
   )
 }
 
-// The viewer's own avatar (ruling R4): project settings, language and sign out.
+// The viewer's own avatar (ruling R4): the project choice, project settings, language and sign out.
 function ViewerMenu({
-  slug,
-  projectId,
+  project,
+  projects,
   viewer,
   recent,
 }: {
-  slug: string
-  projectId: string
+  project: Project
+  projects: Project[]
   viewer: Props['viewer']
   recent: Props['recent']
 }) {
   const { t } = useTranslation()
+  const navigate = useNavigate()
   const { signOut } = useAuth()
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -375,7 +360,7 @@ function ViewerMenu({
   async function handleMarkAll() {
     setMarking(true)
     try {
-      await markAllRead(projectId)
+      await markAllRead(project.id)
       close()
     } catch (e) {
       // The menu stays open so the viewer can try again.
@@ -403,7 +388,25 @@ function ViewerMenu({
             <b>{name}</b>
             {viewer.email && viewer.email !== name && <span>{viewer.email}</span>}
           </p>
-          <Link className="hg-chip" to={`/p/${slug}/stillingar`} onClick={close}>
+          {projects.length > 1 && (
+            <label className="hg-menu-row hg-proj-row">
+              <span>{t('vinnubord.top.project')}</span>
+              <select
+                value={project.slug}
+                onChange={(e) => {
+                  close()
+                  navigate(`/p/${e.target.value}`)
+                }}
+              >
+                {projects.map((p) => (
+                  <option key={p.id} value={p.slug}>
+                    {p.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          <Link className="hg-chip" to={`/p/${project.slug}/stillingar`} onClick={close}>
             {t('vinnubord.top.settings')}
           </Link>
           <button type="button" className="hg-chip" disabled={marking} onClick={() => void handleMarkAll()}>
