@@ -492,7 +492,21 @@
       "set": "set {{when}}",
       "itemLine": "{{title}} waits on you",
       "itemLineMeta": "Nothing of yours is written on this card. Open it to see what it needs.",
-      "question": "Question from {{name}}"
+      "question": "Question from {{name}}",
+      "moved": "last moved {{when}}",
+      "itemWaited": "It waited on {{who}} until {{day}}.",
+      "open": "Waits on you ({{count}})",
+      "filterLabel": "Filter",
+      "filter": {
+        "all": "All ({{count}})",
+        "actions": "Actions ({{count}})",
+        "cards": "Cards ({{count}})"
+      },
+      "filterEmpty": "Nothing matches this filter.",
+      "sorts": {
+        "oldest": "Oldest first",
+        "newest": "Newest first"
+      }
     },
     "selection": {
       "count_one": "{{count}} card selected",

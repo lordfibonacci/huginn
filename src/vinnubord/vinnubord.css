@@ -436,6 +436,8 @@
   --hg-mine-empty-pad: 28px 0;
   --hg-mine-btn-pad: 0 10px;
   --hg-radius-mine-badge: 999px;
+  --hg-mine-bar-gap: 8px 12px;
+  --hg-mine-bar-margin: 0 0 6px;
 
   /* Module panel item rows and the comment box */
   --hg-mod-item-pad: 8px 12px;
@@ -1520,6 +1522,10 @@
 .hg-mine-lead { margin: var(--hg-mine-lead-margin); font-size: var(--hg-mine-lead-size); color: var(--hg-ink-3); }
 .hg-mine-body { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: var(--hg-mine-body-pad); padding-bottom: calc(var(--hg-mine-body-pad-bottom) + var(--hg-safe-bottom)); }
 .hg-mine-empty { padding: var(--hg-mine-empty-pad); color: var(--hg-ink-3); text-align: center; }
+/* The filter and the sort of the open list: one row that wraps on a narrow panel. */
+.hg-mine-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--hg-mine-bar-gap); margin: var(--hg-mine-bar-margin); }
+/* The sort is as tall as the filter buttons beside it. Two classes, so it wins over the list drawer's own rule further down. */
+.hg-mine-bar .hg-list-sort select { height: var(--hg-touch); border-radius: var(--hg-radius-chip); }
 
 /* ---------- Reader: replaces the panel content while an md or txt file is open ---------- */
 .hg-reader { display: flex; flex-direction: column; flex: 1; min-height: 0; }

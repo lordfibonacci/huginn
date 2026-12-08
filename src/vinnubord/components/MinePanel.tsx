@@ -3,9 +3,11 @@ import { useTranslation } from 'react-i18next'
 import { formatStampShort } from '../../shared/lib/dateUtils'
 import { actionParts, answerView, answerWords } from '../lib/actions'
 import { mineAsked, mineDone, mineNow, mineSnoozed, type BoardToday, type MineLine } from '../lib/mine'
+import { mineCounts, mineShown, waitedOn, MINE_FILTERS, MINE_SORTS, type MineSort } from '../lib/mineView'
 import { isSnoozed, snoozeDay } from '../lib/snooze'
 import { replyOf, serviceIdOf, threadsByAction } from '../lib/thread'
 import type { Action, BoardData, Comment, Item } from '../lib/types'
+import { useMinePrefs } from '../hooks/useMinePrefs'
 import { ActionCheck, useActionDone } from './panel/ActionList'
 import { ActionReader } from './panel/ActionReader'
 import { QuestionReader } from './panel/QuestionReader'
@@ -39,10 +41,19 @@ function nextOf(lines: MineLine[], id: string): MineOpen {
 // place; the list stays mounted under it (hidden), so scroll and the open folds
 // survive Til baka. The action and the question are looked up live, so an answer
 // shows here on the next refetch and a line whose row or card is gone goes back to
-// the list.
+// the list. The open list is the first folded group, filtered and sorted by the
+// viewer's stored choice (useMinePrefs), and the readers walk the shown lines.
 export function MinePanel({ data, viewerId, day, now, reading, onRead, onOpenItem }: Props) {
   const { t } = useTranslation()
   const lines = mineNow(data, viewerId, day.today)
+  const { prefs, setFilter, setSort, setOpen } = useMinePrefs(data.project.id)
+  const counts = mineCounts(lines)
+  const shown = mineShown(lines, prefs.filter, prefs.sort)
+  // The stamp that opens the grey line, with its separator, or nothing without a stamp.
+  const lineStamp = (key: 'set' | 'moved', at: string | null) => {
+    const when = at ? formatStampShort(at) : ''
+    return when === '' ? '' : `${t(`vinnubord.mine.${key}`, { when })} · `
+  }
   const asked = mineAsked(data, viewerId)
   const later = mineSnoozed(data, viewerId, day.today)
   const done = mineDone(data, viewerId, now)
@@ -65,13 +76,19 @@ export function MinePanel({ data, viewerId, day, now, reading, onRead, onOpenIte
 
   const row = (l: MineLine) => {
     if (l.kind === 'item') {
+      const waited = waitedOn(l.item, day.today)
       return (
         <Row
           key={`item:${l.item.id}`}
           short={short}
           name={name}
           title={t('vinnubord.mine.itemLine', { title: l.item.title })}
-          meta={t('vinnubord.mine.itemLineMeta')}
+          meta={
+            <>
+              {lineStamp('moved', l.at)}
+              {waited ? t('vinnubord.mine.itemWaited', waited) : t('vinnubord.mine.itemLineMeta')}
+            </>
+          }
           kind="item"
           kindLabel={kindWord('item')}
           onClick={() => onOpenItem(l.item.id)}
@@ -88,8 +105,8 @@ export function MinePanel({ data, viewerId, day, now, reading, onRead, onOpenIte
       short,
       name,
       title,
-      // The replied mark comes first: the meta is clamped to two lines, so a long
-      // card title would otherwise cut it on a phone.
+      // The replied mark comes first, then the stamp, then the card title, because the
+      // meta is clamped to two lines and a long card title would otherwise cut them.
       meta: (
         <>
           {l.kind === 'action' && l.reply?.created_at && (
@@ -100,8 +117,8 @@ export function MinePanel({ data, viewerId, day, now, reading, onRead, onOpenIte
               {' · '}
             </>
           )}
+          {lineStamp('set', l.at)}
           {l.item.title}
-          {l.at && ` · ${t('vinnubord.mine.set', { when: formatStampShort(l.at) })}`}
         </>
       ),
       // An ask line (the service user's) carries the asked chip in place of its kind.
@@ -205,7 +222,7 @@ export function MinePanel({ data, viewerId, day, now, reading, onRead, onOpenIte
         comments={data.comments}
         viewerId={viewerId}
         today={day.today}
-        sequence={lines.flatMap((l) => (l.kind === 'action' ? [l.action.id] : []))}
+        sequence={shown.flatMap((l) => (l.kind === 'action' ? [l.action.id] : []))}
         onGo={(id) => onRead({ kind: 'action', id })}
         onBack={() => onRead(null)}
         onOpenItem={() => onOpenItem(openItem.id)}
@@ -217,8 +234,8 @@ export function MinePanel({ data, viewerId, day, now, reading, onRead, onOpenIte
         question={openQuestion}
         item={openItem}
         participants={data.participants}
-        hasNext={nextOf(lines, openQuestion.id) !== null}
-        onNext={() => onRead(nextOf(lines, openQuestion.id))}
+        hasNext={nextOf(shown, openQuestion.id) !== null}
+        onNext={() => onRead(nextOf(shown, openQuestion.id))}
         onBack={() => onRead(null)}
         onOpenItem={() => onOpenItem(openItem.id)}
       />
@@ -233,7 +250,46 @@ export function MinePanel({ data, viewerId, day, now, reading, onRead, onOpenIte
           <p className="hg-mine-lead">{t('vinnubord.mine.lead')}</p>
         </header>
         <div className="hg-mine-body hg-pn-body">
-          {lines.length > 0 ? <ul className="hg-pn-list">{lines.map(row)}</ul> : <p className="hg-mine-empty">{t('vinnubord.mine.empty')}</p>}
+          {lines.length > 0 ? (
+            <>
+              <div className="hg-mine-bar">
+                <div className="hg-reader-mode" role="group" aria-label={t('vinnubord.mine.filterLabel')}>
+                  {MINE_FILTERS.map((f) => (
+                    <button key={f} type="button" aria-pressed={prefs.filter === f} onClick={() => setFilter(f)}>
+                      {t(`vinnubord.mine.filter.${f}`, { count: counts[f] })}
+                    </button>
+                  ))}
+                </div>
+                <label className="hg-list-sort">
+                  <span className="hg-sr">{t('vinnubord.list.sort')}</span>
+                  <select value={prefs.sort} onChange={(e) => setSort(e.target.value as MineSort)}>
+                    {MINE_SORTS.map((s) => (
+                      <option key={s} value={s}>
+                        {t(`vinnubord.mine.sorts.${s}`)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+              <details
+                className="hg-details"
+                open={prefs.open}
+                onToggle={(e) => {
+                  // The browser also fires toggle for a details created open: save only a change.
+                  if (e.currentTarget.open !== prefs.open) setOpen(e.currentTarget.open)
+                }}
+              >
+                <summary>{t('vinnubord.mine.open', { count: shown.length })}</summary>
+                {shown.length > 0 ? (
+                  <ul className="hg-pn-list">{shown.map(row)}</ul>
+                ) : (
+                  <p className="hg-mine-empty">{t('vinnubord.mine.filterEmpty')}</p>
+                )}
+              </details>
+            </>
+          ) : (
+            <p className="hg-mine-empty">{t('vinnubord.mine.empty')}</p>
+          )}
           {asked.length > 0 && (
             <details className="hg-details">
               <summary>{t('vinnubord.mine.asked', { count: asked.length })}</summary>

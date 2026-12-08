@@ -213,13 +213,27 @@
       "count_other": "{{count}} handtök",
       "done": "Afgreitt síðustu 7 daga ({{count}})",
       "empty": "Ekkert bíður þín núna.",
+      "filter": {
+        "actions": "Handtök ({{count}})",
+        "all": "Allt ({{count}})",
+        "cards": "Spjöld ({{count}})"
+      },
+      "filterEmpty": "Ekkert fellur undir þessa síu.",
+      "filterLabel": "Sía",
       "itemLine": "{{title}} bíður þín",
       "itemLineMeta": "Ekkert er skrifað á þig á þessu spjaldi. Opnaðu það til að sjá hvað það þarf.",
+      "itemWaited": "Beðið var eftir {{who}} til {{day}}.",
       "label": "Hjá þér núna",
       "lead": "Það sem þú einn getur svarað eða gert. Spurt, frestað og afgreitt er brotið saman neðst.",
+      "moved": "síðast hreyft {{when}}",
+      "open": "Bíður þín ({{count}})",
       "question": "Spurning frá {{name}}",
       "set": "sett {{when}}",
-      "snoozed": "Frestað ({{count}})"
+      "snoozed": "Frestað ({{count}})",
+      "sorts": {
+        "newest": "Nýjast fyrst",
+        "oldest": "Elst fyrst"
+      }
     },
     "newItem": {
       "body": "Texti",
