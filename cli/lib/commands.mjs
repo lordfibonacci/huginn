@@ -4,6 +4,7 @@ import { answerText } from './actions.mjs'
 import { getClient, getProject, getUser, loadBoard } from './client.mjs'
 import { resolveProject } from './config.mjs'
 import { oneLine, shortId } from './format.mjs'
+import { fetchablePath } from './mirror.mjs'
 import {
   ackAction,
   addAction,
@@ -36,7 +37,6 @@ import {
   wakeAction,
   wakeItem,
 } from './ops.mjs'
-import { fetchablePath } from './mirror.mjs'
 import { dayOf } from './snooze.mjs'
 import { PLAN_NAMES, STATUS_NAMES } from './status.mjs'
 import { pendingAsks, serviceIdOf } from './thread.mjs'

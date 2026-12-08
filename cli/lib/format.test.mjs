@@ -672,7 +672,7 @@ describe('unanswered', () => {
       actions: acts,
       comments: [comment('c1', 'u-c', '01'), comment('c2', 'u-h', '02', { action_id: 'a1' })],
     })
-    expect(unanswered(data)).toMatchObject({ asks: [], chat: [] })
+    expect(unanswered(data)).toEqual({ asks: [], chat: [], pictures: new Map() })
   })
 
   it('a question body keeps its lines and loses control characters', () => {
@@ -752,6 +752,10 @@ describe('unanswered', () => {
     const questions = unansweredJson(unanswered(d)).asks[0].questions
     expect(questions[0].pictures).toEqual([{ id: 'f1aaaaaa-0000-4000-8000-000000000001', name: 'skjaskot-2026-12-08-1432.png' }])
     expect(questions[1].pictures).toEqual([])
+    const chat = board(cards, { actions: acts, files: [withPicture('c3')], comments: [comment('c3', 'u-h', '03', { body: 'Skoðaðu' })] })
+    expect(unansweredJson(unanswered(chat)).chat[0].comment.pictures).toEqual([
+      { id: 'f1aaaaaa-0000-4000-8000-000000000001', name: 'skjaskot-2026-12-08-1432.png' },
+    ])
   })
 })
 
@@ -857,6 +861,25 @@ describe('questions in pull', () => {
     expect(lines[i + 2]).toBe('    Mynd: skjaskot-2026-12-08-1432.png #f1aaaaaa')
   })
 
+  it('a pending question with only a picture ends at the colon', () => {
+    const closed = { ...acts[0], done_at: '2026-12-07T12:00:00+00:00', done_by: 'u-h', handled_at: null }
+    const d = board(cards, { actions: [closed, acts[1], acts[2]], comments: [{ ...coms[0], body: '' }, coms[1], coms[2]], files: [{ ...PIC, comment_id: 'c1' }] })
+    const lines = statusMarkdown(d, participants, { today: TODAY }).split('\n')
+    const i = lines.findIndex((l) => l.endsWith('#a1, ósvöruð spurning í þræði'))
+    expect(i).toBeGreaterThan(0)
+    expect(lines[i + 1]).toBe('  - Spurning, H, 2026-12-07T10:01:00.000Z: #c1')
+    expect(lines[i + 2]).toBe('    Mynd: skjaskot-2026-12-08-1432.png #f1aaaaaa')
+  })
+
+  it('an empty pending question without a picture says so', () => {
+    const closed = { ...acts[0], done_at: '2026-12-07T12:00:00+00:00', done_by: 'u-h', handled_at: null }
+    const d = board(cards, { actions: [closed, acts[1], acts[2]], comments: [{ ...coms[0], body: '' }, coms[1], coms[2]] })
+    const lines = statusMarkdown(d, participants, { today: TODAY }).split('\n')
+    const i = lines.findIndex((l) => l.endsWith('#a1, ósvöruð spurning í þræði'))
+    expect(i).toBeGreaterThan(0)
+    expect(lines[i + 1]).toBe('  - Spurning, H, 2026-12-07T10:01:00.000Z: (tóm skilaboð, myndin vistaðist ekki) #c1')
+  })
+
   it('a board with only an asked card prints the section and the group', () => {
     const d = board([cards[0]], { actions: [acts[0]], comments: [coms[0]] })
     const out = statusMarkdown(d, participants, { today: TODAY })
@@ -900,6 +923,20 @@ describe('questions in pull', () => {
     const i = lines.indexOf('   H, 2026-12-07T10:01:00.000Z: Úr hallo@? #c1')
     expect(i).toBeGreaterThan(0)
     expect(lines[i + 1]).toBe('     Mynd: skjaskot-2026-12-08-1432.png #f1aaaaaa')
+  })
+
+  it('pull --for: a pending question with only a picture ends at the colon', () => {
+    const d = board(data.items, { actions: data.actions, comments: [{ ...coms[0], body: '' }, coms[1], coms[2]], files: [{ ...PIC, comment_id: 'c1' }] })
+    const lines = mineText(d, participants, 'u-c', TODAY).split('\n')
+    const i = lines.indexOf('   H, 2026-12-07T10:01:00.000Z: #c1')
+    expect(i).toBeGreaterThan(0)
+    expect(lines[i + 1]).toBe('     Mynd: skjaskot-2026-12-08-1432.png #f1aaaaaa')
+  })
+
+  it('pull --for: an empty pending question without a picture says so', () => {
+    const d = board(data.items, { actions: data.actions, comments: [{ ...coms[0], body: '' }, coms[1], coms[2]] })
+    const lines = mineText(d, participants, 'u-c', TODAY).split('\n')
+    expect(lines).toContain('   H, 2026-12-07T10:01:00.000Z: (tóm skilaboð, myndin vistaðist ekki) #c1')
   })
 
   it('pull --for the service user: an asked action it owns is in the list, not repeated in the footer', () => {

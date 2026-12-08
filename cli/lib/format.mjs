@@ -2,7 +2,7 @@ import { KIND_LABEL, actionParts, answerText } from './actions.mjs'
 import { STATUS_NAMES, isOpen, toneOf } from './status.mjs'
 import { boardToday, mineAsked, mineNow } from './mine.mjs'
 import { isSnoozed } from './snooze.mjs'
-import { EMPTY_MESSAGE, pictureLines, picturesByComment } from './files.mjs'
+import { EMPTY_MESSAGE, messageText, pictureLines, picturesByComment } from './files.mjs'
 import { askOf, pendingAsks, replyOf, serviceIdOf, threadsByAction } from './thread.mjs'
 
 // Readable output of the CLI. Everything here is deterministic: the same data and the same day give the same string byte for byte (ISO dates, stable sorts, the day is a parameter).
@@ -163,7 +163,7 @@ export function unhandledAnswers(data) {
 
 // "- H, 2026-12-07T10:00:00.000Z: Nei, af því. Má þetta standa? (Verk i02 #i02) #a9"
 // One end mark of the answer is dropped, so "Nei takk." does not read "Nei takk..".
-function answerLine(action, data, participants, threads, serviceId, pictures) {
+function answerLine(action, data, participants, threads, serviceId, pictures = new Map()) {
   const item = (data.items ?? []).find((i) => i.id === action.item_id)
   const card = item ? `${oneLine(item.title)} #${shortId(item.id)}` : `? #${shortId(action.item_id)}`
   const title = oneLine(partsOf(action).title)
@@ -173,10 +173,13 @@ function answerLine(action, data, participants, threads, serviceId, pictures) {
   if (pending.length === 0) return [line]
   return [
     `${line}, ósvöruð spurning í þræði`,
-    ...pending.flatMap((q) => [
-      `  - Spurning, ${shortOf(q.user_id, participants)}, ${oneLine(iso(q.created_at))}: ${oneLine(q.body)} #${shortId(q.id)}`,
-      ...pictureLines(pictures.get(q.id) ?? [], '    '),
-    ]),
+    ...pending.flatMap((q) => {
+      const pics = pictures.get(q.id) ?? []
+      return [
+        `  - Spurning, ${shortOf(q.user_id, participants)}, ${oneLine(iso(q.created_at))}:${messageText(oneLine(q.body), pics)} #${shortId(q.id)}`,
+        ...pictureLines(pics, '    '),
+      ]
+    }),
   ]
 }
 
@@ -240,8 +243,9 @@ export function mineText(data, participants, userId, today) {
     } else if (l.kind === 'ask') {
       out.push(`${n} Spurt í handtaki: ${oneLine(partsOf(l.action).title)} #${shortId(l.action.id)}`, card)
       for (const q of l.asks) {
-        out.push(`   ${shortOf(q.user_id, participants)}, ${oneLine(iso(q.created_at))}: ${oneLine(q.body)} #${shortId(q.id)}`)
-        out.push(...pictureLines(pictures.get(q.id) ?? [], '     '))
+        const pics = pictures.get(q.id) ?? []
+        out.push(`   ${shortOf(q.user_id, participants)}, ${oneLine(iso(q.created_at))}:${messageText(oneLine(q.body), pics)} #${shortId(q.id)}`)
+        out.push(...pictureLines(pics, '     '))
       }
     } else if (l.kind === 'question') {
       out.push(`${n} Spurning: ${oneLine(l.question.body)} #${shortId(l.question.id)}`, card)

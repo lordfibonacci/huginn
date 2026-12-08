@@ -8,8 +8,8 @@ import {
   BODY_WARN_CHARS,
   MIRROR_MAX_BYTES,
   boardWarnings,
-  fetchablePath,
   bodyWarnings,
+  fetchablePath,
   itemSlug,
   itemsToMirror,
   mirrorTargets,
@@ -280,7 +280,9 @@ describe('planMirror', () => {
       [`${slug}/upptaka.mp4.pointer.json`, 'pointer'],
       ['STATUS.md', 'write'],
     ])
-    expect(plan[0].content.slice(plan[0].content.indexOf('## Skrár'))).not.toContain('skjaskot')
+    const listed = plan[0].content.indexOf('## Skrár')
+    expect(listed).toBeGreaterThanOrEqual(0)
+    expect(plan[0].content.slice(listed)).not.toContain('skjaskot')
     const only = fullBoard()
     only.files = [file('f9000000-0009', ITEM_ID, 'skjaskot-2026-12-08-1432.png', 2048, { comment_id: 'k1000000-0001' })]
     const alone = planMirror(only, new Map(), { now: NOW })

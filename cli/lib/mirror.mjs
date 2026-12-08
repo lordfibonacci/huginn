@@ -375,8 +375,11 @@ function actionBlock(a, participants, withPayload, today, thread = [], serviceId
 // item.md: what is open on the item. A done plan and a closed action are one
 // line each, their full text is in saga.md. Rows may be the whole board's
 // arrays; they are filtered to this item. extra carries the module row, the
-// file targets from fileTargets and today ('YYYY-MM-DD'): a snooze is printed
-// only while it runs on that day, without today never.
+// file targets from fileTargets, today ('YYYY-MM-DD'): a snooze is printed
+// only while it runs on that day, without today never, the comments (the
+// threads of the actions and the chat of the card) and pictures (from
+// picturesByComment). pictures must be given whenever comments is, or a
+// message with only a picture reads as one whose picture was lost.
 export function renderItemMd(item, plans, actions, questions, rulings, participants, extra = {}) {
   const { module = null, files = [], today = null } = extra
   const pictures = extra.pictures ?? new Map()
@@ -477,7 +480,10 @@ export function renderItemMd(item, plans, actions, questions, rulings, participa
 
 // saga.md: what is closed on the item, done plans with their rulings and
 // closed actions with their text. A payload is never written here, only its
-// length. Returns null when nothing on the item is closed.
+// length. Returns null when nothing on the item is closed. extra carries the
+// comments (the threads of the actions) and pictures (from picturesByComment).
+// pictures must be given whenever comments is, or a message with only a
+// picture reads as one whose picture was lost.
 export function renderSagaMd(item, plans, actions, rulings, participants, extra = {}) {
   const donePlans = plansOf(item, plans).filter((p) => p.status === 'done')
   const closedActions = closedActionsOf(item, actions)
@@ -540,18 +546,18 @@ function folderFor(item, folders, claimed) {
   return want
 }
 
-function itemTargets(item, data, slug, withFiles, today) {
+function itemTargets(item, data, slug, withFiles, today, pictures) {
   const files = fileTargets(item, data.files ?? [], data.project?.id)
   const module = (data.modules ?? []).find((m) => m.id === item.module_id) ?? null
   const content = renderItemMd(item, data.plans ?? [], data.actions ?? [], data.questions ?? [], data.rulings ?? [], data.participants ?? [], {
     module,
     files,
     comments: data.comments ?? [],
-    pictures: picturesByComment(data.files ?? []),
+    pictures,
     today,
   })
   const targets = [{ path: `${slug}/${ITEM_FILE}`, kind: 'md', source: ITEM_FILE, content, files }]
-  const saga = renderSagaMd(item, data.plans ?? [], data.actions ?? [], data.rulings ?? [], data.participants ?? [], { comments: data.comments ?? [], pictures: picturesByComment(data.files ?? []) })
+  const saga = renderSagaMd(item, data.plans ?? [], data.actions ?? [], data.rulings ?? [], data.participants ?? [], { comments: data.comments ?? [], pictures })
   if (saga) targets.push({ path: `${slug}/${HISTORY_FILE}`, kind: 'md', source: HISTORY_FILE, content: saga })
   if (!withFiles) return targets
   for (const f of files) {
@@ -578,16 +584,17 @@ export function mirrorTargets(data, now, folders = []) {
   const mirrored = itemsToMirror(data, now).sort(byCreated)
   const ids = new Set(mirrored.map((i) => i.id))
   const today = dayOf(now)
+  const pictures = picturesByComment(data.files ?? [])
   for (const item of mirrored) {
     const slug = folderFor(item, folders, claimed)
     claimed.add(slug)
-    targets.push(...itemTargets(item, data, slug, true, today))
+    targets.push(...itemTargets(item, data, slug, true, today, pictures))
   }
   for (const item of (data.items ?? []).filter((i) => !ids.has(i.id)).sort(byCreated)) {
     const slug = folderFor(item, folders, claimed)
     if (!folders.includes(slug)) continue
     claimed.add(slug)
-    targets.push(...itemTargets(item, data, slug, false, today))
+    targets.push(...itemTargets(item, data, slug, false, today, pictures))
   }
   const status = statusMarkdown(data, data.participants ?? [], { today, all: true })
   targets.push({ path: STATUS_FILE, kind: 'md', source: STATUS_FILE, content: status })
