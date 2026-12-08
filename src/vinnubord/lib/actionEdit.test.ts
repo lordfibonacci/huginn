@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { answerDraft, editStage, moveTargets } from './actionEdit'
+import { answerDraft, editStage, endsEdit, moveTargets } from './actionEdit'
 import type { Participant } from './types'
 
 describe('answerDraft', () => {
@@ -93,5 +93,32 @@ describe('editStage', () => {
   it('a cancelled action has no edit', () => {
     expect(editStage(true, false, { done_at: '2026-12-08T10:00:00Z', cancelled: true })).toBe('none')
     expect(editStage(true, true, { done_at: null, cancelled: true })).toBe('none')
+  })
+})
+
+describe('endsEdit', () => {
+  const shut = { done_at: '2026-12-08T10:00:00Z', cancelled: false }
+  const open = { done_at: null, cancelled: false }
+
+  it('a changed answer still on its way keeps the edit', () => {
+    expect(endsEdit(true, true, true, shut)).toBe(false)
+  })
+
+  it('the second write failed and the row reads open: the typed text stays', () => {
+    expect(endsEdit(true, true, false, open)).toBe(false)
+  })
+
+  it('the reopen landed but the row reads closed after the writes: the closed view takes over', () => {
+    expect(endsEdit(true, true, false, shut)).toBe(true)
+    expect(endsEdit(true, true, false, { done_at: null, cancelled: true })).toBe(true)
+  })
+
+  it('the edit form before any write is not ended', () => {
+    expect(endsEdit(true, false, false, shut)).toBe(false)
+  })
+
+  it('no edit has nothing to end', () => {
+    expect(endsEdit(false, false, false, shut)).toBe(false)
+    expect(endsEdit(false, true, false, shut)).toBe(false)
   })
 })

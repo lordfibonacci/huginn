@@ -1,4 +1,4 @@
-// What the reader's answer area starts from when a closed action is edited, where that edit stands, and who an open action can be handed to.
+// What the reader's answer area starts from when a closed action is edited, where that edit stands and when it ends, and who an open action can be handed to.
 import type { Action, Participant } from './types'
 
 export type AnswerDraft = { text: string; note: string; noteOpen: boolean; was: 'yes' | 'no' | null }
@@ -24,6 +24,20 @@ export function editStage(
 ): EditStage {
   if (!editing || action.cancelled) return 'none'
   return !reopened && action.done_at !== null ? 'form' : 'open'
+}
+
+// Whether an edit whose reopen landed here is over: the writes are done and the row reads
+// closed. The second write was refused (closed by someone else, or an earlier answer of
+// this edit that did land), or a later load or send brought the closed row. The plain form
+// can no longer finish it, so the closed view takes over. While the writes run (busy) the
+// row still reads closed and the edit goes on; a row that reads open keeps the typed text.
+export function endsEdit(
+  editing: boolean,
+  reopened: boolean,
+  busy: boolean,
+  action: Pick<Action, 'done_at' | 'cancelled'>,
+): boolean {
+  return editing && reopened && !busy && (action.done_at !== null || action.cancelled)
 }
 
 // Everyone but the current owner, in the order given. The service user always reads Claude.

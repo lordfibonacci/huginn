@@ -68,7 +68,8 @@ export function useBoardData(projectId: string | null | undefined) {
       appliedRef.current = request
       writesRef.current = keepWrites(writesRef.current, began)
       setData(applyWrites(board, writesRef.current))
-      setError(null)
+      // An older load may show its board, but only the newest request clears the notice.
+      if (request === requestRef.current) setError(null)
       setLoading(false)
     } catch (e) {
       // Only the newest request of this project reports a failure.

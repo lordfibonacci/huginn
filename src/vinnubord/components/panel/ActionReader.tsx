@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { formatStamp, formatStampShort } from '../../../shared/lib/dateUtils'
 import { useAsyncAction } from '../../hooks/useAsyncAction'
 import { actionParts, answerView, answerWords, paragraphs } from '../../lib/actions'
-import { answerDraft, editStage, moveTargets } from '../../lib/actionEdit'
+import { answerDraft, editStage, endsEdit, moveTargets } from '../../lib/actionEdit'
 import { answerAction, changeAnswer, markActionDone, moveAction, snoozeAction, wakeAction, wakeItem } from '../../lib/api'
 import { linkParts } from '../../lib/chat'
 import { readerSnooze, snoozeDay } from '../../lib/snooze'
@@ -133,8 +133,15 @@ export function ActionReader({ action, item, participants, comments, viewerId, t
     setReopened(false)
     clearFields()
   }
-  // The edit form takes the two writes; once the reopen has landed (a failed second
-  // write) the ordinary form takes the plain answer.
+  // A changed answer whose writes are done over a row that reads closed is over (endsEdit):
+  // the closed view shows the true answer, and a plain send would only be refused. On a
+  // normal success the send's own cancelEdit below does the same, so either runs first.
+  useEffect(() => {
+    if (endsEdit(editing, reopened, busy, action)) cancelEdit()
+  }, [editing, reopened, busy, closed])
+  // The edit form takes the two writes. Once the reopen has landed here (a failed second
+  // write), or the row reads open, the ordinary form takes the plain answer. Each write
+  // announces its row, and the load confirms it.
   const answer = (value: { answer?: 'yes' | 'no'; text?: string }) =>
     void run(() =>
       editForm ? changeAnswer(action.id, value, () => setReopened(true)) : answerAction(action.id, value),

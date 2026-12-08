@@ -18,12 +18,13 @@ type Props = {
 }
 
 // One question to the viewer, read and answered in the frame of the action reader.
-// The question is looked up live by the parent, so the answer shows on the next refetch.
+// The question is looked up live by the parent, so the answer shows as soon as the write
+// announces its row; the load confirms it.
 export function QuestionReader({ question, item, participants, hasNext, onNext, onBack, onOpenItem }: Props) {
   const { t } = useTranslation()
   const { busy, error, run } = useAsyncAction()
   const [text, setText] = useState('')
-  // A sent answer keeps the form locked until the refetch shows the question answered.
+  // A sent answer keeps the form locked until the announced row shows the question answered.
   const [sent, setSent] = useState(false)
   const act = (key: string, opts?: Record<string, unknown>) => t(`vinnubord.panel.act.${key}`, opts)
   const parts = actionParts({ title: null, body: question.body, advice: null })

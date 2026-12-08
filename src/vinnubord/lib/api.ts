@@ -392,7 +392,25 @@ async function cardRow(itemId: string): Promise<LocalRow[]> {
   return data ? [{ list: 'items', row: data as Item }] : []
 }
 
+// The action row after a guarded write was refused, with its card when the action is
+// closed (a close may have moved the card). The error arrives with the true row, so the
+// screen never contradicts the database after a refused write. A failed read is no error:
+// the refetch brings the rows.
+async function actionRows(id: string): Promise<LocalRow[]> {
+  const { data } = await supabase.from('hg_actions').select('*').eq('id', id).maybeSingle()
+  if (!data) return []
+  const row = data as Action
+  return [{ list: 'actions', row }, ...(row.done_at !== null ? await cardRow(row.item_id) : [])]
+}
+
 const CLOSED_ALREADY = 'Handtakið er þegar afgreitt.'
+
+// A guarded write that changed no row: the action is closed. Its true row is announced
+// first, then the write fails.
+async function refused(id: string): Promise<never> {
+  announce(await actionRows(id))
+  fail(CLOSED_ALREADY, null)
+}
 
 export async function updateItem(id: string, patch: ItemPatch): Promise<void> {
   const userId = await currentUserId()
@@ -496,7 +514,7 @@ async function writeAnswer(id: string, answer: { answer?: 'yes' | 'no'; text?: s
     .select('*')
   if (error) fail('Gat ekki vistað svarið.', error)
   const row = data?.[0] as Action | undefined
-  if (!row) fail(CLOSED_ALREADY, null)
+  if (!row) return refused(id)
   return row
 }
 
@@ -530,8 +548,14 @@ export async function changeAnswer(
   try {
     row = await writeAnswer(id, answer)
   } catch (e) {
-    // The action is open now and the screen must say so: the caller keeps the typed text.
-    if (reopened) announce([{ list: 'actions', row: reopened }])
+    // The second write did not reach a row. When it was refused, writeAnswer announced the
+    // true row already (closed by someone else in between), and the reopened row would
+    // contradict it. Any other failure leaves the action open, and the screen must say so:
+    // the caller keeps the typed text. Should that write have landed and only its answer
+    // been lost, the next send or load brings the closed row and the reader ends the edit.
+    if (reopened && !(e instanceof Error && e.message === CLOSED_ALREADY)) {
+      announce([{ list: 'actions', row: reopened }])
+    }
     throw e
   }
   announce([{ list: 'actions', row }, ...(await cardRow(row.item_id))])
@@ -546,7 +570,7 @@ export async function snoozeAction(id: string, until: string, reason: string | n
     .select('*')
   if (error) fail('Gat ekki frestað handtakinu.', error)
   const row = data?.[0] as Action | undefined
-  if (!row) fail(CLOSED_ALREADY, null)
+  if (!row) return refused(id)
   announce([{ list: 'actions', row }])
 }
 
@@ -573,7 +597,7 @@ export async function moveAction(id: string, owner: string): Promise<void> {
     .select('*')
   if (error) fail('Gat ekki fært handtakið.', error)
   const row = data?.[0] as Action | undefined
-  if (!row) fail(CLOSED_ALREADY, null)
+  if (!row) return refused(id)
   announce([{ list: 'actions', row }, ...(await cardRow(row.item_id))])
 }
 

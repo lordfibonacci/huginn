@@ -33,7 +33,8 @@ function linkify(body: string): ReactNode[] {
 // The chat of one action, at the end of the reader's body: its messages and,
 // while the action is open, a field to ask Claude or save a note. The draft is
 // this component's own state, so a realtime refetch keeps it. A sent message
-// shows when the board refetches; nothing is added here by hand.
+// shows when the write announces its row, and the load confirms it; nothing is
+// added here by hand.
 export function ActionThread({ action, item, thread, participants, viewerId, waiting }: Props) {
   const { t } = useTranslation()
   const { busy, error, run } = useAsyncAction()
@@ -51,7 +52,7 @@ export function ActionThread({ action, item, thread, participants, viewerId, wai
   // On a phone the field sits in the scrolling column; keep it on screen.
   const reveal = () => composeRef.current?.scrollIntoView?.({ block: 'nearest' })
 
-  // The row of a send arrives with the refetch and pushes the block down:
+  // The row of a send arrives when the write announces it and pushes the block down:
   // bring it back into view once, for the viewer's own send only.
   const revealOnRow = useRef(false)
   useEffect(() => {
