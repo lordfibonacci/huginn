@@ -1,7 +1,7 @@
 # Huginn: spjöld í fullri sýn á síma og til baka (hönnunarskjal)
 
 Dagsetning: 2026-12-08
-Staða: samþykkt af Heimi 2026-12-08, bíður byggingar. Plan: `docs/superpowers/plans/2026-12-08-full-syn-og-til-baka.md`.
+Staða: samþykkt af Heimi 2026-12-08, byggt (sjá docs/progress/38-full-syn-og-til-baka.md). Plan: `docs/superpowers/plans/2026-12-08-full-syn-og-til-baka.md`.
 Spjöld í Huginn (verkefnið metta): „Huginn: spjöld á síma í fullri sýn með Loka neðst“ (50bc49be) og „Huginn: back takkinn á Android lokar forritinu“ (627c6f1d). Eitt plan nær yfir bæði.
 Stærð: verkefni, ekki „small task“: sameiginleg skel allra spjalda, nýtt ástand í `BoardPage`, saga vafrans og tvö prófunarskrift. Eitt plan, byggt í Opus lotu.
 Heimili skjalsins: `docs/superpowers/specs/` í Huginn repoinu. Allar slóðir hér eru í því repoi.
