@@ -212,6 +212,13 @@ export function storagePathOk(file, projectId, itemId) {
 
 export const BAD_STORAGE_PATH = 'Storage slóð skrárinnar er ekki í möppu verkefnisins og verksins, skráin var ekki sótt.'
 
+// file get: the storage path of a row, or an error when it is not in the
+// folder of its own project and card (the rule of the mirror).
+export function fetchablePath(file, projectId) {
+  if (!storagePathOk(file, projectId, file.item_id)) throw new Error(BAD_STORAGE_PATH)
+  return file.storage_path
+}
+
 // Where each file of an item goes. kind: 'copy' (written next to item.md),
 // 'pointer' (name is the pointer file), 'repo' (already in the repo, only
 // listed) or 'invalid' (storage_path fails storagePathOk, never downloaded).

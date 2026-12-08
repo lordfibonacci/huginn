@@ -36,6 +36,7 @@ import {
   wakeAction,
   wakeItem,
 } from './ops.mjs'
+import { fetchablePath } from './mirror.mjs'
 import { dayOf } from './snooze.mjs'
 import { PLAN_NAMES, STATUS_NAMES } from './status.mjs'
 import { pendingAsks, serviceIdOf } from './thread.mjs'
@@ -627,7 +628,7 @@ const WRITE = {
         const out = resolve(process.cwd(), need(flags, 'out'))
         const { client, project } = await context(flags)
         const f = await findById(client, 'file', project.id, fileId)
-        const bytes = await downloadFile(client, f.storage_path)
+        const bytes = await downloadFile(client, fetchablePath(f, project.id))
         mkdirSync(dirname(out), { recursive: true })
         try {
           // wx fails when the file exists, so nothing is overwritten by a race either.

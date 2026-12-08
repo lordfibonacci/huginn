@@ -8,6 +8,7 @@ import {
   BODY_WARN_CHARS,
   MIRROR_MAX_BYTES,
   boardWarnings,
+  fetchablePath,
   bodyWarnings,
   itemSlug,
   itemsToMirror,
@@ -390,6 +391,23 @@ describe('planMirror', () => {
     // The prefix must be this project and this item.
     expect(storagePathOk({ storage_path: `${P}/${U}/${U}_x` }, P, I)).toBe(false)
     expect(storagePathOk({ storage_path: `${U}/${I}/${U}_x` }, P, I)).toBe(false)
+  })
+
+  describe('fetchablePath', () => {
+    const TAIL = '0f8e0c1a-1111-4222-8333-944445555666_skjaskot.png'
+    const row = { item_id: 'i1', storage_path: `p1/i1/${TAIL}` }
+    it("a row in its own card's folder gives its path", () => {
+      expect(fetchablePath(row, 'p1')).toBe(`p1/i1/${TAIL}`)
+    })
+    it("a row in another project's folder is refused", () => {
+      expect(() => fetchablePath(row, 'p2')).toThrow(BAD_STORAGE_PATH)
+    })
+    it("a row in another card's folder is refused", () => {
+      expect(() => fetchablePath({ item_id: 'i1', storage_path: `p1/i2/${TAIL}` }, 'p1')).toThrow(BAD_STORAGE_PATH)
+    })
+    it('a row without a card is refused', () => {
+      expect(() => fetchablePath({ ...row, item_id: null }, 'p1')).toThrow(BAD_STORAGE_PATH)
+    })
   })
 
   it('never downloads a file whose storage_path is outside the project and item folder', () => {
