@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { formatDay, formatTime } from '../../../shared/lib/dateUtils'
-import { useAsyncAction } from '../../hooks/useAsyncAction'
+import { useComposePictures } from '../../hooks/useComposePictures'
 import { addActionComment } from '../../lib/api'
 import { linkParts, threadRows } from '../../lib/chat'
 import { serviceIdOf, THREAD_MAX } from '../../lib/thread'
 import type { Action, Comment, Item, Participant } from '../../lib/types'
+import { PictureButton, PictureTray } from './ComposePictures'
 
 type Props = {
   action: Action
@@ -37,7 +38,7 @@ function linkify(body: string): ReactNode[] {
 // added here by hand.
 export function ActionThread({ action, item, thread, participants, viewerId, waiting }: Props) {
   const { t } = useTranslation()
-  const { busy, error, run } = useAsyncAction()
+  const compose = useComposePictures()
   const [draft, setDraft] = useState('')
   const composeRef = useRef<HTMLDivElement | null>(null)
   const rows = useMemo(() => threadRows(thread, participants, viewerId), [thread, participants, viewerId])
@@ -48,6 +49,7 @@ export function ActionThread({ action, item, thread, participants, viewerId, wai
   const act = (key: string) => t(`vinnubord.panel.act.${key}`)
   const open = action.done_at === null
   const body = draft.trim()
+  const canSend = body !== '' || compose.waiting.length > 0
 
   // On a phone the field sits in the scrolling column; keep it on screen.
   const reveal = () => composeRef.current?.scrollIntoView?.({ block: 'nearest' })
@@ -62,17 +64,17 @@ export function ActionThread({ action, item, thread, participants, viewerId, wai
   }, [thread.length])
 
   const send = async (asks: boolean) => {
-    if (!body || busy) return
+    if (!canSend || compose.busy) return
     const sent = body
-    const ok = await run(() =>
-      addActionComment({ projectId: item.project_id, itemId: item.id, actionId: action.id, body: sent, asks }),
+    const outcome = await compose.send((pictures) =>
+      addActionComment({ projectId: item.project_id, itemId: item.id, actionId: action.id, body: sent, asks, pictures }),
     )
-    // Clear only what was sent: text typed while it was on the way stays.
-    if (ok) {
-      setDraft((d) => (d.trim() === sent ? '' : d))
-      revealOnRow.current = true
-      reveal()
-    }
+    // 'partly': the message went in without a picture, which still waits above the field
+    // with the error. The text was sent either way. Text typed meanwhile stays.
+    if (outcome === 'failed') return
+    setDraft((d) => (d.trim() === sent ? '' : d))
+    revealOnRow.current = true
+    reveal()
   }
 
   if (!open && thread.length === 0) return null
@@ -107,11 +109,12 @@ export function ActionThread({ action, item, thread, participants, viewerId, wai
       )}
       {open && (
         <div ref={composeRef} className="hg-ar-compose">
-          {error && (
+          {compose.error && (
             <p className="hg-pn-error" role="alert">
-              {error}
+              {compose.error}
             </p>
           )}
+          <PictureTray waiting={compose.waiting} busy={compose.busy} onRemove={compose.remove} />
           {/* Enter is a new line; only the buttons send. */}
           <textarea
             value={draft}
@@ -119,7 +122,8 @@ export function ActionThread({ action, item, thread, participants, viewerId, wai
             maxLength={THREAD_MAX}
             placeholder={act('threadPlaceholder')}
             aria-label={act('threadPlaceholder')}
-            disabled={busy}
+            disabled={compose.busy}
+            onPaste={compose.onPaste}
             onChange={(e) => setDraft(e.target.value)}
             onFocus={reveal}
           />
@@ -128,15 +132,17 @@ export function ActionThread({ action, item, thread, participants, viewerId, wai
               <button
                 type="button"
                 className="hg-btn hg-btn-primary"
-                disabled={busy || body === ''}
+                disabled={compose.busy || !canSend}
                 onClick={() => void send(true)}
               >
                 {act('threadAsk')}
               </button>
             )}
-            <button type="button" className="hg-btn" disabled={busy || body === ''} onClick={() => void send(false)}>
+            <button type="button" className="hg-btn" disabled={compose.busy || !canSend} onClick={() => void send(false)}>
               {act('threadNote')}
             </button>
+            <span className="hg-ar-spacer" />
+            <PictureButton busy={compose.busy} onPick={(files) => compose.add(files, false)} />
           </div>
           <p className="hg-ar-help">{act(canAsk ? 'threadHelp' : 'threadHelpNote')}</p>
           {waiting && <p className="hg-ar-asked">{act('threadAsked')}</p>}

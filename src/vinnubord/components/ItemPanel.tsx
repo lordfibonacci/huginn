@@ -224,7 +224,8 @@ export function ItemPanel({ data, item, viewerId, day, readerFile, onReader, rea
           </div>
         </div>
         <CommentBox
-          onSend={(body) => addComment({ projectId: item.project_id, itemId: item.id, body })}
+          pictures
+          onSend={(body, pictures) => addComment({ projectId: item.project_id, itemId: item.id, body, pictures })}
           onSent={() => {
             choose('chat')
             setSentAt(Date.now())
