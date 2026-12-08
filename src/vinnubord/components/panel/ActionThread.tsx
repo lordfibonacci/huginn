@@ -138,6 +138,7 @@ export function ActionThread({ action, item, thread, participants, viewerId, wai
               {act('threadNote')}
             </button>
           </div>
+          <p className="hg-ar-help">{act(canAsk ? 'threadHelp' : 'threadHelpNote')}</p>
           {waiting && <p className="hg-ar-asked">{act('threadAsked')}</p>}
         </div>
       )}

@@ -322,6 +322,8 @@
         "threadAsk": "Spyrja Claude",
         "threadAsked": "Spurningin er hjá Claude. Handtakið kemur aftur á listann þinn þegar hann hefur svarað.",
         "threadHead": "Spjall um handtakið",
+        "threadHelp": "Spurning fer til Claude sem svarar hér, og handtakið bíður hans á meðan. Athugasemd geymist með handtakinu og enginn svarar henni.",
+        "threadHelpNote": "Athugasemd geymist með handtakinu og enginn svarar henni.",
         "threadNote": "Vista athugasemd",
         "threadPlaceholder": "Spurning eða athugasemd",
         "threadQuestion": "Spurning",

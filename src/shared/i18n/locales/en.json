@@ -410,6 +410,8 @@
         "threadAsk": "Ask Claude",
         "threadAsked": "The question is with Claude. The action comes back to your list when he has answered.",
         "threadHead": "Chat about the action",
+        "threadHelp": "A question goes to Claude, who answers here, and the action waits on him meanwhile. A note is kept with the action and nobody answers it.",
+        "threadHelpNote": "A note is kept with the action and nobody answers it.",
         "threadNote": "Save note",
         "threadPlaceholder": "Question or note",
         "threadQuestion": "Question"

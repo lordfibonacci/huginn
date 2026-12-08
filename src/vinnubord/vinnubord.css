@@ -1329,7 +1329,7 @@
 .hg-ar-thread .hg-chat { margin: 0 0 var(--hg-ar-thread-gap); }
 .hg-ar-thread .hg-msg-who .hg-kind { margin-left: var(--hg-ar-thread-chip-gap); }
 .hg-ar-compose .hg-pn-error { margin: 0 0 var(--hg-ar-answer-gap); }
-.hg-ar-asked { margin: var(--hg-ar-answer-gap) 0 0; color: var(--hg-ink-3); font-size: var(--hg-pn-small-size); }
+.hg-ar-asked, .hg-ar-help { margin: var(--hg-ar-answer-gap) 0 0; color: var(--hg-ink-3); font-size: var(--hg-pn-small-size); }
 
 .hg-snooze { position: relative; }
 .hg-snooze > summary { display: inline-flex; align-items: center; list-style: none; }
