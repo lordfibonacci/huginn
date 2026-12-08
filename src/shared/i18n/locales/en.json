@@ -395,6 +395,10 @@
         "waitState": "Waits on: {{who}}, check again {{day}}",
         "waitBack": "Back. It waited on {{who}}.",
         "waitWas": "It waited on {{who}}.",
+        "waitPastHead": "Earlier waits",
+        "waitPast": "{{who}}, {{from}} to {{to}}",
+        "waitPastDay": "{{who}}, {{day}}",
+        "waitPastAll": "Show all ({{count}})",
         "openItem": "Open the card",
         "askedState": "Asked, waiting on Claude",
         "threadAsk": "Ask Claude",
@@ -428,6 +432,7 @@
       "analysisFailed": "analysis failed: {{error}}",
       "analysisFailedBare": "analysis failed",
       "other": "{{kind}}",
+      "partial": "Could not load the whole history of the card. Only the newest part is shown.",
       "someone": "System",
       "fields": {
         "title": "the title",

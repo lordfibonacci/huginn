@@ -1,6 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { formatStamp } from '../../shared/lib/dateUtils'
+import { useItemEvents } from '../hooks/useItemEvents'
 import { groupActions } from '../lib/actions'
 import { addComment, markRead } from '../lib/api'
 import { cardChat, latestForeignCommentAt } from '../lib/chat'
@@ -61,6 +62,10 @@ export function ItemPanel({ data, item, viewerId, day, readerFile, onReader, rea
   // Lesa or Md in the file reader, kept while the panel is open.
   const [readerMode, setReaderMode] = useState<ReaderMode>('read')
   const bodyRef = useRef<HTMLDivElement | null>(null)
+  // Every event of this card: read once when the panel opens, then kept current by the
+  // board's own list (hooks/useItemEvents.ts). Staða reads the earlier waits out of
+  // it and Saga shows it whole.
+  const itemEvents = useItemEvents(item.id, data.events)
 
   // Read on open, and again whenever someone else adds an event to the item
   // while it is open. Own changes do not move foreignAt, so they cost no write.
@@ -206,7 +211,9 @@ export function ItemPanel({ data, item, viewerId, day, readerFile, onReader, rea
           <div role="tabpanel" id="hg-tabpanel-history" aria-labelledby="hg-tab-history" hidden={tab !== 'history'}>
             <HistoryTab
               itemId={item.id}
-              events={data.events}
+              events={itemEvents.events}
+              state={itemEvents.state}
+              onRetry={itemEvents.retry}
               comments={data.comments}
               actions={data.actions}
               participants={data.participants}

@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import { formatStamp } from '../../../shared/lib/dateUtils'
+import type { ItemEventsState } from '../../hooks/useItemEvents'
 import { commentLine, describeEvent, itemHistory, type HistoryEntry } from '../../lib/history'
 import { serviceIdOf } from '../../lib/thread'
 import type { Action, Comment, Event, Participant } from '../../lib/types'
@@ -7,6 +8,8 @@ import type { Action, Comment, Event, Participant } from '../../lib/types'
 type Props = {
   itemId: string
   events: Event[]
+  state: ItemEventsState
+  onRetry: () => void
   comments: Comment[]
   actions: Action[]
   participants: Participant[]
@@ -15,16 +18,32 @@ type Props = {
 
 // "Saga": events and comments of the item together, oldest first, each with
 // the actor's short name. Entries by someone else since the viewer last opened
-// the item are marked new.
-export function HistoryTab({ itemId, events, comments, actions, participants, fresh }: Props) {
+// the item are marked new. events is the card's whole history (its own read merged with
+// the board's list); while that read runs, and after it failed, it is what the board has.
+export function HistoryTab({ itemId, events, state, onRetry, comments, actions, participants, fresh }: Props) {
   const { t } = useTranslation()
   const entries = itemHistory(events, comments, itemId)
-  if (entries.length === 0) return <p className="hg-pn-muted">{t('vinnubord.panel.history.empty')}</p>
+  // After a failed read the board's events still show, under one line that says so.
+  const partial = state === 'failed' && (
+    <p className="hg-pn-meta">
+      {t('vinnubord.history.partial')}
+      <button type="button" className="hg-btn" onClick={onRetry}>
+        {t('vinnubord.board.retry')}
+      </button>
+    </p>
+  )
+  if (entries.length === 0) {
+    if (state === 'failed') return partial
+    // An old card can have nothing among the board's events: not empty, still loading.
+    return <p className="hg-pn-muted">{t(state === 'loading' ? 'vinnubord.loading' : 'vinnubord.panel.history.empty')}</p>
+  }
   const who = (id: string | null) => participants.find((p) => p.user_id === id) ?? null
   const nameOf = (id: string | null) => who(id)?.display_name ?? '?'
   const serviceId = serviceIdOf(participants)
 
   return (
+    <>
+      {partial}
     <ol className="hg-history">
       {entries.map((entry) => {
         const actor = who(entry.actor)
@@ -51,6 +70,7 @@ export function HistoryTab({ itemId, events, comments, actions, participants, fr
         )
       })}
     </ol>
+    </>
   )
 }
 

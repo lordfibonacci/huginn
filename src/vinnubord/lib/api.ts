@@ -735,3 +735,16 @@ export async function deleteTag(id: string): Promise<void> {
   const { error } = await supabase.rpc('hg_tag_delete', { p_tag: id })
   if (error) tagFail('Gat ekki eytt tagginu.', error)
 }
+
+// Every event of one card, oldest first. loadBoard holds only the newest EVENTS_LIMIT
+// events of the whole project, so the panel of a card reads that card's own history
+// here when it opens (hooks/useItemEvents.ts). Read in pages like the lists of
+// loadBoard. The order is written here and not in BOARD_ORDER, which has a CLI copy
+// and lists only what loadBoard pages through; it ends in the key, so it is total.
+export async function loadItemEvents(itemId: string): Promise<Event[]> {
+  const events = await fetchAll((from, to) =>
+    supabase.from('hg_events').select('*', { count: 'exact' }).eq('item_id', itemId).order('created_at').order('id').range(from, to),
+  )
+  if (events.error) fail('Gat ekki sótt sögu spjaldsins.', events.error)
+  return events.data as Event[]
+}
