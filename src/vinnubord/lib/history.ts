@@ -30,6 +30,19 @@ export function itemHistory(events: Event[], comments: Comment[], itemId: string
   return entries.sort((a, b) => timeOf(a.at) - timeOf(b.at))
 }
 
+// The card's own events (read once when its panel opens) and the board's events as
+// one list of that card's events, without doubles, oldest first. An event only the
+// board holds happened after the card's read and is kept; the board's copy of an
+// event wins.
+export function mergeItemEvents(own: Event[], board: Event[], itemId: string): Event[] {
+  const byId = new Map<string, Event>()
+  for (const e of own) if (e.item_id === itemId) byId.set(e.id, e)
+  for (const e of board) if (e.item_id === itemId) byId.set(e.id, e)
+  return [...byId.values()].sort(
+    (a, b) => timeOf(a.created_at) - timeOf(b.created_at) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
+  )
+}
+
 // One event as an i18n key under vinnubord.history plus its parameters.
 // fields lists the changed columns of item.updated and action.updated,
 // translated by the caller.

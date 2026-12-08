@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { actionParts } from './actions'
-import { commentLine, describeEvent, itemHistory } from './history'
+import { commentLine, describeEvent, itemHistory, mergeItemEvents } from './history'
 import type { Action, Comment, Event } from './types'
 
 function ev(id: string, at: string | null, kind: string, data: Record<string, unknown> = {}, itemId = 'i1'): Event {
@@ -186,5 +186,30 @@ describe('commentLine', () => {
       key: 'commentInAction',
       params: { title: '?' },
     })
+  })
+})
+
+describe('mergeItemEvents', () => {
+  const created = ev('c', '2026-11-01T10:00:00Z', 'item.created')
+  const snoozed = ev('a', '2026-12-01T10:00:00Z', 'item.snoozed')
+  const woken = ev('b', '2026-12-01T10:00:00Z', 'item.woken')
+  const untimed = ev('n', null, 'x')
+  const other = ev('o', '2026-12-02T10:00:00Z', 'item.created', {}, 'other')
+
+  it('is one list of the card, without doubles, by time and then id, missing times first', () => {
+    expect(mergeItemEvents([created, snoozed], [snoozed, woken, other, untimed], 'i1').map((e) => e.id)).toEqual(['n', 'c', 'a', 'b'])
+  })
+
+  it('an event only the board holds is kept', () => {
+    expect(mergeItemEvents([created], [woken], 'i1').map((e) => e.id)).toEqual(['c', 'b'])
+  })
+
+  it("with no own events the board's events of the card stand", () => {
+    expect(mergeItemEvents([], [woken, other], 'i1').map((e) => e.id)).toEqual(['b'])
+  })
+
+  it("the board's copy of an event wins", () => {
+    const newer = { ...snoozed, data: { until: '2026-12-09' } }
+    expect(mergeItemEvents([snoozed], [newer], 'i1')[0]).toBe(newer)
   })
 })
