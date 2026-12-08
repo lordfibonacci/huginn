@@ -88,22 +88,25 @@ export function MinePanel({ data, viewerId, day, now, reading, onRead, onOpenIte
       short,
       name,
       title,
+      // The replied mark comes first: the meta is clamped to two lines, so a long
+      // card title would otherwise cut it on a phone.
       meta: (
         <>
-          {l.item.title}
-          {l.at && ` · ${t('vinnubord.mine.set', { when: formatStampShort(l.at) })}`}
           {l.kind === 'action' && l.reply?.created_at && (
             <>
-              {' · '}
               <span className="hg-back-day">
                 {t('vinnubord.panel.act.replied', { when: formatStampShort(l.reply.created_at) })}
               </span>
+              {' · '}
             </>
           )}
+          {l.item.title}
+          {l.at && ` · ${t('vinnubord.mine.set', { when: formatStampShort(l.at) })}`}
         </>
       ),
-      kind,
-      kindLabel: kindWord(kind),
+      // An ask line (the service user's) carries the asked chip in place of its kind.
+      kind: l.kind === 'ask' ? 'asked' : kind,
+      kindLabel: l.kind === 'ask' ? t('vinnubord.panel.act.askedChip') : kindWord(kind),
       onClick: () => onRead({ kind: isAction ? 'action' : 'question', id }),
     }
     // A check line keeps its check box at the front, so one click marks it done.
