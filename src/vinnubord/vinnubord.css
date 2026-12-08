@@ -413,6 +413,9 @@
   --hg-snooze-shadow: 0 30px 60px -20px rgba(0, 0, 0, 0.9);
   --hg-snooze-z: 5;
   --hg-snooze-pair-gap: 8px; /* "Fresta spjaldi" and "Bíður utanaðkomandi" side by side */
+  --hg-waits-gap: 12px; /* "Fyrri bið" under the two snooze menus: closer than a section, one chapter */
+  --hg-wait-pad: 4px 0;
+  --hg-wait-gap: 2px 8px; /* one earlier wait: between its lines when the reason wraps, and beside it */
   --hg-radius-snooze: 14px;
   --hg-radius-snooze-item: 9px;
 
@@ -1342,6 +1345,16 @@
 .hg-pn-sec:has(> .hg-snooze) > :not(.hg-snooze) { flex-basis: 100%; }
 .hg-pn-sec > .hg-snooze { position: static; }
 .hg-pn-sec > .hg-snooze .hg-snooze-menu { right: auto; left: 0; }
+/* "Fyrri bið": the earlier outside waits of the card, under the two snooze menus. A
+   section of its own, so the menus still hang from their own section and open right
+   under their buttons, but close to it, so the two read as one chapter. */
+.hg-pn-sec + .hg-pn-sec.hg-waits { margin-top: var(--hg-waits-gap); }
+.hg-waits-list { list-style: none; margin: 0; padding: 0; }
+.hg-wait {
+  display: flex; flex-wrap: wrap; gap: var(--hg-wait-gap); padding: var(--hg-wait-pad);
+  font-size: var(--hg-pn-small-size); color: var(--hg-ink-2); overflow-wrap: anywhere;
+}
+.hg-wait-why { color: var(--hg-ink-3); }
 .hg-snooze-menu input[type="text"], .hg-snooze-menu input[type="date"] {
   width: 100%; min-height: var(--hg-snooze-item-h); padding: var(--hg-snooze-item-pad); border-radius: var(--hg-radius-snooze-item); border: 1px solid var(--hg-line);
   background: var(--hg-surface-2); color: var(--hg-ink); font: inherit; font-size: var(--hg-fs-field); color-scheme: dark;

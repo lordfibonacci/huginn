@@ -4,7 +4,8 @@ import { snoozeItem, updateItem, wakeItem } from '../../lib/api'
 import type { BoardToday } from '../../lib/mine'
 import { isBack, isSnoozed, snoozeDay } from '../../lib/snooze'
 import { isOpen } from '../../lib/status'
-import type { Item } from '../../lib/types'
+import type { Event, Item } from '../../lib/types'
+import { PastWaits } from './PastWaits'
 import { SnoozeMenu } from './SnoozeMenu'
 
 // Card snooze on the Staða tab, above the status control. A card snoozed on its own
@@ -15,7 +16,8 @@ import { SnoozeMenu } from './SnoozeMenu'
 // "Bíður utanaðkomandi" (a snooze that also names who). A card that is back and still
 // carries a name says who it waited on above the two menus: "Komið aftur" for two
 // days, then "Beðið var eftir <nafn>." until it is snoozed again or moves.
-export function ItemSnooze({ item, day }: { item: Item; day: BoardToday }) {
+// Under the section, PastWaits lists the earlier outside waits ("Fyrri bið") in every one of these states. A parked or closed card gets neither.
+export function ItemSnooze({ item, day, events }: { item: Item; day: BoardToday; events: Event[] }) {
   const { t } = useTranslation()
   const { busy, error, run } = useAsyncAction()
   // day.today is '' (NO_TODAY) until the board has loaded.
@@ -83,13 +85,16 @@ export function ItemSnooze({ item, day }: { item: Item; day: BoardToday }) {
   }
 
   return (
-    <section className="hg-pn-sec">
-      {body}
-      {error && (
-        <p className="hg-pn-error" role="alert">
-          {error}
-        </p>
-      )}
-    </section>
+    <>
+      <section className="hg-pn-sec">
+        {body}
+        {error && (
+          <p className="hg-pn-error" role="alert">
+            {error}
+          </p>
+        )}
+      </section>
+      <PastWaits events={events} item={item} today={day.today} />
+    </>
   )
 }

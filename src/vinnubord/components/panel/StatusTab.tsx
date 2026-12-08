@@ -6,7 +6,7 @@ import { buildContinuationPrompt, resumeCommand } from '../../lib/continuation'
 import { statusPatch } from '../../lib/panel'
 import { STATUS_NAMES, type Tone } from '../../lib/status'
 import type { BoardToday } from '../../lib/mine'
-import type { BoardData, Item, ItemStatus, Module } from '../../lib/types'
+import type { BoardData, Event, Item, ItemStatus, Module } from '../../lib/types'
 import { CopyButton, useCopy } from '../CopyButton'
 import { Markdown } from '../Markdown'
 import { ActionList } from './ActionList'
@@ -22,6 +22,8 @@ type Props = {
   fresh: (createdAt: string | null, author: string | null) => boolean
   freshActions: number
   day: BoardToday
+  // Every event of the card (useItemEvents in ItemPanel), for "Fyrri bið".
+  events: Event[]
   onReadAction: (id: string) => void
 }
 
@@ -29,7 +31,7 @@ const STATUSES = Object.keys(STATUS_NAMES) as ItemStatus[]
 
 // "Staða": where we are, actions, the next step with its prompt, "Halda áfram",
 // plans with rulings, the description, card snooze, the status control and the source.
-export function StatusTab({ data, item, module, tone, label, fresh, freshActions, day, onReadAction }: Props) {
+export function StatusTab({ data, item, module, tone, label, fresh, freshActions, day, events, onReadAction }: Props) {
   const { t } = useTranslation()
   const plans = data.plans.filter((p) => p.item_id === item.id)
   const planIds = new Set(plans.map((p) => p.id))
@@ -102,7 +104,7 @@ export function StatusTab({ data, item, module, tone, label, fresh, freshActions
         </section>
       )}
 
-      <ItemSnooze item={item} day={day} />
+      <ItemSnooze item={item} day={day} events={events} />
 
       <StatusControl key={item.id} data={data} item={item} />
 

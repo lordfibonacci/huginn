@@ -184,6 +184,7 @@ export function ItemPanel({ data, item, viewerId, day, readerFile, onReader, rea
               fresh={fresh}
               freshActions={freshActions}
               day={day}
+              events={itemEvents.events}
               onReadAction={(id) => {
                 setTab('status')
                 onActionReader(id)
