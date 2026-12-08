@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { HEAL_DELAYS_MS, WAKE_RETRY_MS, WAKE_STALE_MS, channelStep, healDelay, isPostgresReady, wakePlan } from './realtime'
+import { HEAL_DELAYS_MS, WAKE_RETRY_MS, WAKE_STALE_MS, channelStep, healDelay, isPostgresReady, takesLoad, wakePlan } from './realtime'
 
 describe('channelStep', () => {
   it('first subscribe goes live without a reload (the first load is already running)', () => {
@@ -75,5 +75,19 @@ describe('isPostgresReady', () => {
     expect(isPostgresReady(null)).toBe(false)
     expect(isPostgresReady(undefined)).toBe(false)
     expect(isPostgresReady('ok')).toBe(false)
+  })
+})
+
+describe('takesLoad', () => {
+  it('a newer load is taken', () => {
+    expect(takesLoad(5, 3, 0)).toBe(true)
+  })
+  it('a load older than the one used is left', () => {
+    expect(takesLoad(3, 5, 0)).toBe(false)
+    expect(takesLoad(5, 5, 0)).toBe(false)
+  })
+  it('a load of an earlier project is never taken', () => {
+    expect(takesLoad(4, 0, 4)).toBe(false)
+    expect(takesLoad(5, 0, 4)).toBe(true)
   })
 })

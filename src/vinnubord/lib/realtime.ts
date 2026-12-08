@@ -47,3 +47,9 @@ export function isPostgresReady(payload: unknown): boolean {
   const p = payload as { status?: unknown; extension?: unknown }
   return p.status === 'ok' && p.extension === 'postgres_changes'
 }
+
+// Whether a finished load may be used: it must be newer than the last one used
+// and newer than the point up to which loads were voided (a project switch).
+export function takesLoad(request: number, lastApplied: number, voidUpTo: number): boolean {
+  return request > voidUpTo && request > lastApplied
+}
