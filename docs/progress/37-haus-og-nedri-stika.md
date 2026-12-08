@@ -16,8 +16,11 @@ The top bar had grown plan by plan and no longer fit one line: the counters got 
 1. The notice of a failed move (`moveError`) lies inside `.hg-board-wrap`, not in the page as the plan assumed, so the phone override of `.hg-board-wrap` also sets `--hg-bot-h: 0px`; the two page notices keep the root value and clear the bar.
 2. A root token `--hg-control-stack-base` carries the control stack without the safe area. The root `--hg-control-stack` adds `--hg-safe-bottom` to it, and the phone override uses the base alone, so the formula is not copied.
 3. The Síur button of the bottom bar has `aria-label` "Síur", like the top bar's filter button, so its badge number is not read as part of its name.
-4. `--hg-bot-new-h` is `var(--hg-touch)`.
+4. The bottom bar follows the mockup and spec 4.3 in height and in the + button: `--hg-bot-h` 68 px, the + 52 x 48 with radius 16. The icon size, the gap and the badge offsets stay as the plan set them.
 5. `npm run translate` gave "Með þér" for `bottom.mine`; it is set to "Hjá þér" in `is.json` and in the worktree's gitignored `.is.cache.json`, and the merge copies that cache entry to the main checkout.
+6. Below 1366 px the view name in the Sýn button is capped at `--hg-view-name-w-mid` (110 px), so a long view name with picks on Pakki and Tögg cannot push "Nýtt verk" off screen or the raven under the search field; `top:hg` checks it.
+7. Closing the list returns focus to the list button of either bar (`.hg-list-btn` or `.hg-bot-list`).
+8. `shots:hg tablet` stopped at `9-list-pick` on main as well (the side panel of step 5 stayed open); the script now closes it before the list pick.
 
 ## Walk
 
@@ -36,7 +39,22 @@ The pictures read (`.playwright-mcp/shots/`, not in git), checked against the sp
 - `top-390.png`: one row at the top, the counters fading at the right edge and the avatar; the bottom bar with Listi, Hjá þér (10), the light +, Leita and Síur at the bottom edge; the zoom control above the bar.
 - `phone-4-filters.png` and `phone-14-mine.png` (Task 3): the filter sheet and the Hjá þér sheet rise over the bottom bar and cover it.
 
-The tablet run of `npm run shots:hg` stopped after `tablet-8-list`: on the tablet the side panel opened at `5-panel` was still open after Esc, and it covered the first list row the script taps for `9-list-pick`. Not known whether main does the same; it goes to the final review's triage.
+The tablet run of `npm run shots:hg` stopped after `tablet-8-list`: on the tablet the side panel opened at `5-panel` was still open after Esc, and it covered the first list row the script taps for `9-list-pick`. Main does the same (Ruling 8): one Esc only leaves a focused field in the panel. The script now presses Esc until the panel is closed, at most three times.
+
+After the final review's fix wave, on the same preview, `top:hg` (its long name check now also sets a 50 character view name and picks on Pakki and Tögg) ended with:
+
+```
+ok 100/100
+```
+
+`SITE=http://localhost:4181 npm run shots:hg phone` and `npm run shots:hg tablet` both ran to the end (`14-mine`) with no thrown error. Their last lines:
+
+```
+phone {"zoom":"0.800","cards":115,"countsWidth":316}
+phone no open action on the first list rows, action shots skipped
+tablet {"zoom":"0.800","cards":115,"countsWidth":786}
+tablet no open action on the first list rows, action shots skipped
+```
 
 ## For Heimir to try
 
@@ -46,4 +64,4 @@ The tablet run of `npm run shots:hg` stopped after `tablet-8-list`: on the table
 
 ## Open items
 
-None.
+- The search field is 120 px from 1024 to 1499 px (`--hg-search-w-mid`); the mockup draws 170 px at 1366. Parked: row one has no slack once a view is chosen. If Heimir wants it, move the `max-width: 1500px` rule to `1365px` together with the view name cap.
