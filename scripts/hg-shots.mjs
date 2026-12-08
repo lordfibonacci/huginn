@@ -175,14 +175,6 @@ async function shots(browser, name, dev) {
     await tap(cdp, box.x, box.y)
     await page.waitForTimeout(1000)
     await shot('5-panel')
-    const handleEl = page.locator('.hg-sheet-handle')
-    const handle = (await handleEl.count()) ? await handleEl.boundingBox() : null
-    if (handle) {
-      const hx = handle.x + handle.width / 2
-      await touchSeq(cdp, [{ from: { x: hx, y: handle.y + 10 }, to: { x: hx, y: handle.y + 300 } }], 20, 300)
-      await page.waitForTimeout(900)
-      await shot('5b-panel-half')
-    }
     // One Esc only leaves a focused field (PanelShell), so press it until the
     // panel is closed, at most three times: an open panel covers the list later.
     for (let i = 0; i < 3 && (await page.locator('.hg-panel-open').count()); i++) {

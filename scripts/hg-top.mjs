@@ -232,9 +232,8 @@ async function phone(browser, w) {
   const mi = await measure(page)
   await page.evaluate(() => document.documentElement.style.removeProperty('--hg-safe-bottom'))
   check(w, 'the mine list opens from the bottom bar and ends above it', (await page.locator('.hg-mine').isVisible()) && mn.panel !== null && mn.panel.bottom <= mn.bot.top + 1 && mi.panel !== null && Math.abs(mi.panel.bottom - mi.bot.top) <= 1, JSON.stringify({ panel: mn.panel?.bottom, bot: mn.bot.top, inset: { panel: mi.panel?.bottom, bot: mi.bot.top } }))
-  await page.evaluate(() => { document.querySelector('.hg-panel-open').style.transform = 'translateY(40px)' })
-  check(w, 'the bottom bar lies above the sheet', await page.evaluate((y) => document.elementFromPoint(innerWidth / 2, y)?.closest('.hg-bot') != null, mn.bot.top + 10))
-  await page.evaluate(() => { document.querySelector('.hg-panel-open').style.transform = '' })
+  // Heimir 2026-12-08: on a phone the panel is a page from the top edge down to the bar, with nothing to drag.
+  check(w, 'the panel is a page from the top edge', mn.panel !== null && Math.abs(mn.panel.top) <= 1 && mn.panel.left === 0 && mn.panel.right === mn.vw && (await page.locator('.hg-sheet-handle, .hg-sheet-close').count()) === 0, JSON.stringify({ panel: mn.panel }))
   await page.locator('.hg-bot-mine').click()
   await page.waitForTimeout(600)
   check(w, 'the bottom bar closes the mine list', (await page.locator('.hg-panel-open').count()) === 0)

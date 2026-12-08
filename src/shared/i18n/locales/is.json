@@ -440,7 +440,6 @@
       "rulings_one": "{{count}} úrskurður",
       "rulings_other": "{{count}} úrskurðir",
       "save": "Vista",
-      "sheetHandle": "Dragðu upp eða niður, dragðu niður til að loka",
       "source": "Heimild",
       "status": "Staða",
       "sub": "{{module}}. Síðast hreyft: {{name}}, {{when}}.",

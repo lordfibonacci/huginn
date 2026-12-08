@@ -243,7 +243,6 @@
     "panel": {
       "label": "Item panel",
       "moduleLabel": "Module panel",
-      "sheetHandle": "Drag up or down, drag down to close",
       "tabs": {
         "status": "Status",
         "chat": "Chat",

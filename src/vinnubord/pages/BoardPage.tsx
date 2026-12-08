@@ -571,17 +571,8 @@ export function BoardPage() {
       )}
       <PanelShell
         open={mineOpen || selectedItem !== null || openModuleRow !== null || openZoneRow !== null}
-        onClose={closePanel}
         wide={wideReader}
-        onEscape={
-          mineReading !== null
-            ? closeMineReader
-            : readerAction
-              ? closeActionReader
-              : readerOpen
-                ? closeReader
-                : closePanel
-        }
+        onBack={mineReading !== null ? closeMineReader : readerAction ? closeActionReader : readerOpen ? closeReader : closePanel}
         label={
           mineOpen
             ? t('vinnubord.mine.label')

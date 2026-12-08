@@ -235,7 +235,7 @@
   --hg-aurora-2-dur: 46s;
   --hg-aurora-3-dur: 52s;
 
-  /* ---------- Side panel and bottom sheet ---------- */
+  /* ---------- Side panel and phone page ---------- */
   --hg-panel-w: 460px;
   --hg-panel-inset: 16px;
   /* The side panel opens below the top bar. */
@@ -248,12 +248,10 @@
   --hg-panel-pad-top: 22px;
   --hg-panel-gap: 16px;
   --hg-panel-z: 30;
+  /* The phone page is opaque: it covers the board and the top bar. */
+  --hg-page-bg: rgb(22, 30, 43);
+  /* The filter and new item sheets of a phone start this far below the top. */
   --hg-sheet-top: 48px;
-  --hg-sheet-grip-w: 40px;
-  --hg-sheet-grip-h: 5px;
-  --hg-sheet-grip: rgba(255, 255, 255, 0.22);
-  /* The close button at the right end of the handle row. */
-  --hg-sheet-close-inset: 8px;
   --hg-radius-sheet: 22px;
 
   /* ---------- List drawer ---------- */
@@ -588,12 +586,12 @@
 
   /* ---------- Bottom bar (phones) ---------- */
   --hg-bot-h: 68px;
-  /* The bar with its safe area. A phone panel sheet ends above it. Resolved
-     here on :root, so a sheet that sets --hg-safe-bottom to 0 still reads the
+  /* The bar with its safe area. A phone panel page ends above it. Resolved
+     here on :root, so a page that sets --hg-safe-bottom to 0 still reads the
      real inset through it. */
   --hg-bot-total: calc(var(--hg-bot-h) + var(--hg-safe-bottom));
-  /* Above the panel sheet (--hg-panel-z), so a sheet sliding closed passes
-     behind the bar; below the menus and the filter and new item sheets. */
+  /* Above the panel page (--hg-panel-z), below the menus and the filter and
+     new item sheets. */
   --hg-bot-z: 35;
   --hg-bot-pad-x: 6px;
   --hg-bot-gap: 4px;
@@ -1081,10 +1079,8 @@
 }
 
 /* New item toast, inside the board area: centred above the control row, a
-   tap opens the item. With the panel open it moves out of the panel's way:
-   left of the side panel on wide screens, to the top of the board on phones
-   (the sheet rises from the bottom). Its z-index is below the panel's, so
-   even a full height sheet covers it rather than the other way round. */
+   tap opens the item. With the side panel open it moves left of the panel.
+   Its z-index is below the panel's, so on a phone the panel page covers it. */
 .hg-toast-wrap {
   position: absolute; left: var(--hg-control-inset); right: var(--hg-control-inset); bottom: var(--hg-control-stack);
   z-index: var(--hg-toast-z); display: flex; justify-content: center; pointer-events: none;
@@ -1096,9 +1092,6 @@
   .hg-toast-wrap.hg-toast-panel.hg-toast-panel-wide {
     right: calc(min(var(--hg-panel-w-reader), 100vw - 2 * var(--hg-panel-inset)) + var(--hg-panel-inset) + var(--hg-control-inset));
   }
-}
-@media (max-width: 767px) {
-  .hg-toast-wrap.hg-toast-panel { top: var(--hg-control-inset); bottom: auto; }
 }
 .hg-toast {
   --hg-c: var(--hg-gold);
@@ -1116,7 +1109,7 @@
 }
 .hg-toast-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-/* ---------- Side panel (from 768 px) and bottom sheet (below) ---------- */
+/* ---------- Side panel (from 768 px) and phone page (below) ---------- */
 .hg-panel {
   position: fixed; z-index: var(--hg-panel-z); display: flex; flex-direction: column; overflow: hidden;
   background: var(--hg-panel-bg); backdrop-filter: var(--hg-panel-blur); -webkit-backdrop-filter: var(--hg-panel-blur);
@@ -1134,48 +1127,23 @@
 /* The file reader is open: the panel widens, the board strip stays left of it. */
 .hg-panel-side.hg-panel-wide { width: min(var(--hg-panel-w-reader), calc(100vw - 2 * var(--hg-panel-inset))); }
 .hg-panel-side.hg-panel-open { opacity: 1; transform: none; }
-/* The sheet is anchored above the bottom bar at full height and pushed down
-   by --hg-sheet-offset px: 0 at full, 45% of its height at half, its whole
-   height when closed. Only transform animates, so the content never
-   relayouts while it moves. The bottom bar lies above it (--hg-bot-z) and
-   carries the safe area, so nothing inside adds it again. */
-.hg-panel-sheet {
-  left: 0; right: 0; bottom: var(--hg-bot-total); border-bottom: none;
-  border-radius: var(--hg-radius-sheet) var(--hg-radius-sheet) 0 0;
-  height: calc(100dvh - var(--hg-sheet-top) - var(--hg-safe-top) - var(--hg-bot-total));
-  transform: translateY(calc(var(--hg-sheet-offset, 100000) * 1px));
-  padding-left: var(--hg-safe-left); padding-right: var(--hg-safe-right);
-  transition: transform var(--hg-dur-panel) var(--hg-ease);
+/* Below 768 px the panel is a page: from the top edge of the screen down to
+   the bottom bar, over the top bar, opaque. Nothing is dragged. It opens and
+   closes with the slide of the side panel. The bottom bar carries the safe
+   area at the bottom, so nothing inside adds it again. */
+.hg-panel-page {
+  top: 0; left: 0; right: 0; bottom: var(--hg-bot-total); border: none; box-shadow: none;
+  background: var(--hg-page-bg); backdrop-filter: none; -webkit-backdrop-filter: none;
+  padding: var(--hg-safe-top) var(--hg-safe-right) 0 var(--hg-safe-left);
+  opacity: 0; transform: translateX(var(--hg-panel-slide));
+  transition: transform var(--hg-dur-panel) var(--hg-ease), opacity var(--hg-dur-panel) var(--hg-ease);
   --hg-safe-bottom: 0px;
 }
-/* Closed: no border can keep a sliver showing, and it is hidden once the
-   slide down has finished. */
-.hg-panel-sheet:not(.hg-panel-open) {
-  border-width: 0; box-shadow: none; visibility: hidden;
-  transition: transform var(--hg-dur-panel) var(--hg-ease), visibility 0s linear var(--hg-dur-panel);
-}
-.hg-panel-sheet.hg-panel-dragging { transition: none; user-select: none; }
-.hg-panel-sheet .hg-pn-head, .hg-panel-sheet .hg-reader-bar { touch-action: none; cursor: grab; }
-.hg-panel-dragging .hg-pn-head, .hg-panel-dragging .hg-reader-bar { cursor: grabbing; }
-.hg-sheet-handle {
-  position: relative; flex: none; height: var(--hg-touch); display: grid; place-items: center; cursor: grab; touch-action: none;
-}
-.hg-sheet-close {
-  position: absolute; top: 0; right: var(--hg-sheet-close-inset); width: var(--hg-touch); height: var(--hg-touch);
-  display: grid; place-items: center; padding: 0; border: none; background: none; color: var(--hg-ink-3); cursor: pointer;
-  border-radius: var(--hg-radius-control-inner);
-}
-.hg-sheet-close:hover, .hg-sheet-close:focus-visible { color: var(--hg-ink); background: var(--hg-control-hover); outline: none; }
-.hg-sheet-handle i {
-  width: var(--hg-sheet-grip-w); height: var(--hg-sheet-grip-h); border-radius: var(--hg-sheet-grip-h);
-  background: var(--hg-sheet-grip);
-}
-.hg-panel-dragging .hg-sheet-handle { cursor: grabbing; }
+.hg-panel-page.hg-panel-open { opacity: 1; transform: none; }
 
 /* Panel content */
 .hg-pn { display: flex; flex-direction: column; flex: 1; min-height: 0; }
 .hg-pn-head { flex: none; padding: var(--hg-panel-pad-top) var(--hg-panel-pad-x) 0; }
-.hg-panel-sheet .hg-pn-head { padding-top: 0; }
 .hg-pn-st { display: flex; align-items: center; gap: var(--hg-pn-st-gap); font-size: var(--hg-pn-h-size); color: var(--hg-ink-2); }
 .hg-pn-st i {
   width: var(--hg-pn-dot); height: var(--hg-pn-dot); border-radius: 50%; background: var(--hg-c);
@@ -1739,8 +1707,8 @@
 
 /* ---------- Top bar ----------
    No z-index on purpose: the bar must not be a stacking context, so its menus
-   (--hg-menu-z) open above the side panel, while the phone panel sheet at full
-   height still covers the lowest pixels of the bar. */
+   (--hg-menu-z) open above the side panel, while the phone panel page
+   (--hg-panel-z) covers the bar itself. */
 .hg-top {
   position: relative; flex: none; display: grid; align-items: center;
   /* Row one: the name gives way first (it ends in an ellipsis), the empty
@@ -1822,7 +1790,7 @@
 @media (max-width: 1500px) {
   .hg-search { width: var(--hg-search-w-mid); }
 }
-.hg-search-icon, .hg-icon-btn svg, .hg-new svg, .hg-new-file-remove svg, .hg-sheet-close svg {
+.hg-search-icon, .hg-icon-btn svg, .hg-new svg, .hg-new-file-remove svg {
   width: var(--hg-icon); height: var(--hg-icon); stroke: currentColor; stroke-width: 1.8; fill: none; stroke-linecap: round;
 }
 .hg-search-icon { position: absolute; left: var(--hg-search-icon-inset); color: var(--hg-ink-3); pointer-events: none; }
@@ -1970,7 +1938,7 @@
   /* The side panel (768 to 1023 px) starts below both rows: two touch high
      rows, two row gaps (the closed search row is an empty track that still
      takes its gap), the paddings and the bottom border. An open search row may
-     sit under the panel. The phone sheet uses --hg-sheet-top. */
+     sit under the panel. The phone page starts at the top edge of the screen. */
   :root {
     --hg-panel-top: calc(var(--hg-top-pad-top-phone) + 2 * var(--hg-touch) + 2 * var(--hg-top-gap-phone) + var(--hg-top-pad-bottom-phone) + 1px + var(--hg-safe-top) + 12px);
   }
@@ -2008,8 +1976,8 @@
 
 /* ---------- Bottom bar: the buttons of a phone, under the board ----------
    Rendered below 768 px only (BoardPage). A flex child after the board, so
-   the board ends above it. The panel sheet (a card, Hjá þér) ends above it
-   too and passes behind it (--hg-bot-z over --hg-panel-z); the filter and
+   the board ends above it. The panel page (a card, Hjá þér) ends above it
+   too (--hg-bot-z over --hg-panel-z); the filter and
    new item sheets (--hg-new-z) rise over it. It carries the bottom safe area
    for the whole page. */
 .hg-bot {
