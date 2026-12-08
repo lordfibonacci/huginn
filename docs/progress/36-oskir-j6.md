@@ -34,7 +34,9 @@ On the worktree's preview at 1440 by 900, signed in as the service user C, and t
    ```
    `--json` had that question with `"body": ""` and `pictures` holding one entry, `{"id": "cb26ac5c-...", "name": "skjaskot-spurning.png"}`.
 5. `file get cb26ac5c --out "$TEMP/j6-mynd.png"` replied "Skráin skjaskot-spurning.png vistuð í ...\j6-mynd.png." (14547 bytes), and the file was the picture of item 2, "J6 12:59:34" on blue. A real picture passes `fetchablePath`.
+
 5b. The refusal of Task 2b was not walked live, since it needs a forged row. It is covered by the four `fetchablePath` unit tests in `cli/lib/mirror.test.mjs` (own path passes, another project, another card, a row without a card are refused), and item 5 proves a real picture passes it.
+
 6. `sync`: the card's folder held only `item.md`, no `.png` and no pointer file, and no `## Skrár` section. Under the action, "Spjall í handtakinu:" held `- 2026-12-08T12:59:52.808Z Heimir (H) (spurning) #bbcdae0d:` with `  Mynd: skjaskot-spurning.png #cb26ac5c` under it. Under `## Spjall`: `- 2026-12-08T12:59:36.757Z Claude (C): Mynd úr göngu J6` with `  Mynd: skjaskot-2026-12-08-1259.png #2f357536` under it.
 7. `comment reply 12e6e9c0 --to bbcdae0d --body "Prófun J6: myndin sést."` replied "Svar skráð #5aed4cd3 í handtak #12e6e9c0." and `pull --unanswered` then read "Ósvarað: ekkert."
 
@@ -50,3 +52,4 @@ The card was then dropped (`item set --status dropped --force`, "Hætt við"), a
 2. `pull --for --json` carries no pictures: it prints the raw `mineNow` lines.
 3. The refusal of Task 2b was not walked live; the four `fetchablePath` unit tests cover it (walk item 5b).
 4. A preview on a port an earlier session used can serve that session's build from its service worker. The walk unregistered the worker and cleared its cache before it began (see Walk).
+5. The `Claude svaraði` line of `pull --for` prints the service user's reply as text only, with no `Mynd:` line and no empty message text. The CLI cannot attach a picture to a reply, so only a reply written on the web as the service user can carry one.
