@@ -67,4 +67,4 @@ Screenshots in `.playwright-mcp/shots/` (gitignored): `j5-3-wide.png`, `j5-3-pho
 4. `hg-analyse` lists a chat picture of a card that is still `new` as a file line.
 5. Live residue: the walk left 9 picture objects and 9 rows, 7 messages and their history on the dropped scratch card `ade136a6`. Never unread for anyone else; harmless if left.
 6. Thumbnails load the full picture (up to 10 MB each, again when the url is signed anew after 45 minutes); the project has no image transforms, and `loading="lazy"` limits it.
-7. For J6: `huginn file get` downloads the `storage_path` of any row it is given; it should refuse a row whose path fails `storagePathOk` for its own project and card, the rule the mirror and `putFile` already use, before Claude is told to fetch pictures.
+7. For J6: `huginn file get` downloads the `storage_path` of any row it is given; it should refuse a row whose path fails `storagePathOk` for its own project and card, the rule the mirror and `putFile` already use, before Claude is told to fetch pictures. Done in plan J6 (Task 2b, `fetchablePath`).
