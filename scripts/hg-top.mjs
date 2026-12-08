@@ -112,8 +112,9 @@ async function panelCheck(page, w) {
   await page.waitForTimeout(500)
   const m = await measure(page)
   check(w, 'the side panel starts below the bar', m.panel !== null && m.panel.top >= m.top.bottom, JSON.stringify({ panel: m.panel?.top, top: m.top.bottom }))
-  await page.locator('.hg-mine-btn').click()
-  await page.waitForTimeout(400)
+  await page.evaluate(() => history.back())
+  await page.waitForTimeout(600)
+  check(w, 'back closes the side panel and stays on the board', (await page.locator('.hg-panel-open').count()) === 0 && page.url().endsWith('/p/metta') && (await page.evaluate(() => history.state?.hgDepth ?? 0)) === 0, page.url())
 }
 
 async function wide(browser, w) {
@@ -257,7 +258,40 @@ async function phone(browser, w) {
   await page.keyboard.press('Escape')
   await page.keyboard.press('Escape') // the first one leaves the focused field
   await page.waitForTimeout(400)
+  // Back closes the top layer, one at a time, and never leaves the board.
+  const depth = () => page.evaluate(() => history.state?.hgDepth ?? 0)
+  const back = async () => {
+    await page.evaluate(() => history.back())
+    await page.waitForTimeout(600)
+  }
+  await page.locator('.hg-bot-list').click()
+  await page.waitForSelector('.hg-list')
+  await page.locator('.hg-bot-mine').click()
+  await page.waitForTimeout(600)
+  check(w, 'the list and the mine list are two entries', (await depth()) === 2, String(await depth()))
+  await back()
+  check(w, 'back closes the mine list and the list shows', (await page.locator('.hg-panel-open').count()) === 0 && (await page.locator('.hg-list').isVisible()) && (await depth()) === 1, String(await depth()))
+  await back()
+  check(w, 'back closes the list and stays on the board', (await page.locator('.hg-list').count()) === 0 && page.url().endsWith('/p/metta') && (await depth()) === 0, page.url())
+  await page.locator('.hg-bot-filter').click()
+  await page.waitForTimeout(500)
+  await back()
+  check(w, 'back closes the filter sheet', (await page.locator('.hg-filter-head').count()) === 0 && (await depth()) === 0, String(await depth()))
+  await page.locator('.hg-bot-mine').click()
+  await page.waitForTimeout(600)
+  await page.locator('.hg-bot-mine').click()
+  await page.waitForTimeout(600)
+  check(w, 'a layer closed on screen takes its entry back', (await depth()) === 0, String(await depth()))
   await menuCheck(page, w)
+  if (w === 390) {
+    // Review Focus 3: the entry of a page left open over a reload has no layer.
+    await page.locator('.hg-bot-mine').click()
+    await page.waitForTimeout(600)
+    await page.reload({ waitUntil: 'networkidle' })
+    await page.waitForSelector('.hg-top .hg-count', { timeout: 30000 })
+    await page.waitForTimeout(800)
+    check(w, 'a reload with a page open strands no entry', (await depth()) === 0 && (await page.locator('.hg-panel-open').count()) === 0, String(await depth()))
+  }
   await ctx.close()
 }
 

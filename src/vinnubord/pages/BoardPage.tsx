@@ -6,6 +6,7 @@ import { useIsMobile } from '../../shared/hooks/useIsMobile'
 import { useViewer } from '../hooks/useViewer'
 import { useActiveView } from '../hooks/useActiveView'
 import { useBoardData } from '../hooks/useBoardData'
+import { goBack, useBackLayer } from '../hooks/backLayers'
 import { useFilter } from '../hooks/useFilter'
 import { useNewItemToast } from '../hooks/useNewItemToast'
 import { useListPrefs } from '../hooks/useListPrefs'
@@ -14,6 +15,7 @@ import { useRecentWindow } from '../hooks/useRecentWindow'
 import { createZone } from '../lib/api'
 import { cardModels } from '../lib/cards'
 import { packageCounts, tagCounts } from '../lib/filters'
+import { RANK } from '../lib/back'
 import type { Rect } from '../lib/geometry'
 import { writeLastProject } from '../lib/lastProject'
 import { boardOrder } from '../lib/layout'
@@ -57,8 +59,8 @@ function focusListButton() {
 }
 
 // The whiteboard of one project: the top bar with counters and filters, the
-// board with all the remaining height, the side panel (bottom sheet on narrow
-// screens) for the selected item or the opened module, and the new item sheet.
+// board with all the remaining height, the side panel (a page on a phone, see
+// PanelShell) for the selected item or the opened module, and the new item sheet.
 export function BoardPage() {
   const { t } = useTranslation()
   const { slug } = useParams<{ slug: string }>()
@@ -109,8 +111,10 @@ export function BoardPage() {
   // The box just drawn: its panel focuses the name field with the text selected.
   // Any other panel choice ends it, so reopening that box later does not focus.
   const [justCreatedZone, setJustCreatedZone] = useState<string | null>(null)
-  // An item, a module, a box and the mine list never share the panel: choosing one
-  // clears the others, null (empty board, Esc, sheet dragged shut) clears them all.
+  // A press on the board starts from scratch: an item, a module, a box or the
+  // mine list chosen this way clears the others, and null (the empty board)
+  // clears them all. An item opened from the mine list, its reader or a module
+  // panel lies over it instead (openOver).
   const select = useCallback((id: string | null) => {
     setSelectedId(id)
     setOpenModuleId(null)
@@ -136,8 +140,18 @@ export function BoardPage() {
     setMineOpen(false)
     setMineReading(null)
   }, [])
-  // Opening the list closes whatever the panel held; closing it closes its reader too.
+  // An item over what the panel holds: the mine list, its reader or the module
+  // stays as it was under the item and shows again when the item closes.
+  const openOver = useCallback((id: string) => setSelectedId(id), [])
+  // The Hjá þér button. With the list on top it closes it. With an item over
+  // the list it closes the item and the list's reader, so the list shows.
+  // Otherwise it opens the list and closes whatever the panel held.
   const toggleMine = useCallback(() => {
+    if (mineOpen && selectedId !== null) {
+      setSelectedId(null)
+      setMineReading(null)
+      return
+    }
     if (mineOpen) {
       setMineOpen(false)
       setMineReading(null)
@@ -145,7 +159,7 @@ export function BoardPage() {
     }
     select(null)
     setMineOpen(true)
-  }, [mineOpen, select])
+  }, [mineOpen, selectedId, select])
   // Draw mode (the Kassi button): the next press and drag on the board draws
   // a box. Any end of the draw ends the mode, a new box opens in its panel.
   const [drawing, setDrawing] = useState(false)
@@ -311,22 +325,25 @@ export function BoardPage() {
       boardRef.current?.reveal(id)
     }
   }, [foldedPacks])
-  // A row or a module panel item: open the panel and glide the board to the card.
-  // On a narrow board the list covers the board, so it closes first; focus
-  // then belongs with the opening panel and is left alone.
+  // A list row: open the panel and glide the board to the card. over is an
+  // item of the mine list or a module panel, which lies over it. On a tablet
+  // the list covers the board beside the side panel, so it closes; on a phone
+  // it stays under the panel page, and back lands on it.
   const pick = useCallback(
-    (id: string) => {
+    (id: string, over = false) => {
       const pack = packOfItem(id)
       if (pack && foldedPacks.has(pack)) {
         expandPack(pack)
         pendingReveal.current = id
       }
-      if (narrow) hideList()
-      select(id)
+      if (narrow && !phone) hideList()
+      if (over) openOver(id)
+      else select(id)
       if (pendingReveal.current !== id) boardRef.current?.reveal(id)
     },
-    [narrow, hideList, select, packOfItem, foldedPacks, expandPack],
+    [narrow, phone, hideList, select, openOver, packOfItem, foldedPacks, expandPack],
   )
+  const pickOver = useCallback((id: string) => pick(id, true), [pick])
   const toggleList = useCallback(() => {
     if (listPrefs.open) {
       focusListButton()
@@ -360,6 +377,26 @@ export function BoardPage() {
   }, [zoneList, openZoneId])
   // From the ids, not selectedItem: this and the Escape effect sit above the early returns.
   const panelOpen = selectedId !== null || openModuleId !== null || openZoneId !== null || mineOpen
+  // What is open, as layers for back (lib/back.ts, hooks/backLayers.ts). Each
+  // close only closes its own layer, and only sets state: never a toggle.
+  const closeBase = useCallback(() => {
+    setMineOpen(false)
+    setMineReading(null)
+    setOpenModuleId(null)
+    setOpenZoneId(null)
+    setJustCreatedZone(null)
+  }, [])
+  const closeItem = useCallback(() => setSelectedId(null), [])
+  const closeItemReader = useCallback(() => {
+    setReaderFileId(null)
+    setReaderActionId(null)
+  }, [])
+  useBackLayer(narrow && listPrefs.open, RANK.list, closeList)
+  useBackLayer(mineOpen || openModuleId !== null || openZoneId !== null, RANK.base, closeBase)
+  useBackLayer(mineReading !== null, RANK.mineReader, closeMineReader)
+  useBackLayer(selectedId !== null, RANK.item, closeItem)
+  useBackLayer(readerFileId !== null || readerActionId !== null, RANK.itemReader, closeItemReader)
+  useBackLayer(filtersOpen, RANK.filters, closeFilters)
   // Esc closes the list only when nothing above it takes Esc first: a field,
   // the side panel, the new item sheet, the filter sheet or an open dropdown.
   const listIsOpen = listPrefs.open
@@ -431,11 +468,14 @@ export function BoardPage() {
     selectedItem && readerActionId
       ? (data.actions.find((a) => a.id === readerActionId && a.item_id === selectedItem.id) ?? null)
       : null
-  // Any reader widens the panel, also one opened from the mine list.
-  const wideReader = readerOpen || readerAction !== null || mineReading !== null
+  // The reader on top widens the panel: the item's own, or the mine list's
+  // when no item lies over it.
+  const wideReader = selectedItem !== null ? readerOpen || readerAction !== null : mineReading !== null
   // The wide reader panel and the list do not fit side by side, so the list is
-  // hidden while a reader is open, without touching the stored list pref.
-  const listShown = listPrefs.open && !wideReader
+  // hidden while a reader is open, without touching the stored list pref. On a
+  // phone the list stays mounted under the panel page, so its scroll is there
+  // when back lands on it.
+  const listShown = listPrefs.open && (phone || !wideReader)
   // With a reader open the list button closes the reader and shows the list
   // (again if it was open, else opens it): one click either way.
   const toggleListWithReader = () => {
@@ -545,8 +585,8 @@ export function BoardPage() {
       {phone && (
         <BottomBar
           listOpen={listShown}
-          // On a phone the bar shows while a sheet is open, so list and search
-          // close the sheet first.
+          // On a phone the bar shows under an open panel page, so list and search
+          // close the page first.
           onToggleList={() => {
             if (panelOpen) {
               closePanel()
@@ -571,30 +611,41 @@ export function BoardPage() {
       )}
       <PanelShell
         open={mineOpen || selectedItem !== null || openModuleRow !== null || openZoneRow !== null}
+        onBack={goBack}
         wide={wideReader}
-        onBack={mineReading !== null ? closeMineReader : readerAction ? closeActionReader : readerOpen ? closeReader : closePanel}
         label={
-          mineOpen
-            ? t('vinnubord.mine.label')
-            : openZoneRow
-              ? t('vinnubord.zone.panelLabel')
-              : openModuleRow
-                ? t('vinnubord.panel.moduleLabel')
-                : t('vinnubord.panel.label')
+          selectedItem
+            ? t('vinnubord.panel.label')
+            : mineOpen
+              ? t('vinnubord.mine.label')
+              : openZoneRow
+                ? t('vinnubord.zone.panelLabel')
+                : openModuleRow
+                  ? t('vinnubord.panel.moduleLabel')
+                  : t('vinnubord.panel.label')
         }
       >
-        {mineOpen ? (
-          <MinePanel
-            key="mine"
-            data={data}
-            viewerId={user.id}
-            day={day}
-            now={now}
-            reading={mineReading}
-            onRead={setMineReading}
-            onOpenItem={pick}
-          />
-        ) : selectedItem ? (
+        {/* What an item was opened from stays mounted under it, hidden, so its
+            scroll, folds and drafts are there again when the item closes. */}
+        {mineOpen && (
+          <div key="mine" className="hg-layer" hidden={selectedItem !== null}>
+            <MinePanel
+              data={data}
+              viewerId={user.id}
+              day={day}
+              now={now}
+              reading={mineReading}
+              onRead={setMineReading}
+              onOpenItem={pickOver}
+            />
+          </div>
+        )}
+        {openModuleRow && (
+          <div key={`module:${openModuleRow.id}`} className="hg-layer" hidden={selectedItem !== null}>
+            <ModulePanel data={data} module={openModuleRow} viewerId={user.id} day={day} onSelectItem={pickOver} />
+          </div>
+        )}
+        {selectedItem ? (
           <ItemPanel
             key={`item:${selectedItem.id}`}
             data={data}
@@ -605,15 +656,6 @@ export function BoardPage() {
             onReader={setReaderFileId}
             readerAction={readerAction}
             onActionReader={setReaderActionId}
-          />
-        ) : openModuleRow ? (
-          <ModulePanel
-            key={`module:${openModuleRow.id}`}
-            data={data}
-            module={openModuleRow}
-            viewerId={user.id}
-            day={day}
-            onSelectItem={pick}
           />
         ) : openZoneRow ? (
           <ZonePanel

@@ -137,6 +137,16 @@ async function findCard(page, cdp) {
   return box
 }
 
+// Esc goes one step back, and in a field it only leaves the field: press it
+// until no panel is open. On a phone the list lies under an open panel page,
+// and a row there cannot be clicked before the page is closed.
+async function closePanels(page) {
+  for (let i = 0; i < 5 && (await page.locator('.hg-panel-open').count()); i++) {
+    await page.keyboard.press('Escape')
+    await page.waitForTimeout(500)
+  }
+}
+
 async function shots(browser, name, dev) {
   const { ctx, page, cdp, errors } = await open(browser, dev)
   const shot = (n) => page.screenshot({ path: `${OUT}/${name}-${n}.png` })
@@ -175,12 +185,7 @@ async function shots(browser, name, dev) {
     await tap(cdp, box.x, box.y)
     await page.waitForTimeout(1000)
     await shot('5-panel')
-    // One Esc only leaves a focused field (PanelShell), so press it until the
-    // panel is closed, at most three times: an open panel covers the list later.
-    for (let i = 0; i < 3 && (await page.locator('.hg-panel-open').count()); i++) {
-      await page.keyboard.press('Escape')
-      await page.waitForTimeout(600)
-    }
+    await closePanels(page)
   } else console.log(name, 'no card on screen to tap')
   const sbtn = page.locator('.hg-search-btn, .hg-bot-search')
   if (await sbtn.isVisible()) {
@@ -201,6 +206,16 @@ async function shots(browser, name, dev) {
   await page.locator('.hg-list-row').first().click()
   await page.waitForTimeout(1000)
   await shot('9-list-pick')
+  if (name === 'phone') {
+    // One step back: the card closes and the list it was picked from is there again.
+    await page.evaluate(() => history.back())
+    await page.waitForTimeout(700)
+    const onList = (await page.locator('.hg-panel-open').count()) === 0 && (await page.locator('.hg-list').isVisible())
+    console.log(name, onList ? 'ok   back from a card lands on the list' : 'FAIL back from a card did not land on the list')
+    await shot('9b-back-to-list')
+    await page.locator('.hg-list-row').first().click()
+    await page.waitForTimeout(1000)
+  }
   await page.locator('.hg-pn-tab', { hasText: 'Spjall' }).click()
   await page.waitForTimeout(600)
   await shot('10-chat')
@@ -208,9 +223,8 @@ async function shots(browser, name, dev) {
   let mdRow = null
   for (let i = 0; i < 12 && !mdRow; i++) {
     if (i > 0) {
+      await closePanels(page)
       if (!(await page.locator('.hg-list').isVisible())) {
-        await page.keyboard.press('Escape') // close the sheet, so the next click opens the list
-        await page.waitForTimeout(500)
         await page.locator('.hg-list-btn, .hg-bot-list').click()
         await page.waitForTimeout(500)
       }
@@ -237,14 +251,12 @@ async function shots(browser, name, dev) {
   // action, then its first action opened. Read only: it opens the row and never presses an answer,
   // check, snooze or wake button. Like the older loops it opens cards (up to 12 here), so it writes the
   // smoke user's read marks on them.
-  await page.keyboard.press('Escape')
-  await page.waitForTimeout(500)
+  await closePanels(page)
   let actRow = null
   for (let i = 0; i < 12 && !actRow; i++) {
+    await closePanels(page)
     if (!(await page.locator('.hg-list').isVisible())) {
-      await page.keyboard.press('Escape')
-      await page.waitForTimeout(500)
-      if (!(await page.locator('.hg-list').isVisible())) await page.locator('.hg-list-btn, .hg-bot-list').click()
+      await page.locator('.hg-list-btn, .hg-bot-list').click()
       await page.waitForTimeout(500)
     }
     const rows = page.locator('.hg-list-row')
@@ -269,8 +281,7 @@ async function shots(browser, name, dev) {
   } else console.log(name, 'no open action on the first list rows, action shots skipped')
   // The mine list: open it from its button (top bar or bottom bar) and close it again. Read only: it never opens a row
   // or presses an answer, check or snooze button.
-  await page.keyboard.press('Escape')
-  await page.waitForTimeout(500)
+  await closePanels(page)
   const mineBtn = page.locator('.hg-mine-btn, .hg-bot-mine')
   if (await mineBtn.count()) {
     await mineBtn.click()

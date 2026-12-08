@@ -1140,6 +1140,10 @@
   --hg-safe-bottom: 0px;
 }
 .hg-panel-page.hg-panel-open { opacity: 1; transform: none; }
+/* A panel that lies under an item opened from it (Hjá þér, a module): it
+   stays mounted and takes no box of its own, hidden while the item is over it. */
+.hg-layer { display: contents; }
+.hg-layer[hidden] { display: none; }
 
 /* Panel content */
 .hg-pn { display: flex; flex-direction: column; flex: 1; min-height: 0; }

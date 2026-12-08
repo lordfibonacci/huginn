@@ -22,7 +22,7 @@ type Props = {
   // The action or question open in its reader, or null for the list.
   reading: MineOpen
   onRead: (line: MineOpen) => void
-  // Closes the list and opens the card.
+  // Opens the card over the list, which stays mounted under it.
   onOpenItem: (itemId: string) => void
 }
 
