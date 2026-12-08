@@ -153,7 +153,7 @@ async function shots(browser, name, dev) {
   await page.locator('.hg-zoom button').nth(2).click()
   await page.waitForTimeout(800)
   await shot('3-fit')
-  const filterBtn = page.locator('.hg-filter-btn')
+  const filterBtn = page.locator('.hg-filter-btn, .hg-bot-filter')
   if (await filterBtn.isVisible()) {
     await filterBtn.click()
     await page.waitForTimeout(500)
@@ -186,20 +186,20 @@ async function shots(browser, name, dev) {
     await page.keyboard.press('Escape')
     await page.waitForTimeout(600)
   } else console.log(name, 'no card on screen to tap')
-  const sbtn = page.locator('.hg-search-btn')
+  const sbtn = page.locator('.hg-search-btn, .hg-bot-search')
   if (await sbtn.isVisible()) {
     await sbtn.click()
     await page.waitForTimeout(400)
     await shot('6-search')
     await page.keyboard.press('Escape')
   }
-  await page.locator('.hg-new').click()
+  await page.locator('.hg-new, .hg-bot-new').click()
   await page.waitForTimeout(600)
   await shot('7-new')
   await page.keyboard.press('Escape')
   await page.keyboard.press('Escape') // the first one leaves the focused field
   await page.waitForTimeout(300)
-  await page.locator('.hg-list-btn').click()
+  await page.locator('.hg-list-btn, .hg-bot-list').click()
   await page.waitForTimeout(500)
   await shot('8-list')
   await page.locator('.hg-list-row').first().click()
@@ -215,7 +215,7 @@ async function shots(browser, name, dev) {
       if (!(await page.locator('.hg-list').isVisible())) {
         await page.keyboard.press('Escape') // a phone sheet covers the list button
         await page.waitForTimeout(500)
-        await page.locator('.hg-list-btn').click()
+        await page.locator('.hg-list-btn, .hg-bot-list').click()
         await page.waitForTimeout(500)
       }
       const rows = page.locator('.hg-list-row')
@@ -248,7 +248,7 @@ async function shots(browser, name, dev) {
     if (!(await page.locator('.hg-list').isVisible())) {
       await page.keyboard.press('Escape')
       await page.waitForTimeout(500)
-      if (!(await page.locator('.hg-list').isVisible())) await page.locator('.hg-list-btn').click()
+      if (!(await page.locator('.hg-list').isVisible())) await page.locator('.hg-list-btn, .hg-bot-list').click()
       await page.waitForTimeout(500)
     }
     const rows = page.locator('.hg-list-row')
@@ -275,7 +275,7 @@ async function shots(browser, name, dev) {
   // or presses an answer, check or snooze button.
   await page.keyboard.press('Escape')
   await page.waitForTimeout(500)
-  const mineBtn = page.locator('.hg-mine-btn')
+  const mineBtn = page.locator('.hg-mine-btn, .hg-bot-mine')
   if (await mineBtn.count()) {
     await mineBtn.click()
     await page.waitForSelector('.hg-mine', { timeout: 8000 })

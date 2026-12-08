@@ -1945,10 +1945,6 @@
   .hg-new span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .hg-new { padding: 0; }
 }
-/* Phones keep the top bar they had: no room for the Kassi button next to the project name. */
-@media (max-width: 767px) {
-  .hg-zone-btn { display: none; }
-}
 
 /* Below 1024 px: two rows of another kind. Row one: raven, project name |
    mine, box, list, live dot, search button, filter button, viewer, new item.
@@ -1983,17 +1979,16 @@
   .hg-brand svg { width: var(--hg-brand-mark-phone); height: var(--hg-brand-mark-phone); }
   .hg-count { padding: var(--hg-count-pad-phone); }
 }
-/* Phones: the raven, the caret and the live dot give their place to the project name,
-   and the mine button turns square with its number on the corner like the filter button.
-   The dot is clipped, not removed: a screen reader still hears the status. */
-@media (max-width: 479px) {
-  .hg-brand { display: none; }
+/* Phones (below 768 px): one row, the counters and the viewer's avatar. The
+   raven, the project name and every button but the avatar are not rendered
+   (TopBar); the bottom bar carries them. The search field opens as a second
+   row: no row gap, so the closed row takes no room, and the open one brings
+   its own. The live dot is clipped, not removed: a screen reader still hears
+   the status. */
+@media (max-width: 767px) {
+  .hg-top { grid-template-areas: "f b" "s s"; row-gap: 0; }
+  .hg-top-searching .hg-top-s { margin-top: var(--hg-top-gap-phone); }
   .hg-live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-  .hg-mine-btn { position: relative; width: var(--hg-touch); display: grid; padding: 0; }
-  .hg-mine-badge {
-    position: absolute; top: var(--hg-filter-badge-offset); right: var(--hg-filter-badge-offset);
-    min-width: var(--hg-filter-badge-size); height: var(--hg-filter-badge-size); padding: var(--hg-ddb-badge-pad);
-  }
 }
 
 /* ---------- Bottom bar: the buttons of a phone, under the board ----------

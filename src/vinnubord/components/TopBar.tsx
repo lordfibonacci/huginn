@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useAuth } from '../../shared/hooks/useAuth'
+import { useIsMobile } from '../../shared/hooks/useIsMobile'
 import { useMediaQuery } from '../../shared/hooks/useMediaQuery'
 import { LanguageToggle } from '../../shared/components/LanguageToggle'
 import type { FilterApi } from '../hooks/useFilter'
@@ -10,6 +11,7 @@ import type { FilterOption } from '../lib/filters'
 import { RECENT_HOURS, parseRecentHours, type RecentHours } from '../lib/recent'
 import { BUCKET_TONE, type Counts, type Tone } from '../lib/status'
 import type { Participant, Project } from '../lib/types'
+import { FilterIcon, ListIcon, MineIcon, PlusIcon, SearchIcon } from './barIcons'
 import { FilterMenu, useDismiss } from './FilterMenu'
 
 const LEGEND: [Tone, string][] = [['gold', 'gold'], ['coral', 'coral'], ['lilac', 'lilac'], ['teal', 'teal'], ['stone', 'stone']]
@@ -56,7 +58,7 @@ const COUNT_ORDER: (keyof Counts)[] = ['unread', 'new', 'mine', 'others', 'build
 // second row, with "Hreinsa" last while a filter is on. Below 1024 px search
 // sits behind a magnifier button and the package, tag and view menus behind a
 // filter button that opens the filter sheet. The project is chosen in the
-// viewer menu. The bar sits outside the board element, so its clicks never
+// viewer menu. Below 768 px the bar is one row, the counters and the viewer menu, and BottomBar carries the buttons; the search field then opens as a second row. The bar sits outside the board element, so its clicks never
 // reach the board's pan or deselect.
 export function TopBar({
   project,
@@ -85,6 +87,8 @@ export function TopBar({
 }: Props) {
   const { t, i18n } = useTranslation()
   const narrow = useMediaQuery('(max-width: 1023px)')
+  // Below 768 px the bar is the counters and the viewer menu; BottomBar has the buttons.
+  const phone = useIsMobile()
   const [searchOpen, setSearchOpen] = useState(false)
   const searchRef = useRef<HTMLInputElement | null>(null)
   const f = filter.filter
@@ -106,8 +110,11 @@ export function TopBar({
 
   // Only a request made while this bar is mounted opens the search: the bar
   // mounts again after a project switch, and an old count must not steal focus.
+  // A layout effect, like the focus itself: a tap on the search button of the
+  // bottom bar must reach focus() inside the same tap, or an iPhone keeps its
+  // keyboard shut.
   const handledRequest = useRef(searchRequest)
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (searchRequest === handledRequest.current) return
     handledRequest.current = searchRequest
     openSearch()
@@ -120,16 +127,18 @@ export function TopBar({
 
   return (
     <header className={`hg-top${searching ? ' hg-top-searching' : ''}`}>
-      <div className="hg-top-a">
-        <span className="hg-brand">
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M3 14c3-6 8-9 15-9-1 2-1 4 0 5-3 0-5 1-6 3 2 0 3 1 4 3-4 0-7-1-9-3-1 1-2 2-4 1z" />
-            <circle cx="15.5" cy="8.5" r=".9" />
-          </svg>
-          <span className="hg-brand-name">Huginn</span>
-        </span>
-        <span className="hg-proj">{project.name}</span>
-      </div>
+      {!phone && (
+        <div className="hg-top-a">
+          <span className="hg-brand">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M3 14c3-6 8-9 15-9-1 2-1 4 0 5-3 0-5 1-6 3 2 0 3 1 4 3-4 0-7-1-9-3-1 1-2 2-4 1z" />
+              <circle cx="15.5" cy="8.5" r=".9" />
+            </svg>
+            <span className="hg-brand-name">Huginn</span>
+          </span>
+          <span className="hg-proj">{project.name}</span>
+        </div>
+      )}
 
       <div className="hg-counts" role="group" aria-label={t('vinnubord.top.counters')}>
         {(recent.count > 0 || f.recent) && (
@@ -175,10 +184,7 @@ export function TopBar({
       </div>
 
       <div className="hg-top-s">
-        <svg className="hg-search-icon" viewBox="0 0 16 16" aria-hidden="true">
-          <circle cx="7" cy="7" r="4.5" />
-          <path d="M10.5 10.5L14 14" />
-        </svg>
+        <SearchIcon className="hg-search-icon" />
         <input
           ref={searchRef}
           className="hg-search"
@@ -221,47 +227,41 @@ export function TopBar({
       )}
 
       <div className="hg-top-b">
-        <button
-          type="button"
-          className={`hg-icon-btn hg-mine-btn${mineOpen ? ' hg-on' : ''}`}
-          aria-label={t('vinnubord.mine.button', { count: mineCount })}
-          aria-pressed={mineOpen}
-          onClick={onToggleMine}
-        >
-          <svg viewBox="0 0 16 16" aria-hidden="true">
-            <path d="M3 4.5h10M3 8h10M3 11.5h6" />
-            <path d="M11 11.5l1.5 1.5 2.5-3" />
-          </svg>
-          <span className="hg-mine-badge">{mineCount > 0 ? mineCount : ''}</span>
-        </button>
-        <button
-          type="button"
-          className={`hg-icon-btn hg-zone-btn${drawing ? ' hg-on' : ''}`}
-          aria-label={t('vinnubord.top.newZone')}
-          aria-pressed={drawing}
-          onClick={onToggleDraw}
-        >
-          <svg viewBox="0 0 16 16" aria-hidden="true">
-            <rect x="2" y="3" width="12" height="10" rx="2.5" />
-            <path d="M8 6v4M6 8h4" />
-          </svg>
-        </button>
-        <button
-          type="button"
-          className={`hg-icon-btn hg-list-btn${listOpen ? ' hg-on' : ''}`}
-          aria-label={t('vinnubord.top.list')}
-          aria-pressed={listOpen}
-          onClick={onToggleList}
-        >
-          <svg viewBox="0 0 16 16" aria-hidden="true">
-            <circle cx="3" cy="4" r="1.2" />
-            <path d="M6.5 4H14" />
-            <circle cx="3" cy="8" r="1.2" />
-            <path d="M6.5 8H14" />
-            <circle cx="3" cy="12" r="1.2" />
-            <path d="M6.5 12H14" />
-          </svg>
-        </button>
+        {!phone && (
+          <>
+            <button
+              type="button"
+              className={`hg-icon-btn hg-mine-btn${mineOpen ? ' hg-on' : ''}`}
+              aria-label={t('vinnubord.mine.button', { count: mineCount })}
+              aria-pressed={mineOpen}
+              onClick={onToggleMine}
+            >
+              <MineIcon />
+              <span className="hg-mine-badge">{mineCount > 0 ? mineCount : ''}</span>
+            </button>
+            <button
+              type="button"
+              className={`hg-icon-btn hg-zone-btn${drawing ? ' hg-on' : ''}`}
+              aria-label={t('vinnubord.top.newZone')}
+              aria-pressed={drawing}
+              onClick={onToggleDraw}
+            >
+              <svg viewBox="0 0 16 16" aria-hidden="true">
+                <rect x="2" y="3" width="12" height="10" rx="2.5" />
+                <path d="M8 6v4M6 8h4" />
+              </svg>
+            </button>
+            <button
+              type="button"
+              className={`hg-icon-btn hg-list-btn${listOpen ? ' hg-on' : ''}`}
+              aria-label={t('vinnubord.top.list')}
+              aria-pressed={listOpen}
+              onClick={onToggleList}
+            >
+              <ListIcon />
+            </button>
+          </>
+        )}
         <span
           className={`hg-live${live ? '' : ' hg-live-off'}`}
           role="status"
@@ -270,19 +270,18 @@ export function TopBar({
           <i aria-hidden="true" />
           <span>{live ? t('vinnubord.top.live') : t('vinnubord.top.connecting')}</span>
         </span>
-        <button
-          type="button"
-          className={`hg-icon-btn hg-search-btn${f.q !== '' ? ' hg-on' : ''}`}
-          aria-label={t('vinnubord.top.openSearch')}
-          aria-expanded={searching}
-          onClick={openSearch}
-        >
-          <svg viewBox="0 0 16 16" aria-hidden="true">
-            <circle cx="7" cy="7" r="4.5" />
-            <path d="M10.5 10.5L14 14" />
-          </svg>
-        </button>
-        {narrow && (
+        {!phone && (
+          <button
+            type="button"
+            className={`hg-icon-btn hg-search-btn${f.q !== '' ? ' hg-on' : ''}`}
+            aria-label={t('vinnubord.top.openSearch')}
+            aria-expanded={searching}
+            onClick={openSearch}
+          >
+            <SearchIcon />
+          </button>
+        )}
+        {narrow && !phone && (
           <button
             type="button"
             className={`hg-icon-btn hg-filter-btn${picks > 0 ? ' hg-on' : ''}`}
@@ -290,12 +289,7 @@ export function TopBar({
             aria-expanded={filterSheetOpen}
             onClick={onOpenFilters}
           >
-            <svg viewBox="0 0 16 16" aria-hidden="true">
-              <path d="M2 4h12M2 8h12M2 12h12" />
-              <circle cx="5" cy="4" r="1.6" />
-              <circle cx="11" cy="8" r="1.6" />
-              <circle cx="7" cy="12" r="1.6" />
-            </svg>
+            <FilterIcon />
             {picks > 0 && <em>{picks}</em>}
           </button>
         )}
@@ -310,12 +304,12 @@ export function TopBar({
           </ul>
         )}
         <ViewerMenu project={project} projects={projects} viewer={viewer} recent={recent} />
-        <button type="button" className="hg-new" onClick={onNewItem} aria-label={t('vinnubord.top.newItem')}>
-          <svg viewBox="0 0 16 16" aria-hidden="true">
-            <path d="M8 3v10M3 8h10" />
-          </svg>
-          <span>{t('vinnubord.top.newItem')}</span>
-        </button>
+        {!phone && (
+          <button type="button" className="hg-new" onClick={onNewItem} aria-label={t('vinnubord.top.newItem')}>
+            <PlusIcon />
+            <span>{t('vinnubord.top.newItem')}</span>
+          </button>
+        )}
       </div>
     </header>
   )
