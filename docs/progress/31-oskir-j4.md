@@ -13,7 +13,7 @@ A card remembers who it waited on. Nothing is stored: the panel reads the card's
 - CSS (`vinnubord.css`): `--hg-waits-gap`, `--hg-wait-pad`, `--hg-wait-gap`, `.hg-waits`, `.hg-waits-list`, `.hg-wait`, `.hg-wait-why`. The section sits `--hg-waits-gap` under the snooze section, so the two snooze menus, which hang from the bottom edge of theirs, open over the list.
 - Strings: `vinnubord.panel.act.waitPastHead`, `waitPast`, `waitPastDay`, `waitPastAll` and `vinnubord.history.partial`, written by hand and pinned in `.is.cache.json`.
 
-994 vitest tests in 51 files, `npm run build` green.
+996 vitest tests in 51 files, `npm run build` green.
 
 ## Rulings
 

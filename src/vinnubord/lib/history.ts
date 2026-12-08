@@ -33,9 +33,10 @@ export function itemHistory(events: Event[], comments: Comment[], itemId: string
 // The card's own events (read once when its panel opens) and the board's events as
 // one list of that card's events, without doubles, oldest first. An event only the
 // board holds happened after the card's read and is kept; the board's copy of an
-// event wins. Events are stamped at microsecond precision but Date.parse keeps milliseconds:
-// within one millisecond the stamp string decides (PostgREST writes every stamp with +00:00
-// and trimmed fractions, so string order is time order), then the id.
+// event wins. Events are stamped at microsecond precision but Date.parse keeps
+// milliseconds: within one millisecond the stamp string decides (PostgREST writes
+// every stamp with +00:00 and trimmed fractions, so string order is time order),
+// then the id.
 export function mergeItemEvents(own: Event[], board: Event[], itemId: string): Event[] {
   const byId = new Map<string, Event>()
   for (const e of own) if (e.item_id === itemId) byId.set(e.id, e)
