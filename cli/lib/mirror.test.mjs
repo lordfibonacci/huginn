@@ -267,6 +267,25 @@ describe('planMirror', () => {
     expect(plan.some((e) => e.path.includes('skyrsla'))).toBe(false)
   })
 
+  it('a picture in a message is neither listed nor copied', () => {
+    const slug = 'efnaskra-a-og-b-endurhonnun-a1b2c3'
+    const data = fullBoard()
+    data.files.push(file('f9000000-0009', ITEM_ID, 'skjaskot-2026-12-08-1432.png', 2048, { comment_id: 'k1000000-0001' }))
+    const plan = planMirror(data, new Map(), { now: NOW })
+    expect(plan.map((e) => [e.path, e.action])).toEqual([
+      [`${slug}/item.md`, 'write'],
+      [`${slug}/saga.md`, 'write'],
+      [`${slug}/drog.md`, 'write'],
+      [`${slug}/upptaka.mp4.pointer.json`, 'pointer'],
+      ['STATUS.md', 'write'],
+    ])
+    expect(plan[0].content).not.toContain('skjaskot')
+    const only = fullBoard()
+    only.files = [file('f9000000-0009', ITEM_ID, 'skjaskot-2026-12-08-1432.png', 2048, { comment_id: 'k1000000-0001' })]
+    const alone = planMirror(only, new Map(), { now: NOW })
+    expect(alone.find((e) => e.path.endsWith('/item.md')).content).not.toContain('## Skrár')
+  })
+
   it('skips rendered files with the same sha, Storage files with the same size and pointers with the same storage_path', () => {
     const data = fullBoard()
     const first = planMirror(data, new Map(), { now: NOW })

@@ -1,4 +1,5 @@
 import { ACTION_TITLE_MAX } from './actions.mjs'
+import { documentFiles } from './files.mjs'
 import { isOnBoard } from './status.mjs'
 import { WAITS_FOR_MAX } from './snooze.mjs'
 
@@ -518,7 +519,7 @@ export function estimateModuleHeight(module) {
 export function estimateCardHeight(item, board = {}, now = Date.now()) {
   const inner = S.cardW - S.cardPadX - BORDER
   const mine = (rows) => (item.id ? (rows ?? []).filter((r) => r.item_id === item.id) : [])
-  const fileCount = item.fileCount ?? mine(board.files).length
+  const fileCount = item.fileCount ?? documentFiles(mine(board.files)).length
   const actionsOpen = mine(board.actions).filter((a) => a.done_at == null).length
   const plans = mine(board.plans).length
 

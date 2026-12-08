@@ -11,6 +11,8 @@ import * as cliMine from './mine.mjs'
 import * as cliActions from './actions.mjs'
 import * as webThread from '../../src/vinnubord/lib/thread.ts'
 import * as cliThread from './thread.mjs'
+import * as webFiles from '../../src/vinnubord/lib/files.ts'
+import * as cliFiles from './files.mjs'
 import { readFileSync } from 'node:fs'
 import * as webUpload from '../../src/vinnubord/lib/upload.ts'
 import * as webTags from '../../src/vinnubord/lib/tags.ts'
@@ -480,5 +482,14 @@ describe('paging parity with the web', () => {
       }
       expect(trace(cliPaging.ordered), list).toEqual(trace(webPaging.ordered))
     }
+  })
+})
+
+describe('file rules parity with the web', () => {
+  const rows = [{ id: 'a', comment_id: null }, { id: 'b', comment_id: 'c1' }, { id: 'c' }, { id: 'd', comment_id: '' }]
+  it('documentFiles and isPicture agree with the web', () => {
+    expect(cliFiles.documentFiles(rows)).toEqual(webFiles.documentFiles(rows))
+    expect(cliFiles.documentFiles(rows).map((r) => r.id)).toEqual(['a', 'c', 'd'])
+    for (const r of rows) expect(cliFiles.isPicture(r)).toBe(webFiles.isPicture(r))
   })
 })

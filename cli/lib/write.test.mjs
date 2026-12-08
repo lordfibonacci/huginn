@@ -342,6 +342,12 @@ describe('estimateCardHeight', () => {
     expect(plans).toBeGreaterThan(base)
   })
 
+  it('a picture in a message adds no file chip', () => {
+    const base = estimateCardHeight({ id: 'x', title: TITLE, tags: [] })
+    expect(estimateCardHeight({ id: 'x', title: TITLE, tags: [] }, { files: [{ item_id: 'x', comment_id: 'c1' }] })).toBe(base)
+    expect(estimateCardHeight({ id: 'x', title: TITLE, tags: [] }, { files: [{ item_id: 'x' }] })).toBeGreaterThan(base)
+  })
+
   it('ignores tags, counts the module line and the stamp row only within 7 days', () => {
     const now = Date.parse('2026-11-03T12:00:00Z')
     const quiet = estimateCardHeight({ id: 'x', title: TITLE, tags: [], updated_at: '2026-10-01T00:00:00Z' }, {}, now)

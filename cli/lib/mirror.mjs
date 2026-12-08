@@ -4,6 +4,7 @@ import { GENITIVE, isUnhandled, oneLine, partsOf, shortId, statusMarkdown } from
 import { dayOf, isSnoozed, itemSnooze } from './snooze.mjs'
 import { PLAN_NAMES, STATUS_NAMES, isOpen } from './status.mjs'
 import { askOf, pendingAsks, serviceIdOf, threadsByAction } from './thread.mjs'
+import { documentFiles } from './files.mjs'
 
 // Pure side of huginn sync: which items and files go into docs/huginn, under
 // which names, what item.md says and what needs writing. No fs and no
@@ -216,10 +217,11 @@ export const BAD_STORAGE_PATH = 'Storage slóð skrárinnar er ekki í möppu ve
 // listed) or 'invalid' (storage_path fails storagePathOk, never downloaded).
 // The earlier file by created_at keeps a name; a later one that clashes with
 // it, with item.md or with saga.md, ignoring case, gets the id suffix.
+// A picture in a chat message (comment_id) is no file of the item here: never listed, never copied.
 export function fileTargets(item, files, projectId) {
   const used = new Set([ITEM_FILE, HISTORY_FILE])
   const out = []
-  for (const file of files.filter((f) => f.item_id === item.id).sort(byCreated)) {
+  for (const file of documentFiles(files).filter((f) => f.item_id === item.id).sort(byCreated)) {
     if (file.repo_path) {
       out.push({ file, kind: 'repo', name: null })
       continue
