@@ -535,7 +535,8 @@ export async function answerAction(id: string, answer: { answer?: 'yes' | 'no'; 
 // onReopened tells the caller the old answer is gone. If the second write fails the
 // action stays open and unanswered, and a plain answerAction finishes it. Neither write
 // is announced on its own: the board never shows the action open in between, only the
-// new answer, or the open action when the second write failed.
+// new answer, or the open action when the second write failed for a reason other than
+// a refusal (a refused write announces the true row itself).
 export async function changeAnswer(
   id: string,
   answer: { answer?: 'yes' | 'no'; text?: string },
