@@ -101,8 +101,20 @@ async function menuCheck(page, w) {
     return s ? { value: s.value, options: s.options.length } : null
   })
   check(w, 'the project choice is in the menu', sel !== null && sel.value === 'metta' && sel.options >= 2 && m.menu.left >= 0 && m.menu.right <= m.vw, JSON.stringify({ sel, menu: m.menu }))
-  await page.keyboard.press('Escape')
-  await page.waitForTimeout(200)
+  await page.evaluate(() => history.back())
+  await page.waitForTimeout(500)
+  check(w, 'back closes the viewer menu and stays on the board', (await page.locator('.hg-viewer-menu').count()) === 0 && page.url().endsWith('/p/metta'), page.url())
+  if (w === 1920) {
+    // Review Focus 2: leaving the board with a layer open strands no entry.
+    await page.locator('.hg-viewer').click()
+    await page.waitForSelector('.hg-viewer-menu')
+    await page.locator('.hg-viewer-menu a[href$="/stillingar"]').click()
+    await page.waitForSelector('.hg-set')
+    await page.evaluate(() => history.back())
+    await page.waitForSelector('.hg-top .hg-count', { timeout: 30000 })
+    await page.waitForTimeout(800)
+    check(w, 'back from the settings page lands on a board with nothing open', page.url().endsWith('/p/metta') && (await page.locator('.hg-viewer-menu, .hg-panel-open').count()) === 0 && (await page.evaluate(() => history.state?.hgDepth ?? 0)) === 0, page.url())
+  }
 }
 
 // The mine list in the side panel starts below the bar (from 768 px).
@@ -255,9 +267,9 @@ async function phone(browser, w) {
   await page.locator('.hg-bot-new').click()
   await page.waitForTimeout(500)
   check(w, 'the new item sheet opens from the bottom bar', await page.locator('.hg-new-head').first().isVisible())
-  await page.keyboard.press('Escape')
-  await page.keyboard.press('Escape') // the first one leaves the focused field
-  await page.waitForTimeout(400)
+  await page.evaluate(() => history.back())
+  await page.waitForTimeout(500)
+  check(w, 'back closes the new item sheet', (await page.locator('.hg-new-head').count()) === 0 && page.url().endsWith('/p/metta'), page.url())
   // Back closes the top layer, one at a time, and never leaves the board.
   const depth = () => page.evaluate(() => history.state?.hgDepth ?? 0)
   const back = async () => {

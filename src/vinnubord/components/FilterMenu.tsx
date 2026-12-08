@@ -1,10 +1,14 @@
 import { useCallback, useEffect, useId, useRef, useState, type RefObject } from 'react'
 import type { FilterOption } from '../lib/filters'
+import { useBackLayer } from '../hooks/backLayers'
+import { RANK } from '../lib/back'
 
-// Closes a dropdown on a pointer down outside root and on Esc. Esc is caught
-// in the capture phase and stopped there, so it closes only the menu and not
-// the side panel behind it.
+// Closes a dropdown on a pointer down outside root, on Esc and on back (an
+// open dropdown is a layer, lib/back.ts). Esc is caught in the capture phase
+// and stopped there, so it closes only the menu and not the side panel
+// behind it.
 export function useDismiss(root: RefObject<HTMLElement | null>, open: boolean, close: () => void) {
+  useBackLayer(open, RANK.menu, close)
   useEffect(() => {
     if (!open) return
     const onDown = (e: PointerEvent) => {

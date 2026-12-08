@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type DragEvent, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { createItem, uploadFile } from '../lib/api'
+import { useBackLayer } from '../hooks/backLayers'
+import { RANK } from '../lib/back'
 import { packLayout } from '../lib/layout'
 import { NOTE_MAX } from '../lib/upload'
 import { fileEntry, formatBytes, uploadSummary, type FileEntry } from '../lib/newItem'
@@ -63,6 +65,12 @@ function Sheet({ data, tags, place, onClose, onCreated }: Props) {
     if (created) onCreated(created)
     else onClose()
   }, [created, onCreated, onClose])
+
+  // Back closes the sheet the way Esc does, and never mid save. After the
+  // item exists, closing opens it.
+  useBackLayer(true, RANK.newItem, () => {
+    if (!busy) finish()
+  })
 
   // Esc leaves a field first, then closes. Caught in the capture phase so the
   // side panel behind the sheet does not close too. Nothing closes mid save.
