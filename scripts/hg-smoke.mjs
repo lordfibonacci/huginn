@@ -975,17 +975,20 @@ try {
     // f: comment_id is frozen, a picture stays on its card, a document never becomes a picture
     const readFile20 = async (id) =>
       must(await sb.from('hg_files').select('comment_id, item_id').eq('id', id).single(), 'read file 20')
-    must(await sb.from('hg_files').update({ comment_id: null, item_id: other20.id }).eq('id', a20.id), 'rewrite picture 20')
+    const f20aRows = must(await sb.from('hg_files').update({ comment_id: null, item_id: other20.id }).eq('id', a20.id).select('id'), 'rewrite picture 20')
+    expect(f20aRows.length === 1, `rewriting picture 20 reached ${f20aRows.length} rows`)
     const f20a = await readFile20(a20.id)
     expect(f20a.comment_id === c20.id && f20a.item_id === item20.id, `rewritten picture 20 ${JSON.stringify(f20a)}`)
-    must(await sb.from('hg_files').update({ comment_id: c20.id }).eq('id', b20.id), 'rewrite file 20')
+    const f20bRows = must(await sb.from('hg_files').update({ comment_id: c20.id }).eq('id', b20.id).select('id'), 'rewrite file 20')
+    expect(f20bRows.length === 1, `rewriting file 20 reached ${f20bRows.length} rows`)
     const f20b = await readFile20(b20.id)
     expect(f20b.comment_id === null, `a document became a picture ${JSON.stringify(f20b)}`)
     // g: a new object under a picture logs no file.updated
-    must(
-      await sb.from('hg_files').update({ storage_path: projectId + '/' + item20.id + '/' + crypto.randomUUID() + '_skjaskot.png' }).eq('id', a20.id),
-      'replace picture 20',
-    )
+    const g20path = projectId + '/' + item20.id + '/' + crypto.randomUUID() + '_skjaskot.png'
+    const g20rows = must(await sb.from('hg_files').update({ storage_path: g20path }).eq('id', a20.id).select('id'), 'replace picture 20')
+    expect(g20rows.length === 1, `replacing picture 20 reached ${g20rows.length} rows`)
+    const g20 = must(await sb.from('hg_files').select('storage_path').eq('id', a20.id).single(), 'read picture 20 after replace')
+    expect(g20.storage_path === g20path, `picture 20 storage_path ${JSON.stringify(g20)}`)
     const g20ev = countKinds(await events20())
     expect(!g20ev['file.updated'], `picture replace events ${JSON.stringify(g20ev)}`)
     // h: deleting the message takes its picture with it and leaves the document
