@@ -44,8 +44,10 @@ export function ActionThread({ action, item, thread, participants, viewerId, wai
   const compose = useComposePictures()
   const [draft, setDraft] = useState('')
   const composeRef = useRef<HTMLDivElement | null>(null)
-  const rows = useMemo(() => threadRows(thread, participants, viewerId), [thread, participants, viewerId])
   const pics = useMemo(() => picturesByComment(files), [files])
+  // A message with neither text nor picture makes no row, so no day header either.
+  const drawnThread = useMemo(() => thread.filter((c) => c.body.trim() !== '' || pics.has(c.id)), [thread, pics])
+  const rows = useMemo(() => threadRows(drawnThread, participants, viewerId), [drawnThread, participants, viewerId])
   // Without a service user nobody could answer a question, and the action
   // would leave its owner's list for good, so only the note is offered.
   const canAsk = serviceIdOf(participants) !== null
@@ -65,7 +67,7 @@ export function ActionThread({ action, item, thread, participants, viewerId, wai
     if (!revealOnRow.current) return
     revealOnRow.current = false
     composeRef.current?.scrollIntoView?.({ block: 'nearest' })
-  }, [thread.length])
+  }, [drawnThread.length])
 
   const send = async (asks: boolean) => {
     if (!canSend || compose.busy) return
@@ -81,7 +83,7 @@ export function ActionThread({ action, item, thread, participants, viewerId, wai
     reveal()
   }
 
-  if (!open && thread.length === 0) return null
+  if (!open && drawnThread.length === 0) return null
 
   return (
     <section className="hg-ar-thread">

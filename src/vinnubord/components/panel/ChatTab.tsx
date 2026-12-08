@@ -42,11 +42,13 @@ function linkify(body: string): ReactNode[] {
 // everything that measures waits for `active`.
 export function ChatTab({ itemId, comments, participants, viewerId, fresh, active, sentAt, bodyRef, files }: Props) {
   const { t } = useTranslation()
-  const rows = useMemo(
-    () => chatRows(comments, participants, itemId, viewerId, fresh),
-    [comments, participants, itemId, viewerId, fresh],
-  )
   const pics = useMemo(() => picturesByComment(files), [files])
+  // A message with neither text nor picture makes no row, so no day header or "new" row either.
+  const shown = useMemo(() => comments.filter((c) => c.body.trim() !== '' || pics.has(c.id)), [comments, pics])
+  const rows = useMemo(
+    () => chatRows(shown, participants, itemId, viewerId, fresh),
+    [shown, participants, itemId, viewerId, fresh],
+  )
   const drawn = rows.reduce((n, r) => n + (r.type === 'message' ? (pics.get(r.id)?.length ?? 0) : 0), 0)
   const listRef = useRef<HTMLDivElement | null>(null)
   const nearBottomRef = useRef(true)
