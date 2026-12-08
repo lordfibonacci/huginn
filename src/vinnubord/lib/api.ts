@@ -465,10 +465,17 @@ export async function answerAction(id: string, answer: { answer?: 'yes' | 'no'; 
 }
 
 // A changed answer on a closed action. The database freezes the answer of a closed
-// action (hg_actions_fields), so it is reopened and answered again, two writes. If the
-// second one fails the action stays open, and a plain answerAction finishes it.
-export async function changeAnswer(id: string, answer: { answer?: 'yes' | 'no'; text?: string }): Promise<void> {
+// action (hg_actions_fields), so it is reopened and answered again, two writes. The
+// reopen also clears the stored answer (the trigger nulls answer and answer_text), so
+// onReopened tells the caller the old answer is gone. If the second write fails the
+// action stays open and unanswered, and a plain answerAction finishes it.
+export async function changeAnswer(
+  id: string,
+  answer: { answer?: 'yes' | 'no'; text?: string },
+  onReopened?: () => void,
+): Promise<void> {
   await markActionDone(id, false)
+  onReopened?.()
   await answerAction(id, answer)
 }
 

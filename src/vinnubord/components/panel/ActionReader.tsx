@@ -65,6 +65,10 @@ export function ActionReader({ action, item, participants, comments, viewerId, t
   // Nothing is written until a new answer is sent.
   const [editing, setEditing] = useState(false)
   const [was, setWas] = useState<'yes' | 'no' | null>(null)
+  // Set once the reopen write of a changed answer has landed. The database has then
+  // cleared the old answer, so there is nothing left to go back to: the edit form ends
+  // and the ordinary open form takes over, keeping the typed text.
+  const [reopened, setReopened] = useState(false)
 
   const act = (key: string, opts?: Record<string, unknown>) => t(`vinnubord.panel.act.${key}`, opts)
   const byId = (id: string | null) => participants.find((p) => p.user_id === id) ?? null
@@ -75,7 +79,7 @@ export function ActionReader({ action, item, participants, comments, viewerId, t
   const back = backLabel ?? act('back')
 
   const closed = action.done_at !== null || action.cancelled
-  const editForm = editing && !action.cancelled
+  const editForm = editing && !reopened && !action.cancelled
   const serviceId = serviceIdOf(participants)
   const thread = useMemo(() => threadsByAction(comments).get(action.id) ?? [], [comments, action.id])
   const waiting = askOf(action, thread, serviceId).length > 0
@@ -117,23 +121,31 @@ export function ActionReader({ action, item, participants, comments, viewerId, t
     setNoteOpen(draft.noteOpen)
     setWas(draft.was)
     setSent(false)
+    setReopened(false)
     setEditing(true)
   }
   const cancelEdit = () => {
     setEditing(false)
+    setReopened(false)
     clearFields()
   }
-  // Under the edit form a closed action takes the two writes; one left open by a failed
-  // second write takes the plain answer.
+  // The edit form takes the two writes; once the reopen has landed (a failed second
+  // write) the ordinary form takes the plain answer.
   const answer = (value: { answer?: 'yes' | 'no'; text?: string }) =>
-    void run(() => (editForm && closed ? changeAnswer(action.id, value) : answerAction(action.id, value))).then((ok) => {
+    void run(() =>
+      editForm ? changeAnswer(action.id, value, () => setReopened(true)) : answerAction(action.id, value),
+    ).then((ok) => {
       if (!ok) return
       setSent(true)
-      if (editForm) cancelEdit()
+      if (editing) cancelEdit()
     })
 
+  // After the reopen has landed the local row may still read closed until the refetch,
+  // and a snoozed card would show its snooze area: neither may hide the typed text, which
+  // a plain send must be able to finish.
+  const reopenedHere = editing && reopened && !action.cancelled
   let answerArea
-  if (closed && !editForm) {
+  if (closed && !editForm && !reopenedHere) {
     const view = answerView(action)
     const words = view ? answerWords(view, t) : null
     const closer = byId(action.done_by) ?? byId(action.owner)
@@ -188,7 +200,7 @@ export function ActionReader({ action, item, participants, comments, viewerId, t
         </div>
       </>
     )
-  } else if (snooze && !editForm) {
+  } else if (snooze && !editForm && !reopenedHere) {
     const onAction = snooze.on === 'action'
     const reason = snooze.reason?.trim() ?? ''
     answerArea = (
@@ -203,7 +215,7 @@ export function ActionReader({ action, item, participants, comments, viewerId, t
           <button
             type="button"
             className="hg-btn"
-            disabled={busy}
+            disabled={locked}
             onClick={() => void run(() => (onAction ? wakeAction(action.id) : wakeItem(item.id)))}
           >
             {onAction ? act('wake') : act('wakeItem')}
