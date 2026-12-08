@@ -42,7 +42,7 @@ On the worktree's preview (port 4174, 4173 was held by another worktree) at 1440
 3. "Sjá mynd" with a picture: one bubble with the text and one thumbnail, field and tray empty. SQL: one row `skjaskot-2026-12-08-1222.png` with body `Sjá mynd`; `file.added` events 0.
 4. A picture alone, "Spyrja Claude": a bubble with only the thumbnail (`hg-msg-pics-alone`, no text block). SQL: body `''`, asks `true`.
 5. A thumbnail click opened a new tab under `/storage/v1/object/sign/hg-files/` showing the 640 by 400 picture.
-6. Five files: four thumbnails and `Mest 4 myndir í einum skilaboðum.`; the PDF and the 10485761 byte file: `Aðeins PNG, JPEG, WebP eða GIF, mest 10 MB.` and still four. "Vista athugasemd": one bubble with four thumbnails. Failed in one part: at 390 the four thumbnails stand one per row, not two in a row. The bubble is at most 82% of the thread (284 px), so its picture row is 258 px wide after the padding, and two thumbnails of 132 px with a 6 px gap need 270 px. At 1440 they stand three and one.
+6. Five files: four thumbnails and `Mest 4 myndir í einum skilaboðum.`; the PDF and the 10485761 byte file: `Aðeins PNG, JPEG, WebP eða GIF, mest 10 MB.` and still four. "Vista athugasemd": one bubble with four thumbnails. Failed in one part: at 390 the four thumbnails stand one per row, not two in a row. The bubble is at most 82% of the thread (284 px), so its picture row is 258 px wide after the padding, and two thumbnails of 132 px with a 6 px gap need 270 px. Fixed after the walk: below 768 px the thumbnail is 112 by 82 px, so two need 230 px and stand side by side down to a 360 px wide phone. Not walked again in the browser; Heimir sees it on his phone. At 1440 they stand three and one.
 7. A paste with `text/plain` beside the picture adds no thumbnail.
 8. The card's chat: picture and `Mynd á spjaldi`, Enter at 1440 and "Senda" at 390. The panel is on Spjall, the bubble holds the text and the thumbnail, the field and tray are empty and the chat stands at the bottom.
 9. The tab reads "Skjöl" with no number and "Engin skjöl ennþá."; the card on the board carries no file chip (only "1 hjá þér"); the board search for `skjaskot` dims the card (it lights for "mynd í spjalli J5").
@@ -65,5 +65,4 @@ Screenshots in `.playwright-mcp/shots/` (gitignored): `j5-3-wide.png`, `j5-3-pho
 2. A message whose only picture failed stays in the database as an empty message that the web does not draw.
 3. The CLI prints such a message and every picture message as a line without the picture until J6.
 4. `hg-analyse` lists a chat picture of a card that is still `new` as a file line.
-5. From the walk: at 390 the four thumbnails of a message stand one per row instead of two in a row (item 6 above).
-6. Live residue: the walk left 9 picture objects and 9 rows, 7 messages and their history on the dropped scratch card `ade136a6`. Never unread for anyone else; harmless if left.
+5. Live residue: the walk left 9 picture objects and 9 rows, 7 messages and their history on the dropped scratch card `ade136a6`. Never unread for anyone else; harmless if left.

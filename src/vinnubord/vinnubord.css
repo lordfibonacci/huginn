@@ -683,6 +683,16 @@
   }
 }
 
+/* Phones: a bubble is at most 82% of a narrow thread, so a thumbnail of a
+   chat picture shrinks until two stand side by side, down to a 360 px wide
+   phone. */
+@media (max-width: 767px) {
+  :root {
+    --hg-msg-pic-w: 112px;
+    --hg-msg-pic-h: 82px;
+  }
+}
+
 /* ---------- Pack columns and module cards ----------
    Positioned in world coordinates by Board. */
 .hg-pack {
