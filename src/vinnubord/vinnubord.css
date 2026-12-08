@@ -1148,10 +1148,10 @@
   transition: transform var(--hg-dur-panel) var(--hg-ease);
   --hg-safe-bottom: 0px;
 }
-/* Closed: no padding or border can keep a sliver showing (iPhone safe area),
-   and it is hidden once the slide down has finished. */
+/* Closed: no border can keep a sliver showing, and it is hidden once the
+   slide down has finished. */
 .hg-panel-sheet:not(.hg-panel-open) {
-  padding-bottom: 0; border-width: 0; box-shadow: none; visibility: hidden;
+  border-width: 0; box-shadow: none; visibility: hidden;
   transition: transform var(--hg-dur-panel) var(--hg-ease), visibility 0s linear var(--hg-dur-panel);
 }
 .hg-panel-sheet.hg-panel-dragging { transition: none; user-select: none; }

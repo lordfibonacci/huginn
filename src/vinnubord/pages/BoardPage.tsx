@@ -545,13 +545,25 @@ export function BoardPage() {
       {phone && (
         <BottomBar
           listOpen={listShown}
-          onToggleList={toggleListWithReader}
+          // On a phone the bar shows while a sheet is open, so list and search
+          // close the sheet first.
+          onToggleList={() => {
+            if (panelOpen) {
+              closePanel()
+              if (!listPrefs.open) toggleList()
+              return
+            }
+            toggleListWithReader()
+          }}
           mineCount={mineCount}
           mineOpen={mineOpen}
           onToggleMine={toggleMine}
           onNewItem={() => setNewOpen(true)}
           searchOn={filterApi.filter.q !== ''}
-          onSearch={() => setSearchRequest((n) => n + 1)}
+          onSearch={() => {
+            if (panelOpen) closePanel()
+            setSearchRequest((n) => n + 1)
+          }}
           picks={picks}
           filterSheetOpen={filtersOpen}
           onOpenFilters={() => setFiltersOpen(true)}
