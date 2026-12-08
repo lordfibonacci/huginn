@@ -132,6 +132,18 @@ const questions = [
 
 const data = board(items, { actions, questions })
 
+// The picture row of a chat message (0022); tests set comment_id.
+const PIC = {
+  id: 'f1aaaaaa-0000-4000-8000-000000000001',
+  name: 'skjaskot-2026-12-08-1432.png',
+  comment_id: null,
+  item_id: 'i02',
+  size: 2048,
+  mime: 'image/png',
+  storage_path: 'pr/i02/x_skjaskot.png',
+  created_at: '2026-12-08T14:32:00+00:00',
+}
+
 describe('itemLine', () => {
   it('reads tone, title, status, who and when', () => {
     expect(itemLine(items[0], participants)).toBe('[gold] Verk i01, Nýtt, frá H, 2026-10-28T08:00:00.000Z #i01')
@@ -607,7 +619,7 @@ describe('unanswered', () => {
       asks: [
         {
           item_id: 'i02', item_title: 'Verk i02', action_id: 'a1', action_title: 'Senda prófpóst',
-          questions: [{ id: 'c1', user_id: 'u-h', created_at: '2026-12-07T10:01:00+00:00', body: 'Úr hallo@ eða mínu eigin?' }],
+          questions: [{ id: 'c1', user_id: 'u-h', created_at: '2026-12-07T10:01:00+00:00', body: 'Úr hallo@ eða mínu eigin?', pictures: [] }],
         },
       ],
       chat: [],
@@ -660,7 +672,7 @@ describe('unanswered', () => {
       actions: acts,
       comments: [comment('c1', 'u-c', '01'), comment('c2', 'u-h', '02', { action_id: 'a1' })],
     })
-    expect(unanswered(data)).toEqual({ asks: [], chat: [] })
+    expect(unanswered(data)).toMatchObject({ asks: [], chat: [] })
   })
 
   it('a question body keeps its lines and loses control characters', () => {
@@ -688,6 +700,58 @@ describe('unanswered', () => {
       '  Spurning #c1, H, 2026-12-07T10:01:00.000Z:',
       '  Spurning #c2, H, 2026-12-07T10:05:00.000Z:',
     ])
+  })
+
+  const withPicture = (commentId, extra = {}) => ({ ...PIC, comment_id: commentId, ...extra })
+  const askWith = (body, files) =>
+    board(cards, { actions: acts, files, comments: [comment('c1', 'u-h', '01', { action_id: 'a1', asks: true, body })] })
+
+  it('a question with a picture prints it under its text', () => {
+    const lines = unansweredText(unanswered(askWith('Hvað er þetta?', [withPicture('c1')])), participants).split('\n')
+    const i = lines.indexOf('    Hvað er þetta?')
+    expect(i).toBeGreaterThan(0)
+    expect(lines[i + 1]).toBe('    Mynd: skjaskot-2026-12-08-1432.png #f1aaaaaa')
+  })
+
+  it('a question with only a picture prints its picture', () => {
+    const lines = unansweredText(unanswered(askWith('', [withPicture('c1')])), participants).split('\n')
+    const i = lines.indexOf('  Spurning #c1, H, 2026-12-07T10:01:00.000Z:')
+    expect(i).toBeGreaterThan(0)
+    expect(lines[i + 1]).toBe('    Mynd: skjaskot-2026-12-08-1432.png #f1aaaaaa')
+  })
+
+  it('an empty question without a picture says so', () => {
+    const lines = unansweredText(unanswered(askWith('', [])), participants).split('\n')
+    const i = lines.indexOf('  Spurning #c1, H, 2026-12-07T10:01:00.000Z:')
+    expect(i).toBeGreaterThan(0)
+    expect(lines[i + 1]).toBe('    (tóm skilaboð, myndin vistaðist ekki)')
+  })
+
+  it('unanswered card chat prints its picture', () => {
+    const d = board(cards, { actions: acts, files: [withPicture('c1')], comments: [comment('c1', 'u-h', '01', { body: 'Skoðaðu' })] })
+    const lines = unansweredText(unanswered(d), participants).split('\n')
+    const i = lines.indexOf('## Ósvarað spjall á spjöldum (1)')
+    expect(i).toBeGreaterThan(0)
+    expect(lines.slice(i + 2, i + 6)).toEqual([
+      '- Spjald: Verk i02 #i02',
+      '  Skilaboð #c1, H, 2026-12-07T10:01:00.000Z:',
+      '    Skoðaðu',
+      '    Mynd: skjaskot-2026-12-08-1432.png #f1aaaaaa',
+    ])
+  })
+
+  it('the json carries the pictures', () => {
+    const d = board(cards, {
+      actions: acts,
+      files: [withPicture('c1')],
+      comments: [
+        comment('c1', 'u-h', '01', { action_id: 'a1', asks: true }),
+        comment('c2', 'u-h', '02', { action_id: 'a1', asks: true }),
+      ],
+    })
+    const questions = unansweredJson(unanswered(d)).asks[0].questions
+    expect(questions[0].pictures).toEqual([{ id: 'f1aaaaaa-0000-4000-8000-000000000001', name: 'skjaskot-2026-12-08-1432.png' }])
+    expect(questions[1].pictures).toEqual([])
   })
 })
 
@@ -783,6 +847,16 @@ describe('questions in pull', () => {
     expect(out).not.toContain('## Spurt í handtökum')
   })
 
+  it('a pending question of a closed action prints its picture', () => {
+    const closed = { ...acts[0], done_at: '2026-12-07T12:00:00+00:00', done_by: 'u-h', handled_at: null }
+    const files = [{ ...PIC, comment_id: 'c1' }]
+    const d = board(cards, { actions: [closed, acts[1], acts[2]], comments: coms, files })
+    const lines = statusMarkdown(d, participants, { today: TODAY }).split('\n')
+    const i = lines.findIndex((l) => l.endsWith('#a1, ósvöruð spurning í þræði'))
+    expect(lines[i + 1]).toBe('  - Spurning, H, 2026-12-07T10:01:00.000Z: Úr hallo@? #c1')
+    expect(lines[i + 2]).toBe('    Mynd: skjaskot-2026-12-08-1432.png #f1aaaaaa')
+  })
+
   it('a board with only an asked card prints the section and the group', () => {
     const d = board([cards[0]], { actions: [acts[0]], comments: [coms[0]] })
     const out = statusMarkdown(d, participants, { today: TODAY })
@@ -818,6 +892,14 @@ describe('questions in pull', () => {
         '',
       ].join('\n'),
     )
+  })
+
+  it('a question to Claude prints its picture', () => {
+    const d = board(data.items, { actions: data.actions, comments: data.comments, files: [{ ...PIC, comment_id: 'c1' }] })
+    const lines = mineText(d, participants, 'u-c', TODAY).split('\n')
+    const i = lines.indexOf('   H, 2026-12-07T10:01:00.000Z: Úr hallo@? #c1')
+    expect(i).toBeGreaterThan(0)
+    expect(lines[i + 1]).toBe('     Mynd: skjaskot-2026-12-08-1432.png #f1aaaaaa')
   })
 
   it('pull --for the service user: an asked action it owns is in the list, not repeated in the footer', () => {

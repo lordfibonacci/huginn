@@ -2,6 +2,7 @@ import { KIND_LABEL, actionParts, answerText } from './actions.mjs'
 import { STATUS_NAMES, isOpen, toneOf } from './status.mjs'
 import { boardToday, mineAsked, mineNow } from './mine.mjs'
 import { isSnoozed } from './snooze.mjs'
+import { EMPTY_MESSAGE, pictureLines, picturesByComment } from './files.mjs'
 import { askOf, pendingAsks, replyOf, serviceIdOf, threadsByAction } from './thread.mjs'
 
 // Readable output of the CLI. Everything here is deterministic: the same data and the same day give the same string byte for byte (ISO dates, stable sorts, the day is a parameter).
@@ -162,7 +163,7 @@ export function unhandledAnswers(data) {
 
 // "- H, 2026-12-07T10:00:00.000Z: Nei, af því. Má þetta standa? (Verk i02 #i02) #a9"
 // One end mark of the answer is dropped, so "Nei takk." does not read "Nei takk..".
-function answerLine(action, data, participants, threads, serviceId) {
+function answerLine(action, data, participants, threads, serviceId, pictures) {
   const item = (data.items ?? []).find((i) => i.id === action.item_id)
   const card = item ? `${oneLine(item.title)} #${shortId(item.id)}` : `? #${shortId(action.item_id)}`
   const title = oneLine(partsOf(action).title)
@@ -172,7 +173,10 @@ function answerLine(action, data, participants, threads, serviceId) {
   if (pending.length === 0) return [line]
   return [
     `${line}, ósvöruð spurning í þræði`,
-    ...pending.map((q) => `  - Spurning, ${shortOf(q.user_id, participants)}, ${oneLine(iso(q.created_at))}: ${oneLine(q.body)} #${shortId(q.id)}`),
+    ...pending.flatMap((q) => [
+      `  - Spurning, ${shortOf(q.user_id, participants)}, ${oneLine(iso(q.created_at))}: ${oneLine(q.body)} #${shortId(q.id)}`,
+      ...pictureLines(pictures.get(q.id) ?? [], '    '),
+    ]),
   ]
 }
 
@@ -200,6 +204,7 @@ export function mineText(data, participants, userId, today) {
   const p = participants.find((x) => x.user_id === userId)
   const name = p ? DATIVE[p.short] ?? oneLine(p.display_name) : oneLine(userId)
   const board = boardOf(data)
+  const pictures = picturesByComment(data.files ?? [])
   const lines = mineNow(board, userId, today)
   const out = [`# Hjá ${name} núna (${lines.length})`, '']
   const footer = () => {
@@ -234,7 +239,10 @@ export function mineText(data, participants, userId, today) {
       if (l.reply) out.push(`   Claude svaraði ${oneLine(iso(l.reply.created_at))}: ${oneLine(l.reply.body)}`)
     } else if (l.kind === 'ask') {
       out.push(`${n} Spurt í handtaki: ${oneLine(partsOf(l.action).title)} #${shortId(l.action.id)}`, card)
-      for (const q of l.asks) out.push(`   ${shortOf(q.user_id, participants)}, ${oneLine(iso(q.created_at))}: ${oneLine(q.body)} #${shortId(q.id)}`)
+      for (const q of l.asks) {
+        out.push(`   ${shortOf(q.user_id, participants)}, ${oneLine(iso(q.created_at))}: ${oneLine(q.body)} #${shortId(q.id)}`)
+        out.push(...pictureLines(pictures.get(q.id) ?? [], '     '))
+      }
     } else if (l.kind === 'question') {
       out.push(`${n} Spurning: ${oneLine(l.question.body)} #${shortId(l.question.id)}`, card)
     } else {
@@ -304,12 +312,17 @@ export function unanswered(data) {
     .filter(([, comment]) => serviceId === null || comment.user_id !== serviceId)
     .map(([itemId, comment]) => ({ item: open.get(itemId), comment }))
     .sort((a, b) => stampValue(a.comment.created_at) - stampValue(b.comment.created_at) || byId(a.item, b.item))
-  return { asks, chat }
+  return { asks, chat, pictures: picturesByComment(data.files ?? []) }
 }
 
-const messageJson = (c) => ({ id: c.id, user_id: c.user_id, created_at: c.created_at, body: c.body })
-
 export function unansweredJson(u) {
+  const messageJson = (c) => ({
+    id: c.id,
+    user_id: c.user_id,
+    created_at: c.created_at,
+    body: c.body,
+    pictures: (u.pictures?.get(c.id) ?? []).map((f) => ({ id: f.id, name: f.name })),
+  })
   return {
     asks: u.asks.map(({ item, action, asks }) => ({
       item_id: item.id,
@@ -333,10 +346,13 @@ function bodyLines(text) {
 
 export function unansweredText(u, participants) {
   if (!u.asks.length && !u.chat.length) return 'Ósvarað: ekkert.'
-  const message = (word, c) => [
-    `  ${word} #${shortId(c.id)}, ${shortOf(c.user_id, participants)}, ${oneLine(iso(c.created_at))}:`,
-    ...bodyLines(c.body),
-  ]
+  const message = (word, c) => {
+    const head = `  ${word} #${shortId(c.id)}, ${shortOf(c.user_id, participants)}, ${oneLine(iso(c.created_at))}:`
+    const body = bodyLines(c.body)
+    const pics = pictureLines(u.pictures?.get(c.id) ?? [], '    ')
+    if (!body.length && !pics.length) return [head, `    ${EMPTY_MESSAGE}`]
+    return [head, ...body, ...pics]
+  }
   const out = [`# Ósvarað (${u.asks.length + u.chat.length})`, '']
   if (u.asks.length) {
     out.push(`## Spurt í handtökum (${u.asks.length})`, '')
@@ -458,7 +474,7 @@ export function statusMarkdown(data, participants, { today, all = false } = {}) 
   }
   lines.push(STATUS_NOTE, '')
   if (answers.length) {
-    lines.push('## Svarað síðan síðast', ...answers.flatMap((a) => answerLine(a, data, participants, threads, serviceId)), '')
+    lines.push('## Svarað síðan síðast', ...answers.flatMap((a) => answerLine(a, data, participants, threads, serviceId, u.pictures)), '')
   }
   if (u.asks.length) {
     lines.push('## Spurt í handtökum')
