@@ -49,6 +49,7 @@ import {
   doneFields,
   guardClose,
   guardStart,
+  holdRefused,
   itemInZone,
   mimeFor,
   normalizeNote,
@@ -530,6 +531,8 @@ const WRITE = {
         checkStatus(flags.status, PLAN_STATUSES, 'Staða plans')
         const prompt = flags['prompt-file'] !== undefined ? promptOf(readText(flags['prompt-file'])) : null
         const hold = flags.hold !== undefined ? parseHold(flags.hold) : null
+        const holdProblem = holdRefused(hold, flags.status ?? 'todo')
+        if (holdProblem) throw new Error(holdProblem)
         const { client, project } = await context(flags)
         const item = await findById(client, 'item', project.id, itemId)
         const needs = flags.needs !== undefined ? parseNeeds(flags.needs, await listPlans(client, item.id)) : []
@@ -567,6 +570,10 @@ const WRITE = {
         }
         const { client, project } = await context(flags)
         const plan = await findById(client, 'plan', project.id, pid)
+        if (patch.hold !== undefined) {
+          const holdProblem = holdRefused(patch.hold, patch.status ?? plan.status)
+          if (holdProblem) throw new Error(holdProblem)
+        }
         const starts = patch.status === 'building' && plan.status !== 'building'
         if (flags.needs !== undefined || starts) {
           const plans = await listPlans(client, plan.item_id)

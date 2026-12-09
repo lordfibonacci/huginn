@@ -1,6 +1,6 @@
 import { ACTION_TITLE_MAX } from './actions.mjs'
 import { documentFiles } from './files.mjs'
-import { isOnBoard } from './status.mjs'
+import { PLAN_NAMES, isOnBoard } from './status.mjs'
 import { WAITS_FOR_MAX } from './snooze.mjs'
 import { joinNames } from './planOrder.mjs'
 
@@ -303,11 +303,19 @@ export function parseHold(text) {
 // prompt stops at its first command. state is the plan's PlanState.
 export function guardStart(state, force) {
   if (force || !state) return { ok: true }
-  if (state.kind === 'waiting') return { ok: false, reason: `Planið bíður eftir ${joinNames(state.on, 'og')}. Með --force byrjar það samt.` }
+  if (state.kind === 'waiting') return { ok: false, reason: `Planið bíður eftir ${joinNames(state.on, 'og')}. Lotan byrjar of snemma eða á röngu plani: stöðvaðu og segðu Heimi frá. --force aðeins ef hann segir til.` }
   if (state.kind === 'held') {
-    return { ok: false, reason: `Planið er stöðvað: ${state.reason}. Taktu stöðvunina af með --hold none, eða notaðu --force.` }
+    return { ok: false, reason: `Planið er stöðvað: ${state.reason}. Lotan á ekki að byrja það: stöðvaðu og segðu Heimi frá. Fable lota tekur stöðvunina af.` }
   }
   return { ok: true }
+}
+
+// A hold is only for a plan that is not started. hold is parseHold's answer
+// (null lifts the hold), status the plan's status as the command leaves it.
+// Returns the refusal, or null when the hold may be written.
+export function holdRefused(hold, status) {
+  if (hold === null || hold === undefined || status === 'todo') return null
+  return `Aðeins plan sem er ekki byrjað má stöðva. Planið er ${PLAN_NAMES[status]}.`
 }
 
 // The name of whoever a card waits on outside Huginn (--waits-for): inner

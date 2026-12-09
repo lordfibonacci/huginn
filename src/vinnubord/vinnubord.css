@@ -1273,7 +1273,7 @@
 .hg-plan-name { font-weight: 800; color: var(--hg-ink); }
 .hg-plan-done .hg-pill { color: var(--hg-teal); }
 .hg-plan-building .hg-pill { color: var(--hg-gold); }
-.hg-plan-now { margin: var(--hg-plan-now-margin); font-size: var(--hg-pn-small-size); font-weight: 700; color: var(--hg-ink-2); }
+.hg-pn-sec .hg-plan-now { margin: var(--hg-plan-now-margin); font-size: var(--hg-pn-small-size); font-weight: 700; color: var(--hg-ink-2); }
 .hg-plan-order {
   display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--hg-plan-order-gap);
   margin-top: var(--hg-plan-order-margin); font-size: var(--hg-pn-small-size);

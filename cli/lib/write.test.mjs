@@ -7,6 +7,7 @@ import {
   estimateCardHeight,
   guardClose,
   guardStart,
+  holdRefused,
   idRange,
   itemInZone,
   mimeFor,
@@ -762,13 +763,20 @@ describe('promptOf, parseNeeds, parseHold and guardStart', () => {
     expect(guardStart(undefined, false)).toEqual({ ok: true })
     expect(guardStart({ kind: 'waiting', on: ['Plan A', 'Plan B'] }, false)).toEqual({
       ok: false,
-      reason: 'Planið bíður eftir Plan A og Plan B. Með --force byrjar það samt.',
+      reason: 'Planið bíður eftir Plan A og Plan B. Lotan byrjar of snemma eða á röngu plani: stöðvaðu og segðu Heimi frá. --force aðeins ef hann segir til.',
     })
     expect(guardStart({ kind: 'held', reason: 'Fable lota uppfærir planið fyrst' }, false)).toEqual({
       ok: false,
-      reason: 'Planið er stöðvað: Fable lota uppfærir planið fyrst. Taktu stöðvunina af með --hold none, eða notaðu --force.',
+      reason: 'Planið er stöðvað: Fable lota uppfærir planið fyrst. Lotan á ekki að byrja það: stöðvaðu og segðu Heimi frá. Fable lota tekur stöðvunina af.',
     })
     expect(guardStart({ kind: 'waiting', on: ['Plan A'] }, true)).toEqual({ ok: true })
     expect(guardStart({ kind: 'held', reason: 'Stopp' }, true)).toEqual({ ok: true })
+  })
+
+  it('holdRefused refuses a hold on a started plan and lets none through', () => {
+    expect(holdRefused('Fable lota uppfærir planið fyrst', 'todo')).toBeNull()
+    expect(holdRefused('Stopp', 'building')).toBe('Aðeins plan sem er ekki byrjað má stöðva. Planið er Í byggingu.')
+    expect(holdRefused('Stopp', 'done')).toBe('Aðeins plan sem er ekki byrjað má stöðva. Planið er Lokið.')
+    expect(holdRefused(null, 'building')).toBeNull()
   })
 })
