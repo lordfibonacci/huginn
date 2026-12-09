@@ -84,6 +84,12 @@ export type Plan = {
   path: string | null
   status: PlanStatus
   position: number
+  // The build prompt of the plan, the plans of the same card that must be
+  // done before it starts, and the reason it must not start yet (0023).
+  // lib/planOrder.ts holds the rule.
+  prompt: string | null
+  needs: string[]
+  hold: string | null
   updated_at: string
 }
 

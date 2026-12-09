@@ -74,7 +74,7 @@ describe('moduleTone', () => {
 })
 
 const plan = (id: string, status: Plan['status'], position: number): Plan => ({
-  id, created_at: null, project_id: 'p', item_id: 'i', name: id, path: null, status, position, updated_at: '',
+  id, created_at: null, project_id: 'p', item_id: 'i', name: id, path: null, status, position, updated_at: '', prompt: null, needs: [], hold: null,
 })
 
 describe('planProgress', () => {

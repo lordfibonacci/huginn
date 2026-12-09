@@ -29,7 +29,7 @@ const action = (over: Partial<Action>): Action => ({
 })
 const plan = (over: Partial<Plan>): Plan => ({
   id: 'pl', created_at: null, project_id: 'pr', item_id: 'i1', name: 'P', path: null, status: 'todo', position: 0,
-  updated_at: '2026-11-01T00:00:00Z', ...over,
+  updated_at: '2026-11-01T00:00:00Z', prompt: null, needs: [], hold: null, ...over,
 })
 const ruling = (over: Partial<Ruling>): Ruling => ({
   id: 'r', created_at: null, project_id: 'pr', plan_id: 'pl', code: 'R1', body: 'x', cost: null, reversed: false, ...over,

@@ -13,7 +13,7 @@ const item = (over: Partial<Item> = {}): Item => ({
 })
 const plan = (over: Partial<Plan> = {}): Plan => ({
   id: 'pl1', created_at: null, project_id: 'pr', item_id: 'i1', name: 'Plan A', path: 'docs/plan-a.md',
-  status: 'todo', position: 0, updated_at: '2026-01-01T00:00:00Z', ...over,
+  status: 'todo', position: 0, updated_at: '2026-01-01T00:00:00Z', prompt: null, needs: [], hold: null, ...over,
 })
 
 describe('buildContinuationPrompt', () => {
