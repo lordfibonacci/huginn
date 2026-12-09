@@ -443,6 +443,7 @@
       "analysisFailedBare": "analysis failed",
       "other": "{{kind}}",
       "partial": "Could not load the whole history of the card. Only the newest part is shown.",
+      "more": "Show more ({{count}} older)",
       "someone": "System",
       "fields": {
         "title": "the title",

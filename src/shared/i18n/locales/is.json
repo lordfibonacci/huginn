@@ -189,6 +189,7 @@
       "itemWaiting": "verkið bíður nú: {{who}}",
       "itemWaitsFor": "setti spjaldið í bið eftir {{who}} til {{day}}",
       "itemWoken": "tók spjaldið upp aftur",
+      "more": "Sjá fleiri ({{count}} eldri)",
       "other": "{{kind}}",
       "partial": "Ekki tókst að sækja alla sögu spjaldsins. Hér sést aðeins það nýjasta.",
       "planAdded": "bætti við plani",

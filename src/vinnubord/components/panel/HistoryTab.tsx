@@ -1,7 +1,8 @@
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { formatStamp } from '../../../shared/lib/dateUtils'
 import type { ItemEventsState } from '../../hooks/useItemEvents'
-import { commentLine, describeEvent, itemHistory, type HistoryEntry } from '../../lib/history'
+import { HISTORY_PAGE, commentLine, describeEvent, historyWindow, itemHistory, type HistoryEntry } from '../../lib/history'
 import { serviceIdOf } from '../../lib/thread'
 import type { Action, Comment, Event, Participant } from '../../lib/types'
 
@@ -16,13 +17,18 @@ type Props = {
   fresh: (createdAt: string | null, author: string | null) => boolean
 }
 
-// "Saga": events and comments of the item together, oldest first, each with
-// the actor's short name. Entries by someone else since the viewer last opened
-// the item are marked new. events is the card's whole history (its own read merged with
-// the board's list); while that read runs, and after it failed, it is what the board has.
+// "Saga": events and comments of the item together, newest first, each with
+// the actor's short name. The newest HISTORY_PAGE entries show at first and
+// "Sjá fleiri" adds HISTORY_PAGE older ones per press; ItemPanel is keyed by the
+// item, so another card starts over. Entries by someone else since the viewer
+// last opened the item are marked new. events is the card's whole history (its
+// own read merged with the board's list); while that read runs, and after it
+// failed, it is what the board has.
 export function HistoryTab({ itemId, events, state, onRetry, comments, actions, participants, fresh }: Props) {
   const { t } = useTranslation()
+  const [shown, setShown] = useState(HISTORY_PAGE)
   const entries = itemHistory(events, comments, itemId)
+  const { visible, rest } = historyWindow(entries, shown)
   // After a failed read the board's events still show, under one line that says so.
   const partial = state === 'failed' && (
     <p className="hg-pn-meta">
@@ -45,7 +51,7 @@ export function HistoryTab({ itemId, events, state, onRetry, comments, actions, 
     <>
       {partial}
       <ol className="hg-history">
-        {entries.map((entry) => {
+        {visible.map((entry) => {
           const actor = who(entry.actor)
           const isNew = fresh(entry.at, entry.actor)
           return (
@@ -70,6 +76,11 @@ export function HistoryTab({ itemId, events, state, onRetry, comments, actions, 
           )
         })}
       </ol>
+      {rest > 0 && (
+        <button type="button" className="hg-btn hg-hist-more" onClick={() => setShown((n) => n + HISTORY_PAGE)}>
+          {t('vinnubord.history.more', { count: rest })}
+        </button>
+      )}
     </>
   )
 }

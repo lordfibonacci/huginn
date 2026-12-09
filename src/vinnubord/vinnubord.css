@@ -1458,6 +1458,8 @@
   margin: var(--hg-hist-comment-gap) 0 0; padding: var(--hg-hist-comment-pad); border-radius: var(--hg-radius-code);
   background: var(--hg-chip-bg); color: var(--hg-ink); white-space: pre-line; overflow-wrap: anywhere;
 }
+/* "Sjá fleiri" under the Saga list: centred, one list gap below it. */
+.hg-hist-more { display: block; margin: var(--hg-history-gap) auto 0; }
 
 /* Module panel item rows */
 .hg-mod-item {

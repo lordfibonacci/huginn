@@ -4,7 +4,7 @@ import { PLAN_STATUS_NAMES, STATUS_NAMES } from './status'
 import type { Action, Comment, Event, ItemStatus, PlanStatus } from './types'
 
 // The "Saga" tab: trigger written events and comments of one item in one
-// timeline, oldest first.
+// timeline, newest first.
 
 export type HistoryEntry =
   | { type: 'event'; id: string; at: string | null; actor: string | null; event: Event }
@@ -16,6 +16,10 @@ function timeOf(at: string | null): number {
   return Number.isNaN(t) ? Number.NEGATIVE_INFINITY : t
 }
 
+// How many entries the Saga tab shows at first, and how many older ones each
+// press of "Sjá fleiri" adds.
+export const HISTORY_PAGE = 15
+
 export function itemHistory(events: Event[], comments: Comment[], itemId: string): HistoryEntry[] {
   const entries: HistoryEntry[] = [
     // comment.added is left out: the comment itself is in the timeline.
@@ -26,8 +30,17 @@ export function itemHistory(events: Event[], comments: Comment[], itemId: string
       .filter((c) => c.item_id === itemId)
       .map((c): HistoryEntry => ({ type: 'comment', id: c.id, at: c.created_at, actor: c.user_id, comment: c })),
   ]
-  // Array.prototype.sort is stable, so equal times keep the order above.
-  return entries.sort((a, b) => timeOf(a.at) - timeOf(b.at))
+  // Sorted oldest first, then turned around. Array.prototype.sort is stable, so equal
+  // times keep the order above before the turn: the result is the exact mirror of the
+  // oldest first order, inside one millisecond too, and an entry with no time is last.
+  return entries.sort((a, b) => timeOf(a.at) - timeOf(b.at)).reverse()
+}
+
+// What the Saga tab draws of a newest first history: the newest `shown` entries, and
+// how many older ones are left behind "Sjá fleiri".
+export function historyWindow(entries: HistoryEntry[], shown: number): { visible: HistoryEntry[]; rest: number } {
+  const visible = entries.slice(0, Math.max(0, shown))
+  return { visible, rest: entries.length - visible.length }
 }
 
 // The card's own events (read once when its panel opens) and the board's events as

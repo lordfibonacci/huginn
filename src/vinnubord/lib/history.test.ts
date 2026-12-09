@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { actionParts } from './actions'
-import { commentLine, describeEvent, itemHistory, mergeItemEvents } from './history'
+import { HISTORY_PAGE, commentLine, describeEvent, historyWindow, itemHistory, mergeItemEvents } from './history'
 import type { Action, Comment, Event } from './types'
 
 function ev(id: string, at: string | null, kind: string, data: Record<string, unknown> = {}, itemId = 'i1'): Event {
@@ -12,11 +12,11 @@ function cm(id: string, at: string | null, body: string, itemId: string | null =
 }
 
 describe('itemHistory', () => {
-  it('merges events and comments of one item in time order', () => {
+  it('merges events and comments of one item, newest first', () => {
     const events = [ev('e2', '2026-10-31T12:00:00Z', 'item.status'), ev('e1', '2026-10-31T10:00:00Z', 'item.created')]
     const comments = [cm('c1', '2026-10-31T11:00:00Z', 'hæ')]
     const out = itemHistory(events, comments, 'i1')
-    expect(out.map((e) => e.id)).toEqual(['e1', 'c1', 'e2'])
+    expect(out.map((e) => e.id)).toEqual(['e2', 'c1', 'e1'])
     expect(out[1]).toMatchObject({ type: 'comment', actor: 'u2' })
     expect(out[0]).toMatchObject({ type: 'event', actor: 'u1' })
   })
@@ -28,12 +28,45 @@ describe('itemHistory', () => {
       ev('e3', '2026-10-31T11:00:00Z', 'item.created', {}, 'other'),
     ]
     const comments = [cm('c1', '2026-10-31T11:00:00Z', 'hæ'), cm('c2', '2026-10-31T11:00:00Z', 'x', 'other')]
-    expect(itemHistory(events, comments, 'i1').map((e) => e.id)).toEqual(['e1', 'c1'])
+    expect(itemHistory(events, comments, 'i1').map((e) => e.id)).toEqual(['c1', 'e1'])
   })
 
-  it('keeps input order on equal times and puts missing times first', () => {
+  it('mirrors the input order on equal times and puts missing times last', () => {
     const events = [ev('e1', '2026-10-31T10:00:00Z', 'a'), ev('e2', '2026-10-31T10:00:00Z', 'b'), ev('e0', null, 'c')]
-    expect(itemHistory(events, [], 'i1').map((e) => e.id)).toEqual(['e0', 'e1', 'e2'])
+    expect(itemHistory(events, [], 'i1').map((e) => e.id)).toEqual(['e2', 'e1', 'e0'])
+  })
+})
+
+describe('historyWindow', () => {
+  // 40 events one minute apart, e0 the oldest: itemHistory hands them newest first.
+  const forty = itemHistory(
+    Array.from({ length: 40 }, (_, i) => ev(`e${i}`, `2026-12-01T10:${String(i).padStart(2, '0')}:00Z`, 'item.updated')),
+    [],
+    'i1',
+  )
+
+  it('shows one page at first, the newest entries, and counts the older ones', () => {
+    expect(HISTORY_PAGE).toBe(15)
+    const { visible, rest } = historyWindow(forty, HISTORY_PAGE)
+    expect(visible.map((e) => e.id)).toEqual(Array.from({ length: 15 }, (_, i) => `e${39 - i}`))
+    expect(rest).toBe(25)
+  })
+
+  it('adds a page per press and never counts below zero', () => {
+    const two = historyWindow(forty, 30)
+    expect(two.visible).toHaveLength(30)
+    expect(two.rest).toBe(10)
+    const all = historyWindow(forty, 45)
+    expect(all.visible).toHaveLength(40)
+    expect(all.visible[39].id).toBe('e0')
+    expect(all.rest).toBe(0)
+  })
+
+  it('a history of one page or less shows whole, with nothing behind the button', () => {
+    expect(historyWindow(forty.slice(0, 15), HISTORY_PAGE).rest).toBe(0)
+    const three = forty.slice(0, 3)
+    expect(historyWindow(three, HISTORY_PAGE)).toEqual({ visible: three, rest: 0 })
+    expect(historyWindow([], HISTORY_PAGE)).toEqual({ visible: [], rest: 0 })
   })
 })
 
