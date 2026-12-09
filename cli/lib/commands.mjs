@@ -20,6 +20,7 @@ import {
   downloadFile,
   findById,
   listModules,
+  listPlans,
   listParticipants,
   listThread,
   markActionDone,
@@ -28,15 +29,16 @@ import {
   putFile,
   resizeZone,
   setFileNote,
-  setPlanStatus,
   snoozeAction,
   snoozeItem,
   updateAction,
   updateItem,
+  updatePlan,
   uploadFile,
   wakeAction,
   wakeItem,
 } from './ops.mjs'
+import { hasPrompt, needsProblem, planStates } from './planOrder.mjs'
 import { dayOf } from './snooze.mjs'
 import { PLAN_NAMES, STATUS_NAMES } from './status.mjs'
 import { pendingAsks, serviceIdOf } from './thread.mjs'
@@ -46,6 +48,7 @@ import {
   actionFields,
   doneFields,
   guardClose,
+  guardStart,
   itemInZone,
   mimeFor,
   normalizeNote,
@@ -55,10 +58,13 @@ import {
   normalizeTag,
   parseCommand,
   parseDay,
+  parseHold,
   parseKeywords,
+  parseNeeds,
   parseTags,
   placeItem,
   placeItemInZone,
+  promptOf,
   resolveModule,
   resolveShort,
   replyTarget,
@@ -143,6 +149,12 @@ async function withTagHint(fn) {
 
 function itemText(verb, item) {
   return `${verb} #${shortId(item.id)}: ${oneLine(item.title)}, ${STATUS_NAMES[item.status] ?? oneLine(item.status)}`
+}
+
+const NEEDS_REFUSED = {
+  unknown: '--needs nefnir plan sem er ekki á þessu spjaldi.',
+  self: 'Plan getur ekki beðið eftir sjálfu sér.',
+  cycle: '--needs fer í hring: plan sem beðið er eftir bíður þegar eftir þessu plani.',
 }
 
 const WRITE = {
@@ -510,39 +522,84 @@ const WRITE = {
 
   plan: {
     add: {
-      usage: 'plan add <item> --name "Plan A" [--path docs/..] [--status todo|building|done]',
+      usage: 'plan add <item> --name "Plan A" [--path docs/..] [--status todo|building|done] [--prompt-file f.txt] [--needs pid,pid] [--hold ".."]',
       args: 1,
-      spec: { name: 'value', path: 'value', status: 'value' },
+      spec: { name: 'value', path: 'value', status: 'value', 'prompt-file': 'value', needs: 'value', hold: 'value' },
       async run(flags, [itemId]) {
         const name = need(flags, 'name')
         checkStatus(flags.status, PLAN_STATUSES, 'Staða plans')
+        const prompt = flags['prompt-file'] !== undefined ? promptOf(readText(flags['prompt-file'])) : null
+        const hold = flags.hold !== undefined ? parseHold(flags.hold) : null
         const { client, project } = await context(flags)
         const item = await findById(client, 'item', project.id, itemId)
+        const needs = flags.needs !== undefined ? parseNeeds(flags.needs, await listPlans(client, item.id)) : []
         const plan = await addPlan(client, {
           projectId: project.id,
           itemId: item.id,
           name,
           path: flags.path !== undefined ? textOrNull(flags.path) : null,
           status: flags.status,
+          prompt,
+          needs,
+          hold,
         })
         return { json: { ok: true, id: plan.id }, text: `Plan skráð #${shortId(plan.id)} á verk #${shortId(item.id)}.` }
       },
     },
 
     set: {
-      usage: 'plan set <pid> --status todo|building|done',
+      usage:
+        'plan set <pid> [--status todo|building|done] [--name ".."] [--path docs/..] [--prompt-file f.txt] [--needs pid,pid|none] [--hold ".."|none] [--force]',
       args: 1,
-      spec: { status: 'value' },
+      spec: { status: 'value', name: 'value', path: 'value', 'prompt-file': 'value', needs: 'value', hold: 'value', force: 'bool' },
       async run(flags, [pid]) {
-        const status = need(flags, 'status')
-        checkStatus(status, PLAN_STATUSES, 'Staða plans')
+        const patch = {}
+        if (flags.status !== undefined) {
+          checkStatus(need(flags, 'status'), PLAN_STATUSES, 'Staða plans')
+          patch.status = flags.status
+        }
+        if (flags.name !== undefined) patch.name = need(flags, 'name')
+        if (flags.path !== undefined) patch.path = textOrNull(flags.path)
+        if (flags['prompt-file'] !== undefined) patch.prompt = promptOf(readText(flags['prompt-file']))
+        if (flags.hold !== undefined) patch.hold = parseHold(flags.hold)
+        if (flags.needs === undefined && Object.keys(patch).length === 0) {
+          throw new Error('Ekkert að breyta: gefðu --status, --name, --path, --prompt-file, --needs eða --hold.')
+        }
         const { client, project } = await context(flags)
         const plan = await findById(client, 'plan', project.id, pid)
-        const updated = await setPlanStatus(client, plan.id, status)
+        const starts = patch.status === 'building' && plan.status !== 'building'
+        if (flags.needs !== undefined || starts) {
+          const plans = await listPlans(client, plan.item_id)
+          if (flags.needs !== undefined) {
+            const needs = parseNeeds(flags.needs, plans)
+            const problem = needsProblem(plan.id, needs, plans)
+            if (problem) throw new Error(NEEDS_REFUSED[problem])
+            patch.needs = needs
+          }
+          if (starts) {
+            // The plan as this command leaves it, still not started.
+            const after = plans.map((p) => (p.id === plan.id ? { ...p, ...patch, status: plan.status } : p))
+            const guard = guardStart(planStates(after).get(plan.id), flags.force === true)
+            if (!guard.ok) throw new Error(guard.reason)
+          }
+        }
+        const updated = await updatePlan(client, plan.id, patch)
         return {
           json: { ok: true, id: updated.id },
           text: `Plan #${shortId(updated.id)}: ${oneLine(updated.name)}, ${PLAN_NAMES[updated.status]}.`,
         }
+      },
+    },
+
+    prompt: {
+      usage: 'plan prompt <pid>',
+      args: 1,
+      spec: {},
+      async run(flags, [pid]) {
+        const { client, project } = await context(flags)
+        const plan = await findById(client, 'plan', project.id, pid)
+        if (!hasPrompt(plan)) throw new Error('Planið ber ekkert prompt.')
+        return { json: { ok: true, id: plan.id, prompt: plan.prompt }, text: plan.prompt }
       },
     },
   },

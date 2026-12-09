@@ -248,7 +248,7 @@ export async function ackAction(client, id) {
 }
 
 // A new plan goes after the item's other plans.
-export async function addPlan(client, { projectId, itemId, name, path, status }) {
+export async function addPlan(client, { projectId, itemId, name, path, status, prompt, needs, hold }) {
   const { data: last, error: lastError } = await client
     .from('hg_plans')
     .select('position')
@@ -259,18 +259,42 @@ export async function addPlan(client, { projectId, itemId, name, path, status })
   const position = last?.length ? last[0].position + 1 : 0
   const { data, error } = await client
     .from('hg_plans')
-    .insert({ project_id: projectId, item_id: itemId, name, path: path ?? null, status: status ?? 'todo', position })
+    .insert({
+      project_id: projectId,
+      item_id: itemId,
+      name,
+      path: path ?? null,
+      status: status ?? 'todo',
+      position,
+      prompt: prompt ?? null,
+      needs: needs ?? [],
+      hold: hold ?? null,
+    })
     .select('*')
     .single()
   if (error || !data) fail('Gat ekki vistað planið', error)
   return data
 }
 
-export async function setPlanStatus(client, id, status) {
-  const { data, error } = await client.from('hg_plans').update({ status }).eq('id', id).select('*')
+// patch: any of status, name, path, prompt, needs, hold.
+export async function updatePlan(client, id, patch) {
+  const { data, error } = await client.from('hg_plans').update(patch).eq('id', id).select('*')
   if (error) fail('Gat ekki vistað planið', error)
   if (!data?.length) fail('Planið fannst ekki eða þú hefur ekki aðgang að því.')
   return data[0]
+}
+
+// The plans of one card, in card order.
+export async function listPlans(client, itemId) {
+  const { data, error } = await client
+    .from('hg_plans')
+    .select('*')
+    .eq('item_id', itemId)
+    .order('position')
+    .order('created_at')
+    .order('id')
+  if (error) fail('Gat ekki sótt plön verksins', error)
+  return data ?? []
 }
 
 export async function addRuling(client, { projectId, planId, code, body, cost }) {
