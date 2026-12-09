@@ -95,8 +95,8 @@ After Task 9 has moved the plans of "Kennsla: Áhættumat":
 ## Open items
 
 1. From the Task 4 review: `plan add --status building` with `--needs` skips `guardStart`. The plan mandates it, and the spec promises the guard for `plan set` only. The hold half is now refused (final review F2), only the needs half remains.
-2. From the Task 4 review, for the final review to triage: `plan set --status building` on a done plan skips the guard, because the plan keeps status done while the guard is read. Plan mandated.
-3. From the Task 6 review, for the final review to triage: no component test renders `PlanList` (a plain card has no `.hg-plan-now` or `.hg-plan-order`, a waiting or held plan has no `.hg-plan-copy`). The Task 7 browser walk covers it.
+2. From the Task 4 review, left open by the final review: `plan set --status building` on a done plan skips the guard, because the plan keeps status done while the guard is read. Plan mandated.
+3. From the Task 6 review, left open by the final review: no component test renders `PlanList` (a plain card has no `.hg-plan-now` or `.hg-plan-order`, a waiting or held plan has no `.hg-plan-copy`). The Task 7 browser walk covers it.
 4. Tasks 8 and 9 in metta2_new: the `/huginn` skill text, and the data move that gives the plans of "Kennsla: Áhættumat" their prompts and needs.
 5. Final review M6: a closed or parked card still shows "Má byggja núna" and "Afrita prompt". Gate the order line, the order rows and the button on `isOpen` when this is picked up.
 6. Final review M7: `plan set` answers the same line whatever was written. Add ", prompt skráð", ", prompt hreinsað" or ", stöðvað" to the answer.
