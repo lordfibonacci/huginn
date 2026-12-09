@@ -30,6 +30,9 @@ A card with several plans held one build prompt, the card's own, and nothing sai
 11. Task 6 note, intended: a building plan with a hold shows as building and offers its prompt. The spec defines a hold as the reason a plan that is not started must not start, and `planOrder.test.ts` "a building or done plan is never held" pins it.
 12. Task 6 concerns, accepted as they are: a card prompt of only whitespace is dropped, the copy is not normalised, and the panel holds several `role="status"` spans. All three match `ResumeButton` and the test in the brief.
 13. Task 7 walk: the first run opened the card from the Task 4 walk, closed as dropped under the same title, and the second could not click the card at 390 by 844, where the board leaves it outside the viewport. Both were the one off script, not the code: it now skips `.hg-card-closed` and opens the card by focus and Enter when a click cannot reach it. Each run made its own scratch card, and all three were closed as dropped.
+14. Final review F1, fixed (cb77edf): the refusal lines of `guardStart` named the way past the guard (`--hold none`, `--force`). The spec says a session started too early stops at its first command, so the lines now tell the session to stop and tell Heimir, and say `--force` is only for when he says so.
+15. Final review F2, fixed (cb77edf): a hold is only for a plan that is not started. `plan set` refuses a hold reason when the plan as the command leaves it is building or done, and `plan add` refuses one with `--status building` or `--status done`, before any write, with "Aðeins plan sem er ekki byrjað má stöðva. Planið er Í byggingu." (or Lokið). `--hold none` is always accepted. The decision is `holdRefused` in `cli/lib/write.mjs`.
+16. Final review F3, fixed (cb77edf): `.hg-pn-sec p` beat `.hg-plan-now` on margin, so `--hg-plan-now-margin` never applied. The rule is now `.hg-pn-sec .hg-plan-now`.
 
 ## Walk
 
@@ -77,7 +80,9 @@ The CLI walk of Task 4 on scratch card `8cd9d904`, closed as dropped, gave 18 of
 18 item close --dropped: "Verki lokað #8cd9d904: Prófun: röð plana, Hætt við": ok
 ```
 
-1183 vitest tests in 59 files pass (1132 before), `npm run build` green, `npm run smoke:hg` `ok 21/21`.
+The refusal wording in lines 14 and 16 was changed in the final review fix wave (F1). The two lines now read "Planið er stöðvað: Fable lota uppfærir planið fyrst. Lotan á ekki að byrja það: stöðvaðu og segðu Heimi frá. Fable lota tekur stöðvunina af." and "Planið bíður eftir Plan A. Lotan byrjar of snemma eða á röngu plani: stöðvaðu og segðu Heimi frá. --force aðeins ef hann segir til."
+
+1184 vitest tests in 59 files pass after the final review fix wave (1132 before the plan, 1183 before the fix wave), `npm run build` green, `npm run smoke:hg` `ok 21/21` (Task 7, not run again in the fix wave, which wrote nothing to the database).
 
 ## For Heimir to try
 
@@ -85,11 +90,14 @@ After Task 9 has moved the plans of "Kennsla: Áhættumat":
 
 1. Open "Kennsla: Áhættumat", tab Staða. Under the heading "Plön" one line says which plans may be built now, and "samhliða" when there are more than one.
 2. Each plan that may be built says "Má byggja núna" and has "Afrita prompt" at the right of its box. A press copies the plan's own prompt and the button says "Afritað". A plan that waits says what it waits for and has no button.
-3. The hint beside "Halda áfram" names the plan it copies, "Afritar prompt fyrir Plan ...". When no plan may be built it reads "Afritar samhengisprompt fyrir nýtt spjall." and the button copies the card's own prompt.
+3. The hint beside "Halda áfram" names the plan it copies, "Afritar prompt fyrir Plan ...". When a plan may be built, it names the first one that carries a prompt and the button copies that prompt. When none may be built but a plan that is building carries a prompt, it names that building plan. Only when neither exists it reads "Afritar samhengisprompt fyrir nýtt spjall." and the button copies the card's own prompt.
 
 ## Open items
 
-1. From the Task 4 review, for the final review to triage: `plan add --status building` with `--needs` or `--hold` skips `guardStart`. The plan mandates it, and the spec promises the guard for `plan set` only.
+1. From the Task 4 review: `plan add --status building` with `--needs` skips `guardStart`. The plan mandates it, and the spec promises the guard for `plan set` only. The hold half is now refused (final review F2), only the needs half remains.
 2. From the Task 4 review, for the final review to triage: `plan set --status building` on a done plan skips the guard, because the plan keeps status done while the guard is read. Plan mandated.
 3. From the Task 6 review, for the final review to triage: no component test renders `PlanList` (a plain card has no `.hg-plan-now` or `.hg-plan-order`, a waiting or held plan has no `.hg-plan-copy`). The Task 7 browser walk covers it.
 4. Tasks 8 and 9 in metta2_new: the `/huginn` skill text, and the data move that gives the plans of "Kennsla: Áhættumat" their prompts and needs.
+5. Final review M6: a closed or parked card still shows "Má byggja núna" and "Afrita prompt". Gate the order line, the order rows and the button on `isOpen` when this is picked up.
+6. Final review M7: `plan set` answers the same line whatever was written. Add ", prompt skráð", ", prompt hreinsað" or ", stöðvað" to the answer.
+7. Final review M8: `plansOf` in `cli/lib/mirror.mjs` breaks position ties by id, while the web and `listPlans` break them by `created_at` then id, so two plans on the same position can be listed in a different order in `item.md`.
