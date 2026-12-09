@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { buildContinuationPrompt, resumeCommand } from './continuation'
+import { buildContinuationPrompt, resumeCommand, resumePrompt } from './continuation'
 import type { Project, Item, Plan } from './types'
 
 const project: Project = {
@@ -68,5 +68,34 @@ describe('resumeCommand', () => {
   it('gives the project folder, or null', () => {
     expect(resumeCommand(project, item(), []).folder).toBe('D:/repo')
     expect(resumeCommand({ ...project, repo_path: null }, item(), []).folder).toBeNull()
+  })
+})
+
+describe('the prompt of a plan', () => {
+  const open = plan({ id: 'pa', name: 'Plan A: fyrst', prompt: 'Lotuheiti: a' })
+  const waiting = plan({ id: 'pb', name: 'Plan B: svo', prompt: 'Lotuheiti: b', needs: ['pa'], position: 1 })
+
+  it('buildContinuationPrompt takes a prompt in place of the card\'s own', () => {
+    const out = buildContinuationPrompt(item({ next_prompt: 'gamalt' }), 'Lotuheiti: a')
+    expect(out.split('\n')[0]).toBe('Huginn verk #1a2b3c4d: Titill')
+    expect(out.endsWith('\n\nLotuheiti: a')).toBe(true)
+    expect(out).not.toContain('gamalt')
+  })
+  it('buildContinuationPrompt without a second argument is as before', () => {
+    expect(buildContinuationPrompt(item({ next_prompt: 'gamalt' })).endsWith('\n\ngamalt')).toBe(true)
+    expect(buildContinuationPrompt(item({ next_prompt: 'gamalt' }), null)).not.toContain('gamalt')
+  })
+  it('the next plan wins over a prompt left on the card', () => {
+    expect(resumePrompt(item({ next_prompt: 'gamalt' }), [open, waiting])).toEqual({ prompt: 'Lotuheiti: a', plan: open })
+  })
+  it('a building plan is resumed when nothing is open', () => {
+    const building = { ...open, status: 'building' as const }
+    expect(resumePrompt(item(), [building, waiting])).toEqual({ prompt: 'Lotuheiti: a', plan: building })
+  })
+  it('without a plan prompt the card\'s own prompt is used', () => {
+    const bare = plan({ id: 'pa' })
+    expect(resumePrompt(item({ next_prompt: 'spjaldið' }), [bare])).toEqual({ prompt: 'spjaldið', plan: null })
+    expect(resumePrompt(item(), [bare])).toEqual({ prompt: null, plan: null })
+    expect(resumePrompt(item({ next_prompt: '  ' }), [])).toEqual({ prompt: null, plan: null })
   })
 })

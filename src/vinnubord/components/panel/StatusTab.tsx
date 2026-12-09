@@ -2,8 +2,9 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useAsyncAction } from '../../hooks/useAsyncAction'
 import { updateItem } from '../../lib/api'
-import { buildContinuationPrompt, resumeCommand } from '../../lib/continuation'
+import { buildContinuationPrompt, resumeCommand, resumePrompt } from '../../lib/continuation'
 import { statusPatch } from '../../lib/panel'
+import { planShort } from '../../lib/planOrder'
 import { STATUS_NAMES, type Tone } from '../../lib/status'
 import type { BoardToday } from '../../lib/mine'
 import type { BoardData, Event, Item, ItemStatus, Module } from '../../lib/types'
@@ -93,7 +94,7 @@ export function StatusTab({ data, item, module, tone, label, fresh, freshActions
       {plans.length > 0 && (
         <section className="hg-pn-sec">
           <h3>{t('vinnubord.panel.plans')}</h3>
-          <PlanList plans={plans} rulings={rulings} />
+          <PlanList item={item} plans={plans} rulings={rulings} />
         </section>
       )}
 
@@ -127,14 +128,16 @@ export function StatusTab({ data, item, module, tone, label, fresh, freshActions
 function ResumeButton({ data, item }: { data: BoardData; item: Item }) {
   const { t } = useTranslation()
   const { state, copy } = useCopy()
-  const run = resumeCommand(data.project, item, data.plans.filter((p) => p.item_id === item.id))
+  const plans = data.plans.filter((p) => p.item_id === item.id).sort((a, b) => a.position - b.position)
+  const run = resumeCommand(data.project, item, plans)
+  const next = resumePrompt(item, plans)
   return (
     <div className="hg-resume">
-      <button type="button" className="hg-btn hg-btn-primary hg-resume-btn" onClick={() => void copy(buildContinuationPrompt(item))}>
+      <button type="button" className="hg-btn hg-btn-primary hg-resume-btn" onClick={() => void copy(buildContinuationPrompt(item, next.prompt))}>
         {state === 'ok' ? t('vinnubord.panel.copied') : state === 'fail' ? t('vinnubord.panel.copyFailed') : t('vinnubord.panel.resume')}
       </button>
       <span className="hg-pn-muted">
-        {t('vinnubord.panel.resumeHint')}
+        {next.plan ? t('vinnubord.panel.resumeHintPlan', { name: planShort(next.plan.name) }) : t('vinnubord.panel.resumeHint')}
         <br />
         {t('vinnubord.panel.resumeRunWith')} <code>{run.command}</code>
         {run.folder && (

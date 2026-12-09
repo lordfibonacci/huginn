@@ -358,6 +358,9 @@
   --hg-resume-gap: 12px;
   --hg-resume-btn-w: 150px;
   --hg-resume-note-w: 160px;
+  --hg-plan-now-margin: 0 0 10px;
+  --hg-plan-order-margin: 8px;
+  --hg-plan-order-gap: 12px;
   --hg-file-pad: 4px 14px 10px;
   --hg-file-note-gap: 2px;
   --hg-file-dl-icon: 16px;
@@ -1270,6 +1273,14 @@
 .hg-plan-name { font-weight: 800; color: var(--hg-ink); }
 .hg-plan-done .hg-pill { color: var(--hg-teal); }
 .hg-plan-building .hg-pill { color: var(--hg-gold); }
+.hg-plan-now { margin: var(--hg-plan-now-margin); font-size: var(--hg-pn-small-size); font-weight: 700; color: var(--hg-ink-2); }
+.hg-plan-order {
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--hg-plan-order-gap);
+  margin-top: var(--hg-plan-order-margin); font-size: var(--hg-pn-small-size);
+}
+.hg-plan-open { font-weight: 700; color: var(--hg-teal); }
+.hg-plan-held { min-width: 0; font-weight: 700; color: var(--hg-gold); overflow-wrap: anywhere; }
+.hg-plan-copy { margin-left: auto; }
 .hg-details { margin-top: var(--hg-details-margin); }
 .hg-details summary {
   min-height: var(--hg-touch); display: flex; align-items: center; cursor: pointer; font-weight: 700;
