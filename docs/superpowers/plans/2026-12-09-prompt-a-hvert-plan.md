@@ -2,9 +2,9 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Every plan of a Huginn card carries its own build prompt and the plans it needs done first, the card says which plans may be built now and offers a copy button per plan, and "Halda áfram" copies the prompt of the plan that is next.
+**Goal:** Every plan of a Huginn card carries its own build prompt and the plans it needs done first, the card says which plans may be built now and offers a copy button per plan, and "Halda áfram" copies the prompt of the plan that is next. A plan can be stopped with a reason, and a build session cannot start a plan that waits or is stopped.
 
-**Architecture:** Two additive columns on `hg_plans` (`prompt`, `needs`). One pure rule module, `src/vinnubord/lib/planOrder.ts`, copied to `cli/lib/planOrder.mjs` and pinned by the parity test, decides everything shown: the state of each plan, the line above the list, the next plan. The CLI writes both columns (`plan add`, `plan set`, new `plan prompt`), the mirror prints the order, the web shows it in `PlanList` and `ResumeButton`. No trigger changes.
+**Architecture:** Three additive columns on `hg_plans` (`prompt`, `needs`, `hold`). One pure rule module, `src/vinnubord/lib/planOrder.ts`, copied to `cli/lib/planOrder.mjs` and pinned by the parity test, decides everything shown: the state of each plan, the line above the list, the next plan. The CLI writes both columns (`plan add`, `plan set`, new `plan prompt`), the mirror prints the order, the web shows it in `PlanList` and `ResumeButton`. No trigger changes.
 
 **Tech Stack:** Postgres (Supabase), the Node CLI (plain ESM), React 19 + TypeScript, vitest, react-i18next.
 
@@ -14,8 +14,8 @@
 
 - The migration is additive: no DROP, no DELETE, no trigger or function change. It is applied with the Supabase MCP tool `apply_migration` on project `czdjxtsjgughimlazdmu`, name `0023_hg_plan_prompt_needs`. Confirm the project ref with `list_projects` first. Never `supabase db push`. If the connector declines it, stop and report BLOCKED. If `ls supabase/migrations` shows 0023 taken, use the next free number in the file name, the apply name, the README line and the CLAUDE.md bullet.
 - Touch only `hg_` objects.
-- A prompt or needs write logs no event and turns nothing unread. Nothing in this plan changes `hg_log_event`, `hg_plan_moves_item` or any other trigger.
-- A card "uses the order" when at least one of its plans has a prompt or a needs entry. Every other card looks exactly as it does today on the web. In the mirror such a card gains only the `- Auðkenni:` line on its open plans.
+- A prompt, needs or hold write logs no event and turns nothing unread. Nothing in this plan changes `hg_log_event`, `hg_plan_moves_item` or any other trigger.
+- A card "uses the order" when at least one of its plans has a prompt, a needs entry or a hold. Every other card looks exactly as it does today on the web. In the mirror such a card gains only the `- Auðkenni:` line on its open plans.
 - The prompt text is never printed in `item.md`, `saga.md` or `pull`. `pull --json` carries it as it carries every column.
 - `cli/lib/planOrder.mjs` is a copy of `src/vinnubord/lib/planOrder.ts` without the types. `cli/lib/parity.test.mjs` proves they agree.
 - Icelandic text in this plan is verbatim. New UI strings: add the key to `en.json`, run `npm run translate`, set the Icelandic value in `is.json` to the one given here, commit both. The hand written Icelandic values must not be retranslated.
@@ -49,7 +49,7 @@ Full profile (a migration): a review after each of Tasks 1 to 7, a Fable review 
 2. Two plans that need each other (written past the CLI) must not hang or crash the panel or `sync`: both read as waiting, and `needsProblem` names the cycle. Test: `planOrder.test.ts` "two plans that need each other both wait and nothing loops".
 3. A prompt file saved by PowerShell or an editor starts with a byte order mark, and an empty or blank file is no prompt: the mark is dropped (the session title hook needs `Lotuheiti:` at the start of a line) and a blank text is stored as `null`. Test: `write.test.mjs` "promptOf drops a byte order mark and reads a blank file as no prompt".
 4. `--needs` with the short id of a plan on another card must be refused, not saved. Test: `write.test.mjs` "parseNeeds knows only the plans of the card".
-5. A card whose plans carry no prompt and no needs must look as today: no line above the list, no state lines, and "Halda áfram" as before. Tests: `planOrder.test.ts` "a card that does not use the order has no line", `mirror.test.mjs` "a card that does not use the order gains only the id line", `continuation.test.ts` "without a plan prompt the card's own prompt is used".
+5. A card whose plans carry no prompt, no needs and no hold must look as today: no line above the list, no state lines, and "Halda áfram" as before. Tests: `planOrder.test.ts` "a card that does not use the order has no line", `mirror.test.mjs` "a card that does not use the order gains only the id line", `continuation.test.ts` "without a plan prompt the card's own prompt is used".
 
 ---
 
@@ -61,7 +61,7 @@ Full profile (a migration): a review after each of Tasks 1 to 7, a Fable review 
 - Modify: `scripts/hg-smoke.mjs` (`TOTAL`, one new scenario before `'6 cascade'`)
 
 **Interfaces:**
-- Produces: columns `hg_plans.prompt text` (nullable) and `hg_plans.needs uuid[] not null default '{}'`, live on the shared database.
+- Produces: columns `hg_plans.prompt text` (nullable), `hg_plans.needs uuid[] not null default '{}'` and `hg_plans.hold text` (nullable), live on the shared database.
 
 **Verification set (nothing else needs checking by the implementer):** `npm run smoke:hg` prints `ok 21/21`.
 
@@ -69,14 +69,16 @@ Full profile (a migration): a review after each of Tasks 1 to 7, a Fable review 
 
 ```sql
 -- 0023_hg_plan_prompt_needs
--- Every plan can carry its own build prompt and the plans of the same card it
--- needs done before it starts (spec 2026-12-09-prompt-a-hvert-plan-design.md).
--- Additive only. No trigger changes: hg_log_event logs a plan on insert and on
--- a status change only, so a prompt or needs write logs nothing, and
--- hg_plan_moves_item fires on status only.
+-- Every plan can carry its own build prompt, the plans of the same card it
+-- needs done before it starts, and a hold: the reason it must not start yet
+-- (spec 2026-12-09-prompt-a-hvert-plan-design.md). Additive only. No trigger
+-- changes: hg_log_event logs a plan on insert and on a status change only, so
+-- a prompt, needs or hold write logs nothing, and hg_plan_moves_item fires on
+-- status only.
 
 alter table hg_plans add column prompt text;
 alter table hg_plans add column needs uuid[] not null default '{}';
+alter table hg_plans add column hold text;
 ```
 
 - [ ] **Step 2: Apply it**
@@ -86,17 +88,17 @@ alter table hg_plans add column needs uuid[] not null default '{}';
 ```sql
 select column_name, data_type, is_nullable, column_default
 from information_schema.columns
-where table_name = 'hg_plans' and column_name in ('prompt', 'needs') order by column_name;
+where table_name = 'hg_plans' and column_name in ('prompt', 'needs', 'hold') order by column_name;
 ```
 
-Expected: two rows, `needs` `ARRAY` `NO` `'{}'::uuid[]` and `prompt` `text` `YES` null.
+Expected: three rows, `hold` `text` `YES` null, `needs` `ARRAY` `NO` `'{}'::uuid[]` and `prompt` `text` `YES` null.
 
 - [ ] **Step 3: Add the README line**
 
 At the end of the list under `## Files` in `supabase/migrations/README.md`:
 
 ```
-- 0023_hg_plan_prompt_needs: prompt (the build prompt of the plan) and needs (ids of plans of the same card that must be done first) on hg_plans; no trigger, function or policy change, a write to either logs no event.
+- 0023_hg_plan_prompt_needs: prompt (the build prompt of the plan), needs (ids of plans of the same card that must be done first) and hold (the reason a plan must not start yet) on hg_plans; no trigger, function or policy change, a write to any of the three logs no event.
 ```
 
 - [ ] **Step 4: Add smoke scenario 21**
@@ -109,21 +111,21 @@ In `scripts/hg-smoke.mjs` set `const TOTAL = 21`. Read scenario `'7 plan moves i
       const oItem = await newItem({ status: 'parked' })
       const planA = await addPlan(oItem)
       const planB = await addPlan(oItem)
-      const fresh = must(await sb.from('hg_plans').select('prompt, needs').eq('id', planB).single(), 'read new plan')
-      expect(fresh.prompt === null && Array.isArray(fresh.needs) && fresh.needs.length === 0, `a new plan has prompt ${fresh.prompt} and needs ${JSON.stringify(fresh.needs)}`)
+      const fresh = must(await sb.from('hg_plans').select('prompt, needs, hold').eq('id', planB).single(), 'read new plan')
+      expect(fresh.prompt === null && fresh.hold === null && Array.isArray(fresh.needs) && fresh.needs.length === 0, `a new plan has prompt ${fresh.prompt}, hold ${fresh.hold} and needs ${JSON.stringify(fresh.needs)}`)
       const eventsOf = async () => must(await sb.from('hg_events').select('id').eq('item_id', oItem), 'events of the order item').length
       const before = await eventsOf()
       const itemBefore = must(await sb.from('hg_items').select('status, updated_at').eq('id', oItem).single(), 'read order item')
-      must(await sb.from('hg_plans').update({ prompt: 'Lotuheiti: smoke', needs: [planA] }).eq('id', planB), 'write prompt and needs')
-      const row = must(await sb.from('hg_plans').select('prompt, needs, status').eq('id', planB).single(), 'read plan back')
-      expect(row.prompt === 'Lotuheiti: smoke' && row.needs.length === 1 && row.needs[0] === planA, `prompt and needs read back as ${row.prompt}, ${JSON.stringify(row.needs)}`)
+      must(await sb.from('hg_plans').update({ prompt: 'Lotuheiti: smoke', needs: [planA], hold: 'Stopp' }).eq('id', planB), 'write prompt, needs and hold')
+      const row = must(await sb.from('hg_plans').select('prompt, needs, hold, status').eq('id', planB).single(), 'read plan back')
+      expect(row.prompt === 'Lotuheiti: smoke' && row.hold === 'Stopp' && row.needs.length === 1 && row.needs[0] === planA, `prompt, hold and needs read back as ${row.prompt}, ${row.hold}, ${JSON.stringify(row.needs)}`)
       expect(row.status === 'todo', `a prompt write moved the plan to ${row.status}`)
       expect((await eventsOf()) === before, 'a prompt and needs write logged an event')
       const itemAfter = must(await sb.from('hg_items').select('status, updated_at').eq('id', oItem).single(), 'read order item again')
       expect(itemAfter.status === itemBefore.status && itemAfter.updated_at === itemBefore.updated_at, 'a prompt and needs write touched the item')
-      must(await sb.from('hg_plans').update({ prompt: null, needs: [] }).eq('id', planB), 'clear prompt and needs')
-      const cleared = must(await sb.from('hg_plans').select('prompt, needs').eq('id', planB).single(), 'read cleared plan')
-      expect(cleared.prompt === null && cleared.needs.length === 0, 'prompt and needs did not clear')
+      must(await sb.from('hg_plans').update({ prompt: null, needs: [], hold: null }).eq('id', planB), 'clear prompt, needs and hold')
+      const cleared = must(await sb.from('hg_plans').select('prompt, needs, hold').eq('id', planB).single(), 'read cleared plan')
+      expect(cleared.prompt === null && cleared.hold === null && cleared.needs.length === 0, 'prompt, needs and hold did not clear')
     }
     passed++
 ```
@@ -150,11 +152,11 @@ git commit -m "feat(vinnubord): migration 0023, a plan carries a prompt and the 
 - Create: `src/vinnubord/lib/planOrder.ts`
 - Create: `src/vinnubord/lib/planOrder.test.ts`
 - Modify: `src/vinnubord/lib/types.ts` (the `Plan` type)
-- Modify: `src/vinnubord/lib/continuation.test.ts`, `src/vinnubord/lib/recent.test.ts`, `src/vinnubord/lib/layout.test.ts` (the `plan` fixture of each gains `prompt: null, needs: []`)
+- Modify: `src/vinnubord/lib/continuation.test.ts`, `src/vinnubord/lib/recent.test.ts`, `src/vinnubord/lib/layout.test.ts` (the `plan` fixture of each gains `prompt: null, needs: [], hold: null`)
 
 **Interfaces:**
-- Produces, all exported from `planOrder.ts`: `PlanState`, `OrderLine`, `NeedsProblem`, `hasPrompt(plan)`, `planShort(name)`, `joinNames(names, and)`, `usesOrder(plans)`, `planStates(plans)`, `openPlans(plans)`, `nextPlan(plans)`, `orderLine(plans)`, `needsProblem(planId, needs, plans)`. Every function that takes `plans` takes the plans of ONE card in card order and keeps that order.
-- Produces: `Plan` gains `prompt: string | null` and `needs: string[]`.
+- Produces, all exported from `planOrder.ts`: `PlanState`, `OrderLine`, `NeedsProblem`, `hasPrompt(plan)`, `holdOf(plan)`, `planShort(name)`, `joinNames(names, and)`, `usesOrder(plans)`, `planStates(plans)`, `openPlans(plans)`, `nextPlan(plans)`, `orderLine(plans)`, `needsProblem(planId, needs, plans)`. Every function that takes `plans` takes the plans of ONE card in card order and keeps that order.
+- Produces: `Plan` gains `prompt: string | null`, `needs: string[]` and `hold: string | null`. `PlanState` is `{ kind: 'done' } | { kind: 'building' } | { kind: 'open' } | { kind: 'waiting'; on: string[] } | { kind: 'held'; reason: string }`.
 
 **Verification set (nothing else needs checking by the implementer):** `npx vitest run src/vinnubord/lib/planOrder.test.ts`, `npm run test`, `npm run build`.
 
@@ -163,13 +165,15 @@ git commit -m "feat(vinnubord): migration 0023, a plan carries a prompt and the 
 In `src/vinnubord/lib/types.ts`, in `export type Plan`, after `position: number`:
 
 ```ts
-  // The build prompt of the plan and the plans of the same card that must be
-  // done before it starts (0023). lib/planOrder.ts holds the rule.
+  // The build prompt of the plan, the plans of the same card that must be
+  // done before it starts, and the reason it must not start yet (0023).
+  // lib/planOrder.ts holds the rule.
   prompt: string | null
   needs: string[]
+  hold: string | null
 ```
 
-Add `prompt: null, needs: [],` to the object literal of the `plan` fixture in `continuation.test.ts` (line 14), `recent.test.ts` (line 30) and `layout.test.ts` (line 76). `panel.test.ts` casts its fixture and needs no change.
+Add `prompt: null, needs: [], hold: null,` to the object literal of the `plan` fixture in `continuation.test.ts` (line 14), `recent.test.ts` (line 30) and `layout.test.ts` (line 76). `panel.test.ts` casts its fixture and needs no change.
 
 - [ ] **Step 2: Write the failing tests**
 
@@ -177,12 +181,12 @@ Add `prompt: null, needs: [],` to the object literal of the `plan` fixture in `c
 
 ```ts
 import { describe, it, expect } from 'vitest'
-import { hasPrompt, joinNames, needsProblem, nextPlan, openPlans, orderLine, planShort, planStates, usesOrder } from './planOrder'
+import { hasPrompt, holdOf, joinNames, needsProblem, nextPlan, openPlans, orderLine, planShort, planStates, usesOrder } from './planOrder'
 import type { Plan } from './types'
 
 const plan = (id: string, over: Partial<Plan> = {}): Plan => ({
   id, created_at: null, project_id: 'pr', item_id: 'i1', name: `Plan ${id.toUpperCase()}: efni`, path: null,
-  status: 'todo', position: 0, updated_at: '2026-12-09T00:00:00Z', prompt: `Lotuheiti: ${id}`, needs: [], ...over,
+  status: 'todo', position: 0, updated_at: '2026-12-09T00:00:00Z', prompt: `Lotuheiti: ${id}`, needs: [], hold: null, ...over,
 })
 
 // Áhættumat, round two: C needs A and B, D and E need B and C.
@@ -274,6 +278,37 @@ describe('usesOrder and orderLine', () => {
     expect(orderLine(round({ a: 'building', b: 'building' }))).toBeNull()
     expect(orderLine(round({ a: 'done', b: 'done', c: 'done', d: 'done', e: 'done' }))).toBeNull()
   })
+  it('an open plan without a prompt is left out of the line', () => {
+    const plans = round().map((p) => (p.id === 'a' ? { ...p, prompt: null } : p))
+    expect(orderLine(plans)).toEqual({ kind: 'one', names: ['Plan B'] })
+    expect(orderLine([plan('a', { prompt: null }), plan('b', { prompt: null, needs: ['a'] })])).toBeNull()
+  })
+})
+
+describe('a stopped plan', () => {
+  const stopped = round({ a: 'done', b: 'done' }).map((p) => (p.id === 'c' ? { ...p, hold: 'Fable lota uppfærir planið fyrst' } : p))
+
+  it('is held with its reason whatever it needs, and is never open, next or in the line', () => {
+    expect(planStates(stopped).get('c')).toEqual({ kind: 'held', reason: 'Fable lota uppfærir planið fyrst' })
+    expect(openPlans(stopped)).toEqual([])
+    expect(nextPlan(stopped)).toBeNull()
+    expect(orderLine(stopped)).toBeNull()
+    const early = round().map((p) => (p.id === 'c' ? { ...p, hold: 'Stopp' } : p))
+    expect(planStates(early).get('c')).toEqual({ kind: 'held', reason: 'Stopp' })
+  })
+  it('what needs a stopped plan waits for it by name', () => {
+    expect(planStates(stopped).get('d')).toEqual({ kind: 'waiting', on: ['Plan C'] })
+  })
+  it('a blank hold is no hold, and a hold alone is using the order', () => {
+    expect(holdOf(plan('a', { hold: ' \n ' }))).toBeNull()
+    expect(holdOf(plan('a', { hold: ' Stopp ' }))).toBe('Stopp')
+    expect(planStates([plan('a', { hold: '  ' })]).get('a')).toEqual({ kind: 'open' })
+    expect(usesOrder([plan('a', { prompt: null, hold: 'Bíður ákvörðunar' })])).toBe(true)
+  })
+  it('a building or done plan is never held', () => {
+    expect(planStates([plan('a', { status: 'building', hold: 'x' })]).get('a')).toEqual({ kind: 'building' })
+    expect(planStates([plan('a', { status: 'done', hold: 'x' })]).get('a')).toEqual({ kind: 'done' })
+  })
 })
 
 describe('nextPlan', () => {
@@ -326,18 +361,30 @@ import type { Plan } from './types'
 // The order of the plans of one card (spec 2026-12-09-prompt-a-hvert-plan).
 // A plan names the plans of its card that must be done before it starts.
 // Plans with no order between them may be built in parallel, so the planner
-// writes every pair that must not run together as an order. Every function
+// writes every pair that must not run together as an order. A plan can also
+// be stopped with a reason (hold), whatever it needs. Every function
 // that takes plans takes the plans of ONE card, in card order, and keeps that
 // order. cli/lib/planOrder.mjs is a copy, pinned by cli/lib/parity.test.mjs.
 
-export type PlanState = { kind: 'done' } | { kind: 'building' } | { kind: 'open' } | { kind: 'waiting'; on: string[] }
+export type PlanState =
+  | { kind: 'done' }
+  | { kind: 'building' }
+  | { kind: 'open' }
+  | { kind: 'waiting'; on: string[] }
+  | { kind: 'held'; reason: string }
 export type OrderLine = { kind: 'one' | 'many' | 'beside'; names: string[] }
 export type NeedsProblem = 'unknown' | 'self' | 'cycle'
 
-type Row = Pick<Plan, 'id' | 'name' | 'status' | 'prompt' | 'needs'>
+type Row = Pick<Plan, 'id' | 'name' | 'status' | 'prompt' | 'needs' | 'hold'>
 
 export function hasPrompt(plan: Pick<Plan, 'prompt'>): boolean {
   return typeof plan.prompt === 'string' && plan.prompt.trim() !== ''
+}
+
+// The reason a plan is stopped, or null. A blank hold is no hold.
+export function holdOf(plan: Pick<Plan, 'hold'>): string | null {
+  const reason = typeof plan.hold === 'string' ? plan.hold.trim() : ''
+  return reason === '' ? null : reason
 }
 
 // "Plan A: aðgangur áhorfenda" is "Plan A", "Plan B2b, gamla fallið" is "Plan B2b".
@@ -351,18 +398,25 @@ export function joinNames(names: string[], and: string): string {
   return `${names.slice(0, -1).join(', ')} ${and} ${names[names.length - 1]}`
 }
 
-// A card uses the order when a plan of it has a prompt or needs another plan.
+// A card uses the order when a plan of it has a prompt, needs another plan or
+// is stopped.
 export function usesOrder(plans: Row[]): boolean {
-  return plans.some((p) => hasPrompt(p) || (p.needs ?? []).length > 0)
+  return plans.some((p) => hasPrompt(p) || (p.needs ?? []).length > 0 || holdOf(p) !== null)
 }
 
-// A needed id that is no plan of the card counts as done (the plan was
-// deleted), and a plan that names itself does not block itself.
+// A stopped plan is held whatever it needs. A needed id that is no plan of
+// the card counts as done (the plan was deleted), and a plan that names
+// itself does not block itself.
 export function planStates(plans: Row[]): Map<string, PlanState> {
   const out = new Map<string, PlanState>()
   for (const p of plans) {
     if (p.status === 'done' || p.status === 'building') {
       out.set(p.id, { kind: p.status })
+      continue
+    }
+    const reason = holdOf(p)
+    if (reason !== null) {
+      out.set(p.id, { kind: 'held', reason })
       continue
     }
     const needed = new Set(p.needs ?? [])
@@ -383,11 +437,11 @@ export function nextPlan<T extends Row>(plans: T[]): T | null {
   return openPlans(plans).find(hasPrompt) ?? plans.find((p) => p.status === 'building' && hasPrompt(p)) ?? null
 }
 
-// The line above the plan list, only on a card that uses the order and has an
-// open plan.
+// The line above the plan list, only on a card that uses the order: the open
+// plans that have a prompt. An open plan without one is never in the line.
 export function orderLine(plans: Row[]): OrderLine | null {
   if (!usesOrder(plans)) return null
-  const names = openPlans(plans).map((p) => planShort(p.name))
+  const names = openPlans(plans).filter(hasPrompt).map((p) => planShort(p.name))
   if (names.length === 0) return null
   if (names.length > 1) return { kind: 'many', names }
   return { kind: plans.some((p) => p.status === 'building') ? 'beside' : 'one', names }
@@ -441,7 +495,7 @@ git commit -m "feat(vinnubord): the order of a card's plans as one pure rule"
 **Interfaces:**
 - Consumes: `src/vinnubord/lib/planOrder.ts` from Task 2.
 - Produces: `cli/lib/planOrder.mjs` with the same exported functions as the web file (no types).
-- Produces, from `cli/lib/write.mjs`: `promptOf(text: string): string | null` and `parseNeeds(text: string, plans: {id: string}[]): string[]` (throws an `Error` with one Icelandic line).
+- Produces, from `cli/lib/write.mjs`: `promptOf(text: string): string | null`, `parseNeeds(text: string, plans: {id: string}[]): string[]`, `parseHold(text: string): string | null` (all three throw an `Error` with one Icelandic line) and `guardStart(state: PlanState | undefined, force: boolean): { ok: true } | { ok: false, reason: string }`.
 
 **Verification set (nothing else needs checking by the implementer):** `npx vitest run cli/lib/parity.test.mjs cli/lib/write.test.mjs`, `npm run test`.
 
@@ -451,7 +505,7 @@ At the end of `cli/lib/parity.test.mjs` (add the two imports at the top with the
 
 ```js
 describe('plan order parity with the web', () => {
-  const p = (id, status, needs = [], prompt = `Lotuheiti: ${id}`, name = `Plan ${id.toUpperCase()}: efni`) => ({ id, name, status, needs, prompt })
+  const p = (id, status, needs = [], prompt = `Lotuheiti: ${id}`, name = `Plan ${id.toUpperCase()}: efni`, hold = null) => ({ id, name, status, needs, prompt, hold })
   const STATES = ['todo', 'building', 'done']
   // Every status of a, b and c, with c needing a and b, d needing c, a plan
   // without a prompt, a missing id, a cycle and a self reference.
@@ -463,6 +517,12 @@ describe('plan order parity with the web', () => {
   boards.push([p('a', 'todo', ['gone'])])
   boards.push([p('a', 'todo', ['b']), p('b', 'todo', ['a'])])
   boards.push([p('a', 'todo', ['a'], ' ', 'Plan A, með kommu')])
+  // A stopped plan: open otherwise, waiting otherwise, building, and a blank hold.
+  for (const hold of ['Fable lota uppfærir planið fyrst', '  ']) {
+    boards.push([p('a', 'todo', [], 'Lotuheiti: a', 'Plan A: efni', hold), p('b', 'todo', ['a'])])
+    boards.push([p('a', 'todo'), p('b', 'todo', ['a'], 'Lotuheiti: b', 'Plan B: efni', hold)])
+    boards.push([p('a', 'building', [], 'Lotuheiti: a', 'Plan A: efni', hold), p('b', 'todo', [], null, 'Plan B: efni', hold)])
+  }
   boards.push([])
 
   it('exports the same functions', () => {
@@ -478,6 +538,7 @@ describe('plan order parity with the web', () => {
       expect(cliOrder.orderLine(plans)).toEqual(webOrder.orderLine(plans))
       for (const one of plans) {
         expect(cliOrder.hasPrompt(one)).toBe(webOrder.hasPrompt(one))
+        expect(cliOrder.holdOf(one)).toBe(webOrder.holdOf(one))
         expect(cliOrder.planShort(one.name)).toBe(webOrder.planShort(one.name))
         for (const needs of [[], ['a'], ['b'], ['c'], ['d'], ['a', 'b'], ['x']]) {
           expect(cliOrder.needsProblem(one.id, needs, plans)).toBe(webOrder.needsProblem(one.id, needs, plans))
@@ -492,10 +553,10 @@ describe('plan order parity with the web', () => {
 })
 ```
 
-At the end of `cli/lib/write.test.mjs` (add `parseNeeds` and `promptOf` to the import from `./write.mjs`):
+At the end of `cli/lib/write.test.mjs` (add `guardStart`, `parseHold`, `parseNeeds` and `promptOf` to the import from `./write.mjs`):
 
 ```js
-describe('promptOf and parseNeeds', () => {
+describe('promptOf, parseNeeds, parseHold and guardStart', () => {
   const plans = [
     { id: '7aa5b1f1-0000-4000-8000-000000000001' },
     { id: '877733e1-0000-4000-8000-000000000002' },
@@ -534,6 +595,31 @@ describe('promptOf and parseNeeds', () => {
     expect(() => parseNeeds('', plans)).toThrow('--needs vantar gildi: auðkenni plana með kommu á milli, eða none.')
     expect(() => parseNeeds(' , ', plans)).toThrow('--needs vantar gildi: auðkenni plana með kommu á milli, eða none.')
   })
+
+  it('parseHold reads a reason as one line, none as no hold, and refuses an empty or long one', () => {
+    expect(parseHold('  Fable lota\n uppfærir planið fyrst ')).toBe('Fable lota uppfærir planið fyrst')
+    expect(parseHold('none')).toBeNull()
+    expect(parseHold(' NONE ')).toBeNull()
+    expect(parseHold('x'.repeat(80))).toBe('x'.repeat(80))
+    expect(() => parseHold(' ')).toThrow('--hold vantar ástæðu, eða none.')
+    expect(() => parseHold('x'.repeat(81))).toThrow('Ástæða stöðvunar má mest vera 80 stafir.')
+  })
+
+  it('guardStart refuses a waiting or stopped plan unless forced', () => {
+    expect(guardStart({ kind: 'open' }, false)).toEqual({ ok: true })
+    expect(guardStart({ kind: 'building' }, false)).toEqual({ ok: true })
+    expect(guardStart(undefined, false)).toEqual({ ok: true })
+    expect(guardStart({ kind: 'waiting', on: ['Plan A', 'Plan B'] }, false)).toEqual({
+      ok: false,
+      reason: 'Planið bíður eftir Plan A og Plan B. Með --force byrjar það samt.',
+    })
+    expect(guardStart({ kind: 'held', reason: 'Fable lota uppfærir planið fyrst' }, false)).toEqual({
+      ok: false,
+      reason: 'Planið er stöðvað: Fable lota uppfærir planið fyrst. Taktu stöðvunina af með --hold none, eða notaðu --force.',
+    })
+    expect(guardStart({ kind: 'waiting', on: ['Plan A'] }, true)).toEqual({ ok: true })
+    expect(guardStart({ kind: 'held', reason: 'Stopp' }, true)).toEqual({ ok: true })
+  })
 })
 ```
 
@@ -544,11 +630,11 @@ Expected: FAIL, `./planOrder.mjs` cannot be resolved and `promptOf` is not expor
 
 - [ ] **Step 3: Write `cli/lib/planOrder.mjs`**
 
-Copy `src/vinnubord/lib/planOrder.ts` and remove only the TypeScript: the `import type` line, the three `export type` lines, the `type Row` line, every parameter and return type, the two `<T extends Row>`, the `<string, PlanState>` and `<string>` type arguments, and `as string`. Replace the first comment block's last sentence with: `A copy of src/vinnubord/lib/planOrder.ts (ruling R3), pinned by parity.test.mjs.` Every function body stays character for character.
+Copy `src/vinnubord/lib/planOrder.ts` and remove only the TypeScript: the `import type` line, the three `export type` declarations (the first spans six lines), the `type Row` line, every parameter and return type, the two `<T extends Row>`, the `<string, PlanState>` and `<string>` type arguments, and `as string`. Replace the first comment block's last sentence with: `A copy of src/vinnubord/lib/planOrder.ts (ruling R3), pinned by parity.test.mjs.` Every function body stays character for character.
 
-- [ ] **Step 4: Add `promptOf` and `parseNeeds` to `cli/lib/write.mjs`**
+- [ ] **Step 4: Add `promptOf`, `parseNeeds`, `parseHold` and `guardStart` to `cli/lib/write.mjs`**
 
-Directly after `parseKeywords`:
+Add `import { joinNames } from './planOrder.mjs'` at the top of the file (it has no imports from `./lib` today, and `planOrder.mjs` imports nothing, so no cycle). Directly after `parseKeywords` the first two, and directly after `normalizeReason` (which defines `REASON_MAX` above it) the last two:
 
 ```js
 // The prompt of a plan as read from a file. A leading byte order mark is
@@ -575,6 +661,28 @@ export function parseNeeds(text, plans) {
     if (!out.includes(hits[0].id)) out.push(hits[0].id)
   }
   return out
+}
+
+// --hold "ástæða" or "none": the reason a plan must not start yet, one line,
+// at most REASON_MAX characters. null lifts the hold.
+export function parseHold(text) {
+  const reason = String(text ?? '').replace(/\s+/g, ' ').trim()
+  if (reason === '') throw new Error('--hold vantar ástæðu, eða none.')
+  if (reason.toLowerCase() === 'none') return null
+  if (reason.length > REASON_MAX) throw new Error(`Ástæða stöðvunar má mest vera ${REASON_MAX} stafir.`)
+  return reason
+}
+
+// plan set --status building: a plan that waits for another plan or is
+// stopped is not started, so a session that began too early or with the wrong
+// prompt stops at its first command. state is the plan's PlanState.
+export function guardStart(state, force) {
+  if (force || !state) return { ok: true }
+  if (state.kind === 'waiting') return { ok: false, reason: `Planið bíður eftir ${joinNames(state.on, 'og')}. Með --force byrjar það samt.` }
+  if (state.kind === 'held') {
+    return { ok: false, reason: `Planið er stöðvað: ${state.reason}. Taktu stöðvunina af með --hold none, eða notaðu --force.` }
+  }
+  return { ok: true }
 }
 ```
 
@@ -604,19 +712,19 @@ git commit -m "feat(cli): the plan order rule and the prompt and needs parsers"
 - Modify: `cli/lib/commands.mjs` (the `plan` group, the imports)
 
 **Interfaces:**
-- Consumes: `promptOf`, `parseNeeds` from `./write.mjs`; `hasPrompt`, `needsProblem` from `./planOrder.mjs` (Task 3).
-- Produces, from `ops.mjs`: `listPlans(client, itemId)` (rows of `hg_plans` of one item ordered by `position`, `created_at`, `id`), `addPlan(client, { projectId, itemId, name, path, status, prompt, needs })`, `updatePlan(client, id, patch)`. `setPlanStatus` is removed (its only caller is `commands.mjs`).
-- Produces the commands `plan add ... [--prompt-file f.txt] [--needs pid,pid]`, `plan set <pid> [--status ..] [--name ".."] [--path ..] [--prompt-file f.txt] [--needs pid,pid|none]`, `plan prompt <pid>`.
+- Consumes: `promptOf`, `parseNeeds`, `parseHold`, `guardStart` from `./write.mjs`; `hasPrompt`, `needsProblem`, `planStates` from `./planOrder.mjs` (Task 3).
+- Produces, from `ops.mjs`: `listPlans(client, itemId)` (rows of `hg_plans` of one item ordered by `position`, `created_at`, `id`), `addPlan(client, { projectId, itemId, name, path, status, prompt, needs, hold })`, `updatePlan(client, id, patch)`. `setPlanStatus` is removed (its only caller is `commands.mjs`).
+- Produces the commands `plan add ... [--prompt-file f.txt] [--needs pid,pid] [--hold ".."]`, `plan set <pid> [--status ..] [--name ".."] [--path ..] [--prompt-file f.txt] [--needs pid,pid|none] [--hold ".."|none] [--force]`, `plan prompt <pid>`. `plan set --status building` is refused for a plan that waits or is stopped unless `--force` is given.
 
 **Verification set (nothing else needs checking by the implementer):** `npm run test`, and the CLI walk in Step 4 against the live board `metta` on one scratch card, which the walk closes as dropped.
 
 - [ ] **Step 1: Change `cli/lib/ops.mjs`**
 
-- `addPlan`: the parameter object also takes `prompt` and `needs`, and the insert sends `prompt: prompt ?? null, needs: needs ?? []`.
+- `addPlan`: the parameter object also takes `prompt`, `needs` and `hold`, and the insert sends `prompt: prompt ?? null, needs: needs ?? [], hold: hold ?? null`.
 - Replace `setPlanStatus` with:
 
 ```js
-// patch: any of status, name, path, prompt, needs.
+// patch: any of status, name, path, prompt, needs, hold.
 export async function updatePlan(client, id, patch) {
   const { data, error } = await client.from('hg_plans').update(patch).eq('id', id).select('*')
   if (error) fail('Gat ekki vistað planið', error)
@@ -640,7 +748,7 @@ export async function listPlans(client, itemId) {
 
 - [ ] **Step 2: Change the `plan` group in `cli/lib/commands.mjs`**
 
-In the import from `./ops.mjs` replace `setPlanStatus` with `updatePlan` and add `listPlans`. Add `import { hasPrompt, needsProblem } from './planOrder.mjs'`, and `parseNeeds` and `promptOf` to the import from `./write.mjs`. Above `const WRITE = {` add:
+In the import from `./ops.mjs` replace `setPlanStatus` with `updatePlan` and add `listPlans`. Add `import { hasPrompt, needsProblem, planStates } from './planOrder.mjs'`, and `guardStart`, `parseHold`, `parseNeeds` and `promptOf` to the import from `./write.mjs`. Above `const WRITE = {` add:
 
 ```js
 const NEEDS_REFUSED = {
@@ -655,13 +763,14 @@ Replace the whole `plan: { ... }` group with:
 ```js
   plan: {
     add: {
-      usage: 'plan add <item> --name "Plan A" [--path docs/..] [--status todo|building|done] [--prompt-file f.txt] [--needs pid,pid]',
+      usage: 'plan add <item> --name "Plan A" [--path docs/..] [--status todo|building|done] [--prompt-file f.txt] [--needs pid,pid] [--hold ".."]',
       args: 1,
-      spec: { name: 'value', path: 'value', status: 'value', 'prompt-file': 'value', needs: 'value' },
+      spec: { name: 'value', path: 'value', status: 'value', 'prompt-file': 'value', needs: 'value', hold: 'value' },
       async run(flags, [itemId]) {
         const name = need(flags, 'name')
         checkStatus(flags.status, PLAN_STATUSES, 'Staða plans')
         const prompt = flags['prompt-file'] !== undefined ? promptOf(readText(flags['prompt-file'])) : null
+        const hold = flags.hold !== undefined ? parseHold(flags.hold) : null
         const { client, project } = await context(flags)
         const item = await findById(client, 'item', project.id, itemId)
         const needs = flags.needs !== undefined ? parseNeeds(flags.needs, await listPlans(client, item.id)) : []
@@ -673,15 +782,17 @@ Replace the whole `plan: { ... }` group with:
           status: flags.status,
           prompt,
           needs,
+          hold,
         })
         return { json: { ok: true, id: plan.id }, text: `Plan skráð #${shortId(plan.id)} á verk #${shortId(item.id)}.` }
       },
     },
 
     set: {
-      usage: 'plan set <pid> [--status todo|building|done] [--name ".."] [--path docs/..] [--prompt-file f.txt] [--needs pid,pid|none]',
+      usage:
+        'plan set <pid> [--status todo|building|done] [--name ".."] [--path docs/..] [--prompt-file f.txt] [--needs pid,pid|none] [--hold ".."|none] [--force]',
       args: 1,
-      spec: { status: 'value', name: 'value', path: 'value', 'prompt-file': 'value', needs: 'value' },
+      spec: { status: 'value', name: 'value', path: 'value', 'prompt-file': 'value', needs: 'value', hold: 'value', force: 'bool' },
       async run(flags, [pid]) {
         const patch = {}
         if (flags.status !== undefined) {
@@ -691,17 +802,27 @@ Replace the whole `plan: { ... }` group with:
         if (flags.name !== undefined) patch.name = need(flags, 'name')
         if (flags.path !== undefined) patch.path = textOrNull(flags.path)
         if (flags['prompt-file'] !== undefined) patch.prompt = promptOf(readText(flags['prompt-file']))
+        if (flags.hold !== undefined) patch.hold = parseHold(flags.hold)
         if (flags.needs === undefined && Object.keys(patch).length === 0) {
-          throw new Error('Ekkert að breyta: gefðu --status, --name, --path, --prompt-file eða --needs.')
+          throw new Error('Ekkert að breyta: gefðu --status, --name, --path, --prompt-file, --needs eða --hold.')
         }
         const { client, project } = await context(flags)
         const plan = await findById(client, 'plan', project.id, pid)
-        if (flags.needs !== undefined) {
+        const starts = patch.status === 'building' && plan.status !== 'building'
+        if (flags.needs !== undefined || starts) {
           const plans = await listPlans(client, plan.item_id)
-          const needs = parseNeeds(flags.needs, plans)
-          const problem = needsProblem(plan.id, needs, plans)
-          if (problem) throw new Error(NEEDS_REFUSED[problem])
-          patch.needs = needs
+          if (flags.needs !== undefined) {
+            const needs = parseNeeds(flags.needs, plans)
+            const problem = needsProblem(plan.id, needs, plans)
+            if (problem) throw new Error(NEEDS_REFUSED[problem])
+            patch.needs = needs
+          }
+          if (starts) {
+            // The plan as this command leaves it, still not started.
+            const after = plans.map((p) => (p.id === plan.id ? { ...p, ...patch, status: plan.status } : p))
+            const guard = guardStart(planStates(after).get(plan.id), flags.force === true)
+            if (!guard.ok) throw new Error(guard.reason)
+          }
         }
         const updated = await updatePlan(client, plan.id, patch)
         return {
@@ -753,10 +874,15 @@ $H plan set $A --project metta
 $H plan set $B --project metta --needs none --name "Plan B: nýtt nafn"
 $H plan set $B --project metta --prompt-file "$TEMP/hg-walk-empty.txt"
 $H plan prompt $B --project metta
+$H plan set $B --project metta --needs ${A:0:8} --hold "Fable lota uppfærir planið fyrst"
+$H plan set $B --project metta --status building
+$H plan set $B --project metta --hold none
+$H plan set $B --project metta --status building
+$H plan set $B --project metta --status building --force
 $H item close $ITEM --project metta --dropped
 ```
 
-Expected, in order: the two ids are captured; `plan prompt $A` prints the two lines of the file; the first `plan prompt $B` fails with `Villa: Planið ber ekkert prompt.` and exit code 1; after `plan set --prompt-file` the `od` line starts `L   o   t   u   h   e   i   t   i` (no byte order mark); `--needs ${B:0:8}` on A fails with `--needs fer í hring: ...`; `--needs ${A:0:8}` on A fails with `Plan getur ekki beðið eftir sjálfu sér.`; `--needs 0c1d2e3f` fails with `--needs: ekkert plan á þessu spjaldi byrjar á 0c1d2e3f.`; the bare `plan set` fails with `Ekkert að breyta: ...`; the rename prints `Plan #...: Plan B: nýtt nafn, Á eftir.`; the last `plan prompt $B` fails again with `Planið ber ekkert prompt.`; the card closes as Hætt við. Report each line's result. If `item create` needs other flags on this board (a module), read `cli/README.md` and add them.
+Expected, in order: the two ids are captured; `plan prompt $A` prints the two lines of the file; the first `plan prompt $B` fails with `Villa: Planið ber ekkert prompt.` and exit code 1; after `plan set --prompt-file` the `od` line starts `L   o   t   u   h   e   i   t   i` (no byte order mark); `--needs ${B:0:8}` on A fails with `--needs fer í hring: ...`; `--needs ${A:0:8}` on A fails with `Plan getur ekki beðið eftir sjálfu sér.`; `--needs 0c1d2e3f` fails with `--needs: ekkert plan á þessu spjaldi byrjar á 0c1d2e3f.`; the bare `plan set` fails with `Ekkert að breyta: ...`; the rename prints `Plan #...: Plan B: nýtt nafn, Á eftir.`; the last `plan prompt $B` fails again with `Planið ber ekkert prompt.`; with the hold the first `--status building` on B fails with `Planið er stöðvað: Fable lota uppfærir planið fyrst. ...`; after `--hold none` the second fails with `Planið bíður eftir Plan A. Með --force byrjar það samt.`; with `--force` it prints `Plan #...: Plan B: nýtt nafn, Í byggingu.`; the card closes as Hætt við. Report each line's result. If `item create` needs other flags on this board (a module), read `cli/README.md` and add them.
 
 - [ ] **Step 5: Commit**
 
@@ -770,12 +896,13 @@ git commit -m "feat(cli): plan add and plan set write a prompt and needs, plan p
 ### Task 5: The mirror
 
 **Files:**
-- Modify: `cli/lib/mirror.mjs` (`planBlock`, the `## Plön` part of `renderItemMd`, one import)
+- Modify: `cli/lib/mirror.mjs` (`planBlock`, the `## Plön` part of `renderItemMd`, `boardWarnings`, one import)
 - Modify: `cli/lib/mirror.test.mjs`
 
 **Interfaces:**
-- Consumes: `hasPrompt`, `joinNames`, `orderLine`, `planStates`, `usesOrder` from `./planOrder.mjs`.
-- Produces in `item.md` only: `- Auðkenni: <8 stafir>` on every plan block; on a card that uses the order the line `Má byggja núna...` under `## Plön`, `- Röð: ...` on a todo plan and `- Prompt: skráð, huginn plan prompt <8 stafir>` on a plan with a prompt. `saga.md` is unchanged.
+- Consumes: `hasPrompt`, `joinNames`, `orderLine`, `planShort`, `planStates`, `usesOrder` from `./planOrder.mjs`.
+- Produces in `item.md` only: `- Auðkenni: <8 stafir>` on every plan block; on a card that uses the order the line `Má byggja núna...` under `## Plön`, `- Röð: ...` or `- Stöðvað: <ástæða>` on a todo plan, `- Prompt: skráð, huginn plan prompt <8 stafir>` on a plan with a prompt and `- Prompt: vantar` on an open plan without one. `saga.md` is unchanged.
+- Produces one new `sync` warning from `boardWarnings`: an open card that uses the order and has an open plan without a prompt.
 
 **Verification set (nothing else needs checking by the implementer):** `npx vitest run cli/lib/mirror.test.mjs`, `npm run test`.
 
@@ -824,6 +951,19 @@ describe('the order of plans in item.md', () => {
     expect(md).not.toContain('Prompt:')
   })
 
+  it('a stopped plan says why and offers no order line', () => {
+    const md = render([{ ...A, status: 'done' }, { ...B, status: 'done' }, { ...C, hold: 'Fable lota uppfærir planið fyrst' }])
+    expect(md).toContain('## Plön\n\n### Plan C: efni\n\n- Auðkenni: cc000000\n- Staða: Á eftir\n- Stöðvað: Fable lota uppfærir planið fyrst\n- Prompt: skráð, huginn plan prompt cc000000\n')
+    expect(md).not.toContain('Má byggja núna')
+    expect(md).not.toContain('Röð:')
+  })
+
+  it('an open plan without a prompt says the prompt is missing and is not in the line', () => {
+    const md = render([A, { ...B, prompt: null }, C])
+    expect(md).toContain('## Plön\n\nMá byggja núna: Plan A.\n\n')
+    expect(md).toContain('### Plan B: efni\n\n- Auðkenni: bb000000\n- Staða: Á eftir\n- Röð: má byggja núna\n- Prompt: vantar\n')
+  })
+
   it('saga.md keeps its plan block as it was', () => {
     const saga = renderSagaMd(it1, [{ ...A, status: 'done' }], [], [], participants)
     expect(saga).toContain('### Plan A: efni\n\n- Staða: Lokið\n')
@@ -831,6 +971,27 @@ describe('the order of plans in item.md', () => {
   })
 })
 ```
+
+And in `describe('boardWarnings', ...)`, with that describe's own helpers (read them first: `board(items, extra)` builds the data, and the plans go in as `{ plans: [...] }` beside `actions` and `questions`; if `board` does not pass `plans` through, add it there):
+
+```js
+  it('warns about an open plan without a prompt on a card that uses the order', () => {
+    const pl = (id, extra = {}) => ({ id, item_id: 'i05', name: `Plan ${id.toUpperCase()}: efni`, status: 'todo', position: 0, prompt: null, needs: [], hold: null, ...extra })
+    const ready = item('i05', { status: 'ready' })
+    const warn = 'Spjaldið "Verk i05" #i05: Plan B má byggja en ber ekkert prompt. Skrifaðu það með plan set --prompt-file, eða stöðvaðu planið með --hold.'
+    expect(boardWarnings(board([ready], { plans: [pl('a', { prompt: 'Lotuheiti: a' }), pl('b', { position: 1 })] }), today)).toEqual([warn])
+    // Not on a card that does not use the order, not for a waiting or stopped plan, not on a parked or closed card.
+    expect(boardWarnings(board([ready], { plans: [pl('a'), pl('b', { position: 1 })] }), today)).toEqual([])
+    expect(boardWarnings(board([ready], { plans: [pl('a', { prompt: 'Lotuheiti: a' }), pl('b', { position: 1, needs: ['a'] })] }), today)).toEqual([])
+    expect(boardWarnings(board([ready], { plans: [pl('a', { prompt: 'Lotuheiti: a' }), pl('b', { position: 1, hold: 'Stopp' })] }), today)).toEqual([])
+    const parked = item('i05', { status: 'parked' })
+    expect(boardWarnings(board([parked], { plans: [pl('a', { prompt: 'Lotuheiti: a' }), pl('b', { position: 1 })] }), today)).toEqual([])
+    const done = item('i05', { status: 'done', closed_at: '2026-10-30T10:00:00+00:00' })
+    expect(boardWarnings(board([done], { plans: [pl('a', { prompt: 'Lotuheiti: a' }), pl('b', { position: 1 })] }), today)).toEqual([])
+  })
+```
+
+If `today` is not a name in that describe, use the day string its other tests pass (`'2026-10-31'`).
 
 Existing tests that assert the lines of a plan block in `item.md` (search the file for `- Staða: Á eftir` and `- Staða: Í byggingu`) gain the `- Auðkenni: <id>` line before `- Staða:`: update each expectation to the new block. Expectations on `saga.md` stay as they are.
 
@@ -851,7 +1012,9 @@ const ORDER_LINE = {
 }
 ```
 
-`planBlock(plan, rulings, open = null)`: `open` is given only by `renderItemMd`, as `{ state }` where `state` is the plan's `PlanState` on a card that uses the order and `null` on any other card. When `open` is given the block prints, in this order: `- Auðkenni: ${shortId(plan.id)}` before the `- Staða:` line; after the `- Slóð:` line `- Röð: má byggja núna` for `state.kind === 'open'` or `- Röð: bíður ${joinNames(state.on, 'og')}` for `'waiting'`; then `- Prompt: skráð, huginn plan prompt ${shortId(plan.id)}` when `state` is not null and `hasPrompt(plan)`. Without `open` (the call in `renderSagaMd`) the block is exactly as today.
+`planBlock(plan, rulings, open = null)`: `open` is given only by `renderItemMd`, as `{ state }` where `state` is the plan's `PlanState` on a card that uses the order and `null` on any other card. When `open` is given the block prints, in this order: `- Auðkenni: ${shortId(plan.id)}` before the `- Staða:` line; after the `- Slóð:` line `- Röð: má byggja núna` for `state.kind === 'open'`, `- Röð: bíður ${joinNames(state.on, 'og')}` for `'waiting'` or `- Stöðvað: ${oneLine(state.reason)}` for `'held'`; then, when `state` is not null, `- Prompt: skráð, huginn plan prompt ${shortId(plan.id)}` if `hasPrompt(plan)`, else `- Prompt: vantar` if `state.kind === 'open'`. Without `open` (the call in `renderSagaMd`) the block is exactly as today.
+
+In `boardWarnings`, inside the loop over the items and independent of the existing `if` and `else if`: for an item that `isOpen` and is not `parked`, take its plans in card order (`plansOf(item, data.plans ?? [])`), and when `usesOrder` holds for them push, for every plan whose state is `open` and that has no prompt, `` `${card(item)}: ${planShort(plan.name)} má byggja en ber ekkert prompt. Skrifaðu það með plan set --prompt-file, eða stöðvaðu planið með --hold.` ``. The existing `continue` statements inside the first branch skip the rest of the loop body, so put the new check before that `if`.
 
 In `renderItemMd`, in the `if (itemPlans.length)` block: compute `const states = usesOrder(itemPlans) ? planStates(itemPlans) : null` and `const line = orderLine(itemPlans)`; after `lines.push('## Plön', '')` push `` `${ORDER_LINE[line.kind]}: ${joinNames(line.names, 'og')}.` `` and `''` when `line` is not null; and call `planBlock(plan, rulings, { state: states?.get(plan.id) ?? null })` for the plans that are not done. The "Lokin plön" lines stay as they are.
 
@@ -958,6 +1121,8 @@ In `en.json` under `vinnubord.panel`, after `"resumeHint"`:
       "planNowBeside": "Can be built now, beside what is building: {{names}}.",
       "planOpen": "Can be built now",
       "planWaits": "Waits for: {{names}}",
+      "planHeld": "Stopped: {{reason}}",
+      "planNoPrompt": "No prompt yet",
       "planCopyPrompt": "Copy prompt",
 ```
 
@@ -972,6 +1137,8 @@ Run `npm run translate`, then set the Icelandic values in `is.json` to exactly t
 | `planNowBeside` | `Má byggja núna, samhliða því sem er í byggingu: {{names}}.` |
 | `planOpen` | `Má byggja núna` |
 | `planWaits` | `Bíður: {{names}}` |
+| `planHeld` | `Stöðvað: {{reason}}` |
+| `planNoPrompt` | `Prompt vantar` |
 | `planCopyPrompt` | `Afrita prompt` |
 
 - [ ] **Step 5: `PlanList.tsx`**
@@ -1044,9 +1211,10 @@ export function PlanList({ item, plans, rulings }: Props) {
   )
 }
 
-// One line under the path: "Má byggja núna" or "Bíður: Plan B", and the
-// button that copies the plan's prompt. A waiting plan has no button, so a
-// plan that must wait is not started by one click. A done plan has no line.
+// One line under the path: "Má byggja núna", "Prompt vantar", "Bíður: Plan B"
+// or "Stöðvað: <ástæða>", and the button that copies the plan's prompt. A
+// waiting or stopped plan has no button, so a plan that must wait is not
+// started by one click. A done plan has no line.
 function PlanOrder({ item, plan, state, and }: { item: Item; plan: Plan; state: PlanState; and: string }) {
   const { t } = useTranslation()
   const { state: copied, copy } = useCopy()
@@ -1054,10 +1222,12 @@ function PlanOrder({ item, plan, state, and }: { item: Item; plan: Plan; state: 
   if (state.kind === 'done' || (state.kind === 'building' && !canCopy)) return null
   return (
     <div className="hg-plan-order">
-      {state.kind === 'open' && <span className="hg-plan-open">{t('vinnubord.panel.planOpen')}</span>}
+      {state.kind === 'open' && canCopy && <span className="hg-plan-open">{t('vinnubord.panel.planOpen')}</span>}
+      {state.kind === 'open' && !canCopy && <span className="hg-pn-muted">{t('vinnubord.panel.planNoPrompt')}</span>}
       {state.kind === 'waiting' && (
         <span className="hg-pn-muted">{t('vinnubord.panel.planWaits', { names: joinNames(state.on, and) })}</span>
       )}
+      {state.kind === 'held' && <span className="hg-plan-held">{t('vinnubord.panel.planHeld', { reason: state.reason })}</span>}
       {canCopy && (
         <button type="button" className="hg-btn hg-plan-copy" onClick={() => void copy(buildContinuationPrompt(item, plan.prompt))}>
           {copied === 'ok' ? t('vinnubord.panel.copied') : copied === 'fail' ? t('vinnubord.panel.copyFailed') : t('vinnubord.panel.planCopyPrompt')}
@@ -1096,6 +1266,7 @@ After the rule `.hg-plan-building .hg-pill { color: var(--hg-gold); }`:
   margin-top: var(--hg-plan-order-margin); font-size: var(--hg-pn-small-size);
 }
 .hg-plan-open { font-weight: 700; color: var(--hg-teal); }
+.hg-plan-held { min-width: 0; font-weight: 700; color: var(--hg-gold); overflow-wrap: anywhere; }
 .hg-plan-copy { margin-left: auto; }
 ```
 
@@ -1133,10 +1304,12 @@ Write a one off script to `.playwright-mcp/plan-order-check.mjs` (the folder is 
 5. The hint in `.hg-resume` contains `Afritar prompt fyrir Plan A.`, and a click on `.hg-resume-btn` puts a text on the clipboard that contains `plan A` and not `plan B` (the card's own prompt is B's and must lose).
 6. After `H plan set <A> --status building` and `H plan set <B> --status building` (run from the script with `child_process.execFileSync`, then wait for the realtime update, at most 10 s): `.hg-plan-now` is gone, both rows still hold a `.hg-plan-copy`, neither holds `.hg-plan-open`.
 7. After `H plan set <A> --status done` and `H plan set <B> --status done`: `.hg-plan-now` reads `Má byggja núna: Plan C.`, the row of Plan C holds the button, the rows of A and B hold no `.hg-plan-order`.
-8. At 390 by 844 (a second context, same checks 1 and 2 on a fresh state is not needed: only this): the button of the open plan is fully inside the panel's width (`getBoundingClientRect().right <= window.innerWidth`).
-9. A card that does not use the order (open "Birgðir: hálf vistun vöru" through the search): no `.hg-plan-now` and no `.hg-plan-order` anywhere in the panel.
+8. After `H plan set <C> --hold "Fable lota uppfærir planið fyrst"`: the row of Plan C reads `Stöðvað: Fable lota uppfærir planið fyrst` and holds no `.hg-plan-copy`, `.hg-plan-now` is gone, and the hint in `.hg-resume` is back to `Afritar samhengisprompt fyrir nýtt spjall.` (nothing may be built, so the card's own prompt is what is left).
+9. After `H plan set <C> --hold none` and `H plan set <C> --status done`: the row of Plan D (open, no prompt) reads `Prompt vantar` and holds no button, and there is no `.hg-plan-now`.
+10. At 390 by 844 (a second context, opened while the board is in the state of check 7 or on a fresh scratch card in state 1): the button of the open plan is fully inside the panel's width (`getBoundingClientRect().right <= window.innerWidth`).
+11. A card that does not use the order (open "Birgðir: hálf vistun vöru" through the search): no `.hg-plan-now` and no `.hg-plan-order` anywhere in the panel.
 
-Last line `ok all` or the number of failures. Then close the scratch card: `H item close <ITEM> --project metta --dropped`. Take one screenshot of the Staða tab in state 1 at each viewport into `.playwright-mcp/shots/` and read both: the new line sits between the heading "Plön" and the first plan, and the button sits at the right edge of the plan's own box under the path. If check 9's card is closed by then, pick any open card with a plan and no prompt from `H pull --json --project metta`, or skip the check and say so.
+Last line `ok all` or the number of failures. Then close the scratch card: `H item close <ITEM> --project metta --dropped`. Take one screenshot of the Staða tab in state 1 at each viewport into `.playwright-mcp/shots/` and read both: the new line sits between the heading "Plön" and the first plan, and the button sits at the right edge of the plan's own box under the path. If check 11's card is closed by then, pick any open card with a plan and no prompt from `H pull --json --project metta`, or skip the check and say so.
 
 Run: `SITE=http://localhost:4173 node .playwright-mcp/plan-order-check.mjs`
 Expected: every line `ok`, then `ok all`. Paste the output into the progress doc.
@@ -1146,15 +1319,15 @@ Expected: every line `ok`, then `ok all`. Paste the output into the progress doc
 Replace the two rows of the write command table for `plan add` and `plan set` with these three:
 
 ```
-| `plan add <item>` | `huginn plan add 1a2b3c4d --name "Plan A: efni" --path docs/plan.md --status todo --prompt-file plan-a.txt --needs 0c1d2e3f` (`--prompt-file` er byggingarprompt plansins, `--needs` eru plön á sama spjaldi sem verða að vera lokin áður en þetta byrjar) |
-| `plan set <pid>` | `huginn plan set 0c1d2e3f --status building` (tekur líka `--name`, `--path`, `--prompt-file` og `--needs pid,pid` eða `--needs none`; minnst einn rofi; tóm promptskrá hreinsar promptið; `--needs` er hafnað ef það nefnir plan á öðru spjaldi, planið sjálft eða fer í hring) |
+| `plan add <item>` | `huginn plan add 1a2b3c4d --name "Plan A: efni" --path docs/plan.md --status todo --prompt-file plan-a.txt --needs 0c1d2e3f` (`--prompt-file` er byggingarprompt plansins, `--needs` eru plön á sama spjaldi sem verða að vera lokin áður en þetta byrjar, `--hold "ástæða"` stöðvar planið) |
+| `plan set <pid>` | `huginn plan set 0c1d2e3f --status building` (tekur líka `--name`, `--path`, `--prompt-file`, `--needs pid,pid` eða `--needs none`, og `--hold "ástæða"` eða `--hold none`; minnst einn rofi; tóm promptskrá hreinsar promptið; `--needs` er hafnað ef það nefnir plan á öðru spjaldi, planið sjálft eða fer í hring; `--status building` er hafnað á plani sem bíður annars plans eða er stöðvað, nema með `--force`) |
 | `plan prompt <pid>` | `huginn plan prompt 0c1d2e3f` (prentar prompt plansins og ekkert annað; villa ef planið ber ekkert) |
 ```
 
 In the section `## Spegill`, in the bullet `**item.md.**`, add this sentence at its end:
 
 ```
-Hvert plan sem er ekki lokið ber `- Auðkenni:`. Á spjaldi þar sem plan ber prompt eða `--needs` stendur ein lína undir `## Plön` um hvaða plön má byggja núna (samhliða ef þau eru fleiri en eitt), plan sem er ekki byrjað ber `- Röð: má byggja núna` eða `- Röð: bíður <plön>`, og plan með prompt ber `- Prompt: skráð, huginn plan prompt <auðkenni>`. Textinn í promptinu er aldrei í speglinum.
+Hvert plan sem er ekki lokið ber `- Auðkenni:`. Á spjaldi þar sem plan ber prompt eða `--needs` stendur ein lína undir `## Plön` um hvaða plön má byggja núna (samhliða ef þau eru fleiri en eitt), plan sem er ekki byrjað ber `- Röð: má byggja núna`, `- Röð: bíður <plön>` eða `- Stöðvað: <ástæða>`, plan með prompt ber `- Prompt: skráð, huginn plan prompt <auðkenni>` og plan sem má byggja en ber ekkert ber `- Prompt: vantar`. Textinn í promptinu er aldrei í speglinum. `sync` varar við plani sem má byggja en ber ekkert prompt.
 ```
 
 - [ ] **Step 3: `CLAUDE.md` and the progress doc**
@@ -1194,8 +1367,9 @@ Step 1 of that section stays. Replace the lines of steps 2, 3, 4 and 5 (from the
    `--needs` nefnir plönin á sama spjaldi sem verða að vera komin í Lokið áður en þetta plan byrjar: plön sem það byggir á, og plön sem það má ekki byggjast samhliða (þau breyta sömu skrám). Plön sem engin röð er á milli má byggja samhliða, svo hvert par sem má ekki byggja saman fær röð, og ef ekki mega fleiri en tvær lotur ganga í einu er það líka skrifað sem röð. Plan sem þarf ekkert fær engan `--needs`. Spjaldið sýnir þá sjálft hvaða plön má byggja núna og hvort þau eru fleiri en eitt, og hvert þeirra ber hnappinn Afrita prompt. Ekkert promptskjal fer í repoið og engin regla um næsta plan fer í prompt: lotan sem klárar plan skrifar ekkert prompt.
 5. `huginn item set <id> --status ready --next-step "Plan A og Plan B má byggja núna, hvort í sinni lotu: claude --model opus í vinnusvæðinu D:\Claude Code\metta2 (utan repoins), repoið er metta2_new"`. `--next-prompt-file` er ekki skrifað fyrir byggingu: promptið er á planinu, og hnappurinn Halda áfram afritar prompt fremsta plansins sem má byggja.
 6. Segðu Heimi í lokin hvaða plön má byggja núna, hver þeirra samhliða, og hvað hin bíða eftir, eins og `--needs` segir það, og að promptin séu á spjaldinu.
-7. Í byggingarlotu gildir sniðið: `plan set <pid> --status building` í upphafi færir verkið sjálft í Í byggingu, `--status done` í lokin færir það í bið eftir þeim sem á elsta opna handtakið, eða í Lokið ef enginn á neitt opið.
-8. Prompt plans sem þarf að laga: `huginn plan prompt <pid>` prentar það, og `huginn plan set <pid> --prompt-file <skrá>` skrifar það nýja. Röðin er löguð með `--needs`, og `--needs none` tekur hana af.
+7. Í byggingarlotu gildir sniðið: `plan set <pid> --status building` í upphafi færir verkið sjálft í Í byggingu, `--status done` í lokin færir það í bið eftir þeim sem á elsta opna handtakið, eða í Lokið ef enginn á neitt opið. Ef `--status building` er hafnað af því að planið bíður annars plans eða er stöðvað er lotan að byrja of snemma eða á röngu plani: hún stöðvast og segir Heimi frá. `--force` aðeins ef hann segir til.
+8. Plan sem má ekki byggja strax þótt röðin leyfi það (planið þarf að uppfæra fyrst, ákvörðun vantar) er stöðvað: `huginn plan set <pid> --hold "Fable lota uppfærir planið fyrst"` (ein lína, mest 80 stafir). Spjaldið sýnir þá Stöðvað og ástæðuna á planinu og býður ekkert prompt. `--hold none` tekur stöðvunina af.
+9. Prompt plans sem þarf að laga: `huginn plan prompt <pid>` prentar það, og `huginn plan set <pid> --prompt-file <skrá>` skrifar það nýja. Röðin er löguð með `--needs`, og `--needs none` tekur hana af. Fable lota sem uppfærir plan les prompt þess líka yfir og skrifar það nýtt ef það nefnir eitthvað sem breyttist.
 ```
 
 - [ ] **Step 2: Session close, item 5**
@@ -1209,7 +1383,7 @@ Plan sem fór í done í lið 4 hreinsaði gamla næsta skrefið og promptið sj
 with
 
 ```
-Prompt næsta plans er á planinu sjálfu (Afrita prompt á spjaldinu, `huginn plan prompt <pid>`), svo lotan skrifar ekkert prompt fyrir það. Plan sem fór í done í lið 4 hreinsaði næsta skref og prompt spjaldsins nema annað plan sé enn í byggingu: þá standa þau, og lotan hreinsar þau sjálf ef þau nefna planið sem lauk. Skrifaðu nýtt næsta skref aðeins ef eitthvað á við sem plönin segja ekki.
+Prompt næsta plans er á planinu sjálfu (Afrita prompt á spjaldinu, `huginn plan prompt <pid>`), svo lotan skrifar ekkert prompt fyrir það. Byggingarlota breytir aldrei plani eða prompti annars plans. Ef byggingin sýndi að plan sem á eftir kemur þarf að breytast áður en það er byggt (fall fékk annað heiti, úrskurður færði verk, verk féll út) stöðvar lotan það plan með `huginn plan set <pid> --hold "Fable lota uppfærir planið fyrst"` og skrifar í næsta skref hvað þarf að laga og hvar það stendur. Fable lotan sem lagar planið tekur stöðvunina af. Plan sem fór í done í lið 4 hreinsaði næsta skref og prompt spjaldsins nema annað plan sé enn í byggingu: þá standa þau, og lotan hreinsar þau sjálf ef þau nefna planið sem lauk. Skrifaðu nýtt næsta skref aðeins ef eitthvað á við sem plönin segja ekki.
 ```
 
 - [ ] **Step 3: The rules list**
@@ -1218,6 +1392,7 @@ At the end of the section `## Reglur` add:
 
 ```
 - Hvert plan ber sitt prompt og sína röð í Huginn (`plan set --prompt-file --needs`). Promptskjal í repoinu og regla um næsta plan eru ekki skrifuð lengur.
+- Plan sem má ekki byggja strax er stöðvað með `--hold` og ástæðu, aldrei skilið eftir með úrelt prompt. Byggingarlota breytir ekki plani eða prompti annars plans, hún stöðvar það.
 ```
 
 - [ ] **Step 4: Check and commit, in metta2_new**
@@ -1295,7 +1470,13 @@ Frá 9. desember 2026 ber hvert plan sitt prompt og sína röð í Huginn (spjal
 
 - [ ] **Step 3: Vörumóttaka: viðbætur (2934a63f)**
 
-Nothing is written. Its one open plan, B2b (`c928bd1b`), has no prompt anywhere: the card's next step says a Fable session updates the plan first, and that session writes the prompt onto the plan by the new rule.
+Its one open plan, B2b (`c928bd1b`), has no prompt anywhere, and the card's next step says a Fable session updates the plan first. Stop it, so the card says so on the plan:
+
+```bash
+huginn plan set c928bd1b --hold "Fable lota uppfærir planið fyrst, sjá næsta skref spjaldsins"
+```
+
+The Fable session that updates the plan writes its prompt by the new rule and lifts the hold.
 
 - [ ] **Step 4: Check and mirror**
 
