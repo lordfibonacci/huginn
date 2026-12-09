@@ -261,7 +261,7 @@ In `src/vinnubord/vinnubord.css`, right after the `.hg-hist-comment { ... }` rul
 - [ ] **Step 8: Verify**
 
 Run: `npm run test`
-Expected: every test passes. The count is 1127 before this task and 1131 after (four `historyWindow` tests more, the three `itemHistory` tests changed in place). Report the number the run prints.
+Expected: every test passes. The count is 1127 before this task and 1130 after (three `historyWindow` tests more, the three `itemHistory` tests changed in place). Report the number the run prints.
 
 Run: `npm run build`
 Expected: exits 0.
@@ -400,7 +400,7 @@ Runs after the code review and its fix. No review of its own: the final review r
 - Create: `docs/progress/39-saga-nyjast-efst.md`
 - Modify: `CLAUDE.md`
 
-**Verification set (nothing else needs checking by the implementer):** `git diff --stat` shows the two files only, and `grep -nP "\x{2014}| - " docs/progress/39-saga-nyjast-efst.md` finds no dash used as punctuation.
+**Verification set (nothing else needs checking by the implementer):** `git diff --stat` shows the two files only, and `LC_ALL=C.UTF-8 grep -nP "\x{2014}| - " docs/progress/39-saga-nyjast-efst.md` finds no dash used as punctuation.
 
 - [ ] **Step 1: `CLAUDE.md`, Current state.** Add a bullet right after the bullet that starts `- Full sýn og til baka (2026-12):`, with the test count the last `npm run test` printed in place of `<N>`:
 
