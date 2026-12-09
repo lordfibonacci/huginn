@@ -4,6 +4,7 @@ import { GENITIVE, isUnhandled, oneLine, partsOf, shortId, statusMarkdown } from
 import { dayOf, isSnoozed, itemSnooze } from './snooze.mjs'
 import { PLAN_NAMES, STATUS_NAMES, isOpen } from './status.mjs'
 import { askOf, pendingAsks, serviceIdOf, threadsByAction } from './thread.mjs'
+import { hasPrompt, joinNames, orderLine, planShort, planStates, usesOrder } from './planOrder.mjs'
 import { documentFiles, messageText, pictureLines, picturesByComment } from './files.mjs'
 
 // Pure side of huginn sync: which items and files go into docs/huginn, under
@@ -177,6 +178,17 @@ export function boardWarnings(data, today) {
   const card = (item) => `Spjaldið "${oneLine(item.title)}" #${shortId(item.id)}`
   const out = []
   for (const item of [...(data.items ?? [])].sort(byCreated)) {
+    if (isOpen(item) && item.status !== 'parked') {
+      const itemPlans = plansOf(item, data.plans ?? [])
+      if (usesOrder(itemPlans)) {
+        const states = planStates(itemPlans)
+        for (const plan of itemPlans) {
+          if (states.get(plan.id)?.kind === 'open' && !hasPrompt(plan)) {
+            out.push(`${card(item)}: ${planShort(plan.name)} má byggja en ber ekkert prompt. Skrifaðu það með plan set --prompt-file, eða stöðvaðu planið með --hold.`)
+          }
+        }
+      }
+    }
     if (item.status === 'waiting' && item.waiting_on) {
       const p = participants.find((x) => x.user_id === item.waiting_on)
       if (!p || p.is_service || !service || item.created_by !== service.user_id) continue
@@ -307,9 +319,27 @@ function closedLine(a, participants, thread = [], serviceId = null) {
 }
 
 // A plan with its rulings: an open plan in item.md, a done one in saga.md.
-function planBlock(plan, rulings) {
-  const lines = [`### ${oneLine(plan.name)}`, '', `- Staða: ${PLAN_NAMES[plan.status] ?? oneLine(plan.status)}`]
+const ORDER_LINE = {
+  one: 'Má byggja núna',
+  many: 'Má byggja núna, samhliða',
+  beside: 'Má byggja núna, samhliða því sem er í byggingu',
+}
+
+// `open` is given only by item.md: { state } is the PlanState on a card that
+// uses the order, null on any other card. saga.md passes nothing.
+function planBlock(plan, rulings, open = null) {
+  const lines = [`### ${oneLine(plan.name)}`, '']
+  if (open) lines.push(`- Auðkenni: ${shortId(plan.id)}`)
+  lines.push(`- Staða: ${PLAN_NAMES[plan.status] ?? oneLine(plan.status)}`)
   if (plan.path) lines.push(`- Slóð: ${oneLine(plan.path)}`)
+  const state = open?.state ?? null
+  if (state?.kind === 'open') lines.push('- Röð: má byggja núna')
+  else if (state?.kind === 'waiting') lines.push(`- Röð: bíður ${joinNames(state.on, 'og')}`)
+  else if (state?.kind === 'held') lines.push(`- Stöðvað: ${oneLine(state.reason)}`)
+  if (state) {
+    if (hasPrompt(plan)) lines.push(`- Prompt: skráð, huginn plan prompt ${shortId(plan.id)}`)
+    else if (state.kind === 'open') lines.push('- Prompt: vantar')
+  }
   lines.push('')
   const planRulings = rulings.filter((r) => r.plan_id === plan.id).sort(byCreated)
   if (planRulings.length) {
@@ -412,8 +442,11 @@ export function renderItemMd(item, plans, actions, questions, rulings, participa
 
   const itemPlans = plansOf(item, plans)
   if (itemPlans.length) {
+    const states = usesOrder(itemPlans) ? planStates(itemPlans) : null
+    const line = orderLine(itemPlans)
     lines.push('## Plön', '')
-    for (const plan of itemPlans.filter((p) => p.status !== 'done')) lines.push(...planBlock(plan, rulings))
+    if (line) lines.push(`${ORDER_LINE[line.kind]}: ${joinNames(line.names, 'og')}.`, '')
+    for (const plan of itemPlans.filter((p) => p.status !== 'done')) lines.push(...planBlock(plan, rulings, { state: states?.get(plan.id) ?? null }))
     const donePlans = itemPlans.filter((p) => p.status === 'done')
     if (donePlans.length) {
       lines.push(`Lokin plön, úrskurðir þeirra eru í ${HISTORY_FILE}:`, '')

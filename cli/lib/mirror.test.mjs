@@ -618,6 +618,66 @@ describe('renderItemMd', () => {
   })
 })
 
+describe('the order of plans in item.md', () => {
+  const it1 = item('i1', { status: 'ready' })
+  const pl = (id, extra = {}) => ({
+    id: `${id}000000-0000-4000-8000-000000000000`, item_id: 'i1', project_id: 'pr', name: `Plan ${id[0].toUpperCase()}: efni`,
+    path: null, status: 'todo', position: 0, created_at: '2026-12-09T09:00:00+00:00', prompt: null, needs: [], ...extra,
+  })
+  const A = pl('aa', { position: 0, prompt: 'Lotuheiti: a\n\nLEYNDUR TEXTI A' })
+  const B = pl('bb', { position: 1, prompt: 'Lotuheiti: b' })
+  const C = pl('cc', { position: 2, prompt: 'Lotuheiti: c', needs: [A.id, B.id] })
+  const render = (plans) => renderItemMd(it1, plans, [], [], [], participants)
+
+  it('prints the line, the state of each todo plan and where its prompt is', () => {
+    const md = render([A, B, C])
+    expect(md).toContain('## Plön\n\nMá byggja núna, samhliða: Plan A og Plan B.\n\n### Plan A: efni\n\n- Auðkenni: aa000000\n- Staða: Á eftir\n- Röð: má byggja núna\n- Prompt: skráð, huginn plan prompt aa000000\n')
+    expect(md).toContain('### Plan C: efni\n\n- Auðkenni: cc000000\n- Staða: Á eftir\n- Röð: bíður Plan A og Plan B\n- Prompt: skráð, huginn plan prompt cc000000\n')
+  })
+
+  it('never prints the prompt text', () => {
+    expect(render([A, B, C])).not.toContain('LEYNDUR TEXTI A')
+  })
+
+  it('a building plan has no order line, and the line says beside when one plan is open', () => {
+    const md = render([{ ...A, status: 'building' }, B, C])
+    expect(md).toContain('## Plön\n\nMá byggja núna, samhliða því sem er í byggingu: Plan B.\n\n### Plan A: efni\n\n- Auðkenni: aa000000\n- Staða: Í byggingu\n- Prompt: skráð, huginn plan prompt aa000000\n')
+  })
+
+  it('one open plan and nothing building', () => {
+    const md = render([{ ...A, status: 'done' }, { ...B, status: 'done' }, C])
+    expect(md).toContain('## Plön\n\nMá byggja núna: Plan C.\n\n### Plan C: efni\n\n- Auðkenni: cc000000\n- Staða: Á eftir\n- Röð: má byggja núna\n')
+    expect(md).not.toContain('huginn plan prompt aa000000')
+  })
+
+  it('a card that does not use the order gains only the id line', () => {
+    const md = render([{ ...A, prompt: null }, { ...B, prompt: null }])
+    expect(md).toContain('## Plön\n\n### Plan A: efni\n\n- Auðkenni: aa000000\n- Staða: Á eftir\n\n### Plan B: efni\n\n- Auðkenni: bb000000\n- Staða: Á eftir\n')
+    expect(md).not.toContain('Má byggja núna')
+    expect(md).not.toContain('Röð:')
+    expect(md).not.toContain('Prompt:')
+  })
+
+  it('a stopped plan says why and offers no order line', () => {
+    const md = render([{ ...A, status: 'done' }, { ...B, status: 'done' }, { ...C, hold: 'Fable lota uppfærir planið fyrst' }])
+    expect(md).toContain('## Plön\n\n### Plan C: efni\n\n- Auðkenni: cc000000\n- Staða: Á eftir\n- Stöðvað: Fable lota uppfærir planið fyrst\n- Prompt: skráð, huginn plan prompt cc000000\n')
+    expect(md).not.toContain('Má byggja núna')
+    expect(md).not.toContain('Röð:')
+  })
+
+  it('an open plan without a prompt says the prompt is missing and is not in the line', () => {
+    const md = render([A, { ...B, prompt: null }, C])
+    expect(md).toContain('## Plön\n\nMá byggja núna: Plan A.\n\n')
+    expect(md).toContain('### Plan B: efni\n\n- Auðkenni: bb000000\n- Staða: Á eftir\n- Röð: má byggja núna\n- Prompt: vantar\n')
+  })
+
+  it('saga.md keeps its plan block as it was', () => {
+    const saga = renderSagaMd(it1, [{ ...A, status: 'done' }], [], [], participants)
+    expect(saga).toContain('### Plan A: efni\n\n- Staða: Lokið\n')
+    expect(saga).not.toContain('Auðkenni: aa000000')
+  })
+})
+
 describe('the thread of an action', () => {
   const AID = 'e1000000-open'
   const DID = 'e2000000-done'
@@ -761,7 +821,7 @@ describe('saga.md', () => {
     const data = fullBoard()
     data.plans.find((p) => p.id === PLAN_ID).status = 'done'
     const md = renderFull(data).md
-    expect(md).toContain('### Plan B\n\n- Staða: Á eftir\n')
+    expect(md).toContain('### Plan B\n\n- Auðkenni: b2000000\n- Staða: Á eftir\n')
     expect(md).not.toContain('### Plan A')
     expect(md).not.toContain('Engin ný tafla')
     expect(md).toContain('Lokin plön, úrskurðir þeirra eru í saga.md:\n\n- Plan A: Lokið, docs/plan-a.md, úrskurðir: 2\n')
@@ -1078,6 +1138,21 @@ describe('boardWarnings', () => {
       { actions: [open('a1', 'i05', 'u-h')] },
     )
     expect(boardWarnings(data, '2026-10-31').map((w) => w.match(/#(i\d+)/)[1])).toEqual(['i03', 'i05', 'i04'])
+  })
+  it('warns about an open plan without a prompt on a card that uses the order', () => {
+    const today = '2026-10-31'
+    const pl = (id, extra = {}) => ({ id, item_id: 'i05', name: `Plan ${id.toUpperCase()}: efni`, status: 'todo', position: 0, prompt: null, needs: [], hold: null, ...extra })
+    const ready = item('i05', { status: 'ready' })
+    const warn = 'Spjaldið "Verk i05" #i05: Plan B má byggja en ber ekkert prompt. Skrifaðu það með plan set --prompt-file, eða stöðvaðu planið með --hold.'
+    expect(boardWarnings(board([ready], { plans: [pl('a', { prompt: 'Lotuheiti: a' }), pl('b', { position: 1 })] }), today)).toEqual([warn])
+    // Not on a card that does not use the order, not for a waiting or stopped plan, not on a parked or closed card.
+    expect(boardWarnings(board([ready], { plans: [pl('a'), pl('b', { position: 1 })] }), today)).toEqual([])
+    expect(boardWarnings(board([ready], { plans: [pl('a', { prompt: 'Lotuheiti: a' }), pl('b', { position: 1, needs: ['a'] })] }), today)).toEqual([])
+    expect(boardWarnings(board([ready], { plans: [pl('a', { prompt: 'Lotuheiti: a' }), pl('b', { position: 1, hold: 'Stopp' })] }), today)).toEqual([])
+    const parked = item('i05', { status: 'parked' })
+    expect(boardWarnings(board([parked], { plans: [pl('a', { prompt: 'Lotuheiti: a' }), pl('b', { position: 1 })] }), today)).toEqual([])
+    const done = item('i05', { status: 'done', closed_at: '2026-10-30T10:00:00+00:00' })
+    expect(boardWarnings(board([done], { plans: [pl('a', { prompt: 'Lotuheiti: a' }), pl('b', { position: 1 })] }), today)).toEqual([])
   })
 })
 
