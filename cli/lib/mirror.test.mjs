@@ -671,6 +671,14 @@ describe('the order of plans in item.md', () => {
     expect(md).toContain('### Plan B: efni\n\n- Auðkenni: bb000000\n- Staða: Á eftir\n- Röð: má byggja núna\n- Prompt: vantar\n')
   })
 
+  it('a plan name with a line break stays on one line in the order lines', () => {
+    const P = { ...A, name: 'Plan A\nfalið: efni' }
+    const Q = pl('bb', { position: 1, prompt: 'Lotuheiti: b', needs: [P.id], name: 'Plan B: efni' })
+    const md = render([P, Q])
+    expect(md).toContain('- Röð: bíður Plan A falið\n')
+    expect(md).not.toContain('bíður Plan A\n')
+  })
+
   it('saga.md keeps its plan block as it was', () => {
     const saga = renderSagaMd(it1, [{ ...A, status: 'done' }], [], [], participants)
     expect(saga).toContain('### Plan A: efni\n\n- Staða: Lokið\n')

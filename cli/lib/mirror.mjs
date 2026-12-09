@@ -35,6 +35,13 @@ const ID_SUFFIX = 6
 const CLOSED_LINE_MAX = 140
 const DAY_MS = 24 * 60 * 60 * 1000
 
+// The line above the open plans of a card that uses the order.
+const ORDER_LINE = {
+  one: 'Má byggja núna',
+  many: 'Má byggja núna, samhliða',
+  beside: 'Má byggja núna, samhliða því sem er í byggingu',
+}
+
 const SLUG_MAP = { á: 'a', ð: 'd', é: 'e', í: 'i', ó: 'o', ú: 'u', ý: 'y', þ: 'th', æ: 'ae', ö: 'o' }
 const CONTROL_CHARS = /[\u0000-\u001f\u007f-\u009f]/g
 // Windows refuses these in a file name, and / and \ are separators.
@@ -184,7 +191,7 @@ export function boardWarnings(data, today) {
         const states = planStates(itemPlans)
         for (const plan of itemPlans) {
           if (states.get(plan.id)?.kind === 'open' && !hasPrompt(plan)) {
-            out.push(`${card(item)}: ${planShort(plan.name)} má byggja en ber ekkert prompt. Skrifaðu það með plan set --prompt-file, eða stöðvaðu planið með --hold.`)
+            out.push(`${card(item)}: ${oneLine(planShort(plan.name))} má byggja en ber ekkert prompt. Skrifaðu það með plan set --prompt-file, eða stöðvaðu planið með --hold.`)
           }
         }
       }
@@ -319,12 +326,6 @@ function closedLine(a, participants, thread = [], serviceId = null) {
 }
 
 // A plan with its rulings: an open plan in item.md, a done one in saga.md.
-const ORDER_LINE = {
-  one: 'Má byggja núna',
-  many: 'Má byggja núna, samhliða',
-  beside: 'Má byggja núna, samhliða því sem er í byggingu',
-}
-
 // `open` is given only by item.md: { state } is the PlanState on a card that
 // uses the order, null on any other card. saga.md passes nothing.
 function planBlock(plan, rulings, open = null) {
@@ -334,7 +335,7 @@ function planBlock(plan, rulings, open = null) {
   if (plan.path) lines.push(`- Slóð: ${oneLine(plan.path)}`)
   const state = open?.state ?? null
   if (state?.kind === 'open') lines.push('- Röð: má byggja núna')
-  else if (state?.kind === 'waiting') lines.push(`- Röð: bíður ${joinNames(state.on, 'og')}`)
+  else if (state?.kind === 'waiting') lines.push(`- Röð: bíður ${joinNames(state.on.map(oneLine), 'og')}`)
   else if (state?.kind === 'held') lines.push(`- Stöðvað: ${oneLine(state.reason)}`)
   if (state) {
     if (hasPrompt(plan)) lines.push(`- Prompt: skráð, huginn plan prompt ${shortId(plan.id)}`)
@@ -445,7 +446,7 @@ export function renderItemMd(item, plans, actions, questions, rulings, participa
     const states = usesOrder(itemPlans) ? planStates(itemPlans) : null
     const line = orderLine(itemPlans)
     lines.push('## Plön', '')
-    if (line) lines.push(`${ORDER_LINE[line.kind]}: ${joinNames(line.names, 'og')}.`, '')
+    if (line) lines.push(`${ORDER_LINE[line.kind]}: ${joinNames(line.names.map(oneLine), 'og')}.`, '')
     for (const plan of itemPlans.filter((p) => p.status !== 'done')) lines.push(...planBlock(plan, rulings, { state: states?.get(plan.id) ?? null }))
     const donePlans = itemPlans.filter((p) => p.status === 'done')
     if (donePlans.length) {
