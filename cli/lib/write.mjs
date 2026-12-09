@@ -233,7 +233,7 @@ export function parseKeywords(text) {
 // dropped (the session title hook wants "Lotuheiti:" at the start of a line)
 // and a blank text is no prompt.
 export function promptOf(text) {
-  const body = String(text ?? '').replace(/^﻿/, '')
+  const body = String(text ?? '').replace(/^\uFEFF/, '')
   return body.trim() === '' ? null : body
 }
 
