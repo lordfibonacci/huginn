@@ -35,6 +35,20 @@ describe('itemHistory', () => {
     const events = [ev('e1', '2026-10-31T10:00:00Z', 'a'), ev('e2', '2026-10-31T10:00:00Z', 'b'), ev('e0', null, 'c')]
     expect(itemHistory(events, [], 'i1').map((e) => e.id)).toEqual(['e2', 'e1', 'e0'])
   })
+
+  it('within one millisecond the newer microsecond is first, after mergeItemEvents', () => {
+    const merged = mergeItemEvents(
+      [ev('a', '2026-10-31T10:00:00.1234+00:00', 'x'), ev('b', '2026-10-31T10:00:00.12341+00:00', 'y')],
+      [],
+      'i1',
+    )
+    expect(itemHistory(merged, [], 'i1').map((e) => e.id)).toEqual(['b', 'a'])
+  })
+
+  it('on equal times a comment shows above the event', () => {
+    const at = '2026-10-31T10:00:00Z'
+    expect(itemHistory([ev('e1', at, 'action.added')], [cm('c1', at, 'x')], 'i1').map((e) => e.id)).toEqual(['c1', 'e1'])
+  })
 })
 
 describe('historyWindow', () => {
