@@ -3,7 +3,7 @@ import { createClient } from '@supabase/supabase-js'
 import { putFile, setFileNote } from '../cli/lib/ops.mjs'
 import { loadBoard } from '../cli/lib/client.mjs'
 
-const TOTAL = 20
+const TOTAL = 21
 
 class Fail extends Error {}
 const must = (r, what) => {
@@ -998,6 +998,28 @@ try {
     expect(h20a.length === 0, 'the picture outlived its message')
     const h20b = must(await sb.from('hg_files').select('id').eq('id', b20.id), 'read file 20 after delete')
     expect(h20b.length === 1, 'deleting the message took the document')
+    passed++
+    scenario = '21 plan prompt and needs'
+    {
+      const oItem = await newItem({ status: 'parked' })
+      const planA = await addPlan(oItem)
+      const planB = await addPlan(oItem)
+      const fresh = must(await sb.from('hg_plans').select('prompt, needs, hold').eq('id', planB).single(), 'read new plan')
+      expect(fresh.prompt === null && fresh.hold === null && Array.isArray(fresh.needs) && fresh.needs.length === 0, `a new plan has prompt ${fresh.prompt}, hold ${fresh.hold} and needs ${JSON.stringify(fresh.needs)}`)
+      const eventsOf = async () => must(await sb.from('hg_events').select('id').eq('item_id', oItem), 'events of the order item').length
+      const before = await eventsOf()
+      const itemBefore = must(await sb.from('hg_items').select('status, updated_at').eq('id', oItem).single(), 'read order item')
+      must(await sb.from('hg_plans').update({ prompt: 'Lotuheiti: smoke', needs: [planA], hold: 'Stopp' }).eq('id', planB), 'write prompt, needs and hold')
+      const row = must(await sb.from('hg_plans').select('prompt, needs, hold, status').eq('id', planB).single(), 'read plan back')
+      expect(row.prompt === 'Lotuheiti: smoke' && row.hold === 'Stopp' && row.needs.length === 1 && row.needs[0] === planA, `prompt, hold and needs read back as ${row.prompt}, ${row.hold}, ${JSON.stringify(row.needs)}`)
+      expect(row.status === 'todo', `a prompt write moved the plan to ${row.status}`)
+      expect((await eventsOf()) === before, 'a prompt and needs write logged an event')
+      const itemAfter = must(await sb.from('hg_items').select('status, updated_at').eq('id', oItem).single(), 'read order item again')
+      expect(itemAfter.status === itemBefore.status && itemAfter.updated_at === itemBefore.updated_at, 'a prompt and needs write touched the item')
+      must(await sb.from('hg_plans').update({ prompt: null, needs: [], hold: null }).eq('id', planB), 'clear prompt, needs and hold')
+      const cleared = must(await sb.from('hg_plans').select('prompt, needs, hold').eq('id', planB).single(), 'read cleared plan')
+      expect(cleared.prompt === null && cleared.hold === null && cleared.needs.length === 0, 'prompt, needs and hold did not clear')
+    }
     passed++
   } finally {
     // runs even on failure so nothing is left behind
