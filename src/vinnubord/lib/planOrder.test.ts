@@ -161,4 +161,7 @@ describe('needsProblem', () => {
     expect(needsProblem('a', ['c'], plans)).toBe('cycle')
     expect(needsProblem('b', ['e'], plans)).toBe('cycle')
   })
+  it('ends on a cycle that does not pass through the plan', () => {
+    expect(needsProblem('c', ['a'], [plan('a', { needs: ['b'] }), plan('b', { needs: ['a'] }), plan('c')])).toBeNull()
+  })
 })

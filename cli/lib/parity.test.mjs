@@ -14,6 +14,8 @@ import * as cliThread from './thread.mjs'
 import * as webFiles from '../../src/vinnubord/lib/files.ts'
 import * as cliFiles from './files.mjs'
 import { readFileSync } from 'node:fs'
+import * as webOrder from '../../src/vinnubord/lib/planOrder.ts'
+import * as cliOrder from './planOrder.mjs'
 import * as webUpload from '../../src/vinnubord/lib/upload.ts'
 import * as webTags from '../../src/vinnubord/lib/tags.ts'
 import * as webCards from '../../src/vinnubord/lib/cards.ts'
@@ -510,5 +512,54 @@ describe('file rules parity with the web', () => {
     expect(cli.get('c1').map((f) => f.id)).toEqual(['p1', 'p2'])
     expect([...cli.keys()]).toEqual(['c4', 'c2', 'c1', 'c3'])
     expect(cli.get('c4').map((f) => f.id)).toEqual(['p5', 'p6'])
+  })
+})
+
+describe('plan order parity with the web', () => {
+  const p = (id, status, needs = [], prompt = `Lotuheiti: ${id}`, name = `Plan ${id.toUpperCase()}: efni`, hold = null) => ({ id, name, status, needs, prompt, hold })
+  const STATES = ['todo', 'building', 'done']
+  // Every status of a, b and c, with c needing a and b, d needing c, a plan
+  // without a prompt, a missing id, a cycle and a self reference.
+  const boards = []
+  for (const a of STATES) for (const b of STATES) for (const c of STATES) {
+    boards.push([p('a', a), p('b', b), p('c', c, ['a', 'b']), p('d', 'todo', ['c'])])
+  }
+  boards.push([p('a', 'todo', [], null), p('b', 'todo', [], null)])
+  boards.push([p('a', 'todo', ['gone'])])
+  boards.push([p('a', 'todo', ['b']), p('b', 'todo', ['a'])])
+  boards.push([p('a', 'todo', ['b']), p('b', 'todo', ['a']), p('c', 'todo')])
+  boards.push([p('a', 'todo', ['a'], ' ', 'Plan A, með kommu')])
+  // A stopped plan: open otherwise, waiting otherwise, building, and a blank hold.
+  for (const hold of ['Fable lota uppfærir planið fyrst', '  ']) {
+    boards.push([p('a', 'todo', [], 'Lotuheiti: a', 'Plan A: efni', hold), p('b', 'todo', ['a'])])
+    boards.push([p('a', 'todo'), p('b', 'todo', ['a'], 'Lotuheiti: b', 'Plan B: efni', hold)])
+    boards.push([p('a', 'building', [], 'Lotuheiti: a', 'Plan A: efni', hold), p('b', 'todo', [], null, 'Plan B: efni', hold)])
+  }
+  boards.push([])
+
+  it('exports the same functions', () => {
+    expect(Object.keys(cliOrder).sort()).toEqual(Object.keys(webOrder).sort())
+  })
+
+  it('every function agrees on every board', () => {
+    for (const plans of boards) {
+      expect([...cliOrder.planStates(plans)]).toEqual([...webOrder.planStates(plans)])
+      expect(cliOrder.usesOrder(plans)).toBe(webOrder.usesOrder(plans))
+      expect(cliOrder.openPlans(plans)).toEqual(webOrder.openPlans(plans))
+      expect(cliOrder.nextPlan(plans)).toEqual(webOrder.nextPlan(plans))
+      expect(cliOrder.orderLine(plans)).toEqual(webOrder.orderLine(plans))
+      for (const one of plans) {
+        expect(cliOrder.hasPrompt(one)).toBe(webOrder.hasPrompt(one))
+        expect(cliOrder.holdOf(one)).toBe(webOrder.holdOf(one))
+        expect(cliOrder.planShort(one.name)).toBe(webOrder.planShort(one.name))
+        for (const needs of [[], ['a'], ['b'], ['c'], ['d'], ['a', 'b'], ['x']]) {
+          expect(cliOrder.needsProblem(one.id, needs, plans)).toBe(webOrder.needsProblem(one.id, needs, plans))
+          expect(cliOrder.needsProblem(null, needs, plans)).toBe(webOrder.needsProblem(null, needs, plans))
+        }
+      }
+    }
+    for (const names of [[], ['A'], ['A', 'B'], ['A', 'B', 'C']]) {
+      expect(cliOrder.joinNames(names, 'og')).toBe(webOrder.joinNames(names, 'og'))
+    }
   })
 })

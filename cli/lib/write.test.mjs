@@ -6,6 +6,7 @@ import {
   doneFields,
   estimateCardHeight,
   guardClose,
+  guardStart,
   idRange,
   itemInZone,
   mimeFor,
@@ -15,7 +16,9 @@ import {
   normalizeWaitsFor,
   normalizeTitle,
   parseDay,
+  parseHold,
   parseKeywords,
+  parseNeeds,
   NOTE_MAX,
   normalizeNote,
   normalizeRepoPath,
@@ -23,6 +26,7 @@ import {
   parseTags,
   pickOne,
   placeInZone,
+  promptOf,
   placeItem,
   placeItemInZone,
   placeNewCard,
@@ -700,5 +704,71 @@ describe('replyTarget', () => {
     expect(() => replyTarget([thread[0]], thread, 'cccccccc')).toThrow(
       'Auðkennið cccccccc passar ekki við nein skilaboð í þræðinum í verkefninu.',
     )
+  })
+})
+
+describe('promptOf, parseNeeds, parseHold and guardStart', () => {
+  const plans = [
+    { id: '7aa5b1f1-0000-4000-8000-000000000001' },
+    { id: '877733e1-0000-4000-8000-000000000002' },
+    { id: '877733e1-0000-4000-8000-000000000003' },
+    { id: 'ef99f797-0000-4000-8000-000000000004' },
+  ]
+
+  it('promptOf drops a byte order mark and reads a blank file as no prompt', () => {
+    expect(promptOf('\uFEFFLotuheiti: Kennsla\n\nKeyrðu planið.\n')).toBe('Lotuheiti: Kennsla\n\nKeyrðu planið.\n')
+    expect(promptOf('Lotuheiti: Kennsla')).toBe('Lotuheiti: Kennsla')
+    expect(promptOf('')).toBeNull()
+    expect(promptOf('\uFEFF \r\n\t')).toBeNull()
+  })
+
+  it('parseNeeds reads short and whole ids, with or without #, and keeps the order given', () => {
+    expect(parseNeeds('ef99f797, #7aa5b1f1', plans)).toEqual([plans[3].id, plans[0].id])
+    expect(parseNeeds(plans[1].id, plans)).toEqual([plans[1].id])
+    expect(parseNeeds('EF99F797', plans)).toEqual([plans[3].id])
+  })
+
+  it('parseNeeds reads none as an empty list and names an id once', () => {
+    expect(parseNeeds('none', plans)).toEqual([])
+    expect(parseNeeds(' None ', plans)).toEqual([])
+    expect(parseNeeds('7aa5b1f1,7aa5b1f1-0000', plans)).toEqual([plans[0].id])
+  })
+
+  it('parseNeeds knows only the plans of the card', () => {
+    expect(() => parseNeeds('0c1d2e3f', plans)).toThrow('--needs: ekkert plan á þessu spjaldi byrjar á 0c1d2e3f.')
+    expect(() => parseNeeds('7aa5b1f1,0c1d2e3f', plans)).toThrow('--needs: ekkert plan á þessu spjaldi byrjar á 0c1d2e3f.')
+  })
+
+  it('parseNeeds refuses a prefix of two plans, a short or odd token and an empty value', () => {
+    expect(() => parseNeeds('877733e1', plans)).toThrow('--needs: 877733e1 á við fleiri en eitt plan á spjaldinu.')
+    expect(() => parseNeeds('7aa5', plans)).toThrow('--needs: "7aa5" er ekki auðkenni plans (minnst 8 stafir).')
+    expect(() => parseNeeds('Plan A', plans)).toThrow('--needs: "plan a" er ekki auðkenni plans (minnst 8 stafir).')
+    expect(() => parseNeeds('', plans)).toThrow('--needs vantar gildi: auðkenni plana með kommu á milli, eða none.')
+    expect(() => parseNeeds(' , ', plans)).toThrow('--needs vantar gildi: auðkenni plana með kommu á milli, eða none.')
+  })
+
+  it('parseHold reads a reason as one line, none as no hold, and refuses an empty or long one', () => {
+    expect(parseHold('  Fable lota\n uppfærir planið fyrst ')).toBe('Fable lota uppfærir planið fyrst')
+    expect(parseHold('none')).toBeNull()
+    expect(parseHold(' NONE ')).toBeNull()
+    expect(parseHold('x'.repeat(80))).toBe('x'.repeat(80))
+    expect(() => parseHold(' ')).toThrow('--hold vantar ástæðu, eða none.')
+    expect(() => parseHold('x'.repeat(81))).toThrow('Ástæða stöðvunar má mest vera 80 stafir.')
+  })
+
+  it('guardStart refuses a waiting or stopped plan unless forced', () => {
+    expect(guardStart({ kind: 'open' }, false)).toEqual({ ok: true })
+    expect(guardStart({ kind: 'building' }, false)).toEqual({ ok: true })
+    expect(guardStart(undefined, false)).toEqual({ ok: true })
+    expect(guardStart({ kind: 'waiting', on: ['Plan A', 'Plan B'] }, false)).toEqual({
+      ok: false,
+      reason: 'Planið bíður eftir Plan A og Plan B. Með --force byrjar það samt.',
+    })
+    expect(guardStart({ kind: 'held', reason: 'Fable lota uppfærir planið fyrst' }, false)).toEqual({
+      ok: false,
+      reason: 'Planið er stöðvað: Fable lota uppfærir planið fyrst. Taktu stöðvunina af með --hold none, eða notaðu --force.',
+    })
+    expect(guardStart({ kind: 'waiting', on: ['Plan A'] }, true)).toEqual({ ok: true })
+    expect(guardStart({ kind: 'held', reason: 'Stopp' }, true)).toEqual({ ok: true })
   })
 })

@@ -2,6 +2,7 @@ import { ACTION_TITLE_MAX } from './actions.mjs'
 import { documentFiles } from './files.mjs'
 import { isOnBoard } from './status.mjs'
 import { WAITS_FOR_MAX } from './snooze.mjs'
+import { joinNames } from './planOrder.mjs'
 
 // Pure helpers behind the write commands: flag parsing, id prefixes, who and
 // which module a short or slug means, the close guard, upload rules copied
@@ -228,6 +229,32 @@ export function parseKeywords(text) {
   return [...new Set(parseTags(text).map((k) => k.toLocaleLowerCase('is')))]
 }
 
+// The prompt of a plan as read from a file. A leading byte order mark is
+// dropped (the session title hook wants "Lotuheiti:" at the start of a line)
+// and a blank text is no prompt.
+export function promptOf(text) {
+  const body = String(text ?? '').replace(/^﻿/, '')
+  return body.trim() === '' ? null : body
+}
+
+// --needs "7aa5b1f1,877733e1" or "none", against the plans of the card: full
+// ids, each once, in the order given. An id is matched among these plans only,
+// so a plan of another card is never accepted.
+export function parseNeeds(text, plans) {
+  const tokens = String(text ?? '').split(',').map((t) => t.trim().replace(/^#/, '').toLowerCase()).filter(Boolean)
+  if (tokens.length === 0) throw new Error('--needs vantar gildi: auðkenni plana með kommu á milli, eða none.')
+  if (tokens.length === 1 && tokens[0] === 'none') return []
+  const out = []
+  for (const token of tokens) {
+    if (!/^[0-9a-f-]{8,36}$/.test(token)) throw new Error(`--needs: "${token}" er ekki auðkenni plans (minnst 8 stafir).`)
+    const hits = plans.filter((p) => p.id.toLowerCase().startsWith(token))
+    if (hits.length === 0) throw new Error(`--needs: ekkert plan á þessu spjaldi byrjar á ${token}.`)
+    if (hits.length > 1) throw new Error(`--needs: ${token} á við fleiri en eitt plan á spjaldinu.`)
+    if (!out.includes(hits[0].id)) out.push(hits[0].id)
+  }
+  return out
+}
+
 // ---------- actions: title, kind, answer and snooze (migration 0018) ----------
 
 export const ACTION_KINDS = ['check', 'yesno', 'text']
@@ -259,6 +286,28 @@ export function normalizeReason(text) {
   if (reason === '') return null
   if (reason.length > REASON_MAX) throw new Error(`Ástæða frestunar má mest vera ${REASON_MAX} stafir.`)
   return reason
+}
+
+// --hold "ástæða" or "none": the reason a plan must not start yet, one line,
+// at most REASON_MAX characters. null lifts the hold.
+export function parseHold(text) {
+  const reason = String(text ?? '').replace(/\s+/g, ' ').trim()
+  if (reason === '') throw new Error('--hold vantar ástæðu, eða none.')
+  if (reason.toLowerCase() === 'none') return null
+  if (reason.length > REASON_MAX) throw new Error(`Ástæða stöðvunar má mest vera ${REASON_MAX} stafir.`)
+  return reason
+}
+
+// plan set --status building: a plan that waits for another plan or is
+// stopped is not started, so a session that began too early or with the wrong
+// prompt stops at its first command. state is the plan's PlanState.
+export function guardStart(state, force) {
+  if (force || !state) return { ok: true }
+  if (state.kind === 'waiting') return { ok: false, reason: `Planið bíður eftir ${joinNames(state.on, 'og')}. Með --force byrjar það samt.` }
+  if (state.kind === 'held') {
+    return { ok: false, reason: `Planið er stöðvað: ${state.reason}. Taktu stöðvunina af með --hold none, eða notaðu --force.` }
+  }
+  return { ok: true }
 }
 
 // The name of whoever a card waits on outside Huginn (--waits-for): inner
