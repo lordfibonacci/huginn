@@ -15,9 +15,10 @@ Only the drawing is cut. The panel still reads every event of its card once when
 
 1. Review, Minor, rejected: after the last press the button is gone and focus falls back to the document, and no press announces the new entries to a screen reader. Kept as the spec has it. Tab goes on to the chat field from where the button was, and moving focus into the list would add focus state and a focus style to the list rows for the three people who use the board.
 2. Review, Minor, fixed (dd40104): two tests more for the order. Inside one millisecond the newer microsecond is first once the events come through `mergeItemEvents`, and at an equal time a comment shows above the event.
-3. `npm run translate` wrote "Sýna meira ({{count}} eldri)" for the new key. The line in `is.json` was changed by hand to "Sjá fleiri ({{count}} eldri)", the text Heimir approved. The gitignored cache still holds the script's text. The hand edit stays as long as the English text is unchanged.
+3. `npm run translate` wrote "Sýna meira ({{count}} eldri)" for the new key. The line in `is.json` was changed by hand to "Sjá fleiri ({{count}} eldri)", the text Heimir approved. The gitignored cache still holds the script's text. The hand edit stays as long as the English text is unchanged and the key is in this machine's cache: check the `is.json` diff after every translate run.
 4. The plan said 1131 tests after Task 1. Its own text has three new `historyWindow` tests, not four, so 1130 was right. The plan is corrected.
 5. The implementer wrote the tests and the code in one pass and did not see the tests fail first. Accepted: the three order tests assert the opposite of what the old tests asserted on the old code, so they cannot pass without the change.
+6. Final review, Minor, rejected: inside one millisecond a comment sits above an event whatever the microseconds say, because `itemHistory` compares milliseconds and lists events before comments. The old order had the same blind spot, and the approved design is its exact mirror.
 
 ## Walk
 
